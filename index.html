@@ -782,6 +782,7 @@ const Game = {
   get gold() { return save.gold; },
   get tickets() { return save.hiddenTickets; },
   spendGold(n) { if (save.gold < n) return false; save.gold -= n; persist(); updateTop(true); return true; },
+  addGold(n) { n = Math.max(0, Math.floor(n) || 0); if (!n) return; save.gold += n; persist(); updateTop(true); },
   useTicket() { if (save.hiddenTickets <= 0) return false; save.hiddenTickets--; persist(); updateTop(); return true; },
   data(key, value) { if (value === undefined) return save[key]; save[key] = value; persist(); },
   toast, sfx, fireworks: big => FX.fireworks(big)
@@ -795,7 +796,7 @@ const Game = {
 // =========================================
 let Village = (() => {
   const G_ = typeof Game !== 'undefined' ? Game : {
-    gold: 0, tickets: 3, spendGold: () => true, useTicket() { return this.tickets-- > 0; },
+    gold: 0, tickets: 3, spendGold: () => true, addGold(n) { this.gold += n; }, useTicket() { return this.tickets-- > 0; },
     data(k, v) { try { if (v === undefined) return JSON.parse(localStorage.getItem('dv_' + k) || 'null'); localStorage.setItem('dv_' + k, JSON.stringify(v)); } catch (e) {} },
     toast: m => console.log(m), sfx() {}, fireworks() {}
   };
@@ -988,7 +989,7 @@ body.dv-r90 #toast{left:auto;right:84px;top:50%;transform:translate(50%,-50%) ro
 @keyframes dvFloat{50%{transform:translateY(-8px)}}
 .dv-jelly{animation:dvFloat 2.4s ease-in-out infinite}
 `;
-
+  const EXTRA_CSS = []; // 뒤 파일들이 자기 CSS를 여기에 더해요
   // ---------- 캐릭터 (오리지널: 동글이 아이들 · 몽글 친구들) ----------
   const OUTFITS = ['#FF8FB1', '#8EC5FF', '#C7A6FF', '#FFD36E', '#8EE0B5', '#FF9F7A', '#FFFFFF', '#9B6FD6', '#FF5C5C', '#4FB06F', '#3A3A4A', '#5A8FE0'];
   const HAIRS = ['long', 'bob', 'pony', 'pig', 'bun', 'twin', 'curly', 'short'];
@@ -1055,6 +1056,7 @@ body.dv-r90 #toast{left:auto;right:84px;top:50%;transform:translate(50%,-50%) ro
     if (d.kind === 'kid') {
       const hc = d.hc, hair = c.hair || d.hair, sk = d.skin, style = d.style || 'dress';
       const H = (p, extra = '') => `<path d="${p}" fill="${hc}" ${OL} ${extra}/>`;
+      if (c.costume) s += costumeLayer(c.costume, 'back', d, sk);
       // 뒷머리
       if (hair === 'long') s += H('M14 44Q12 5 50 5Q88 5 86 44L90 104Q70 111 50 107Q30 111 10 104Z');
       if (hair === 'bob') s += H('M13 46Q12 5 50 5Q88 5 87 46L88 74Q77 80 70 73H30Q23 80 12 74Z');
@@ -1070,13 +1072,16 @@ body.dv-r90 #toast{left:auto;right:84px;top:50%;transform:translate(50%,-50%) ro
       // 팔
       s += `<path d="M36 80Q26 86 27 99" stroke="${INK}" stroke-width="10.5" stroke-linecap="round" fill="none"/><path d="M36 80Q26 86 27 99" stroke="${sk}" stroke-width="6" stroke-linecap="round" fill="none"/>`;
       s += `<path d="M64 80Q74 86 73 99" stroke="${INK}" stroke-width="10.5" stroke-linecap="round" fill="none"/><path d="M64 80Q74 86 73 99" stroke="${sk}" stroke-width="6" stroke-linecap="round" fill="none"/>`;
-      // 옷
-      if (style === 'dress') s += `<path d="M38 77Q50 72 62 77L70 108Q50 115 30 108Z" fill="${outfit}" ${OL}/>`;
-      else if (style === 'skirt') s += `<path d="M38 77Q50 72 62 77L63 97H37Z" fill="${outfit}" ${OL}/><path d="M36 95H64L69 108Q50 113 31 108Z" fill="${outfit === '#FFFFFF' ? '#8EC5FF' : '#fff'}" ${OL}/><path d="M38 99H62" stroke="${outfit}" stroke-width="2.5" stroke-dasharray="4 3"/>`;
-      else s += `<path d="M38 77Q50 72 62 77L64 98H36Z" fill="${outfit}" ${OL}/>`;
-      s += `<path d="M44 76.5L50 82 56 76.5" fill="none" stroke="${outfit === '#FFFFFF' ? '#FF8FB1' : '#fff'}" stroke-width="2.4" stroke-linecap="round"/>`;
-      if (outfit === '#9B6FD6' && style !== 'pants') s += `<path d="M31.6 104Q50 110 68.4 104L70 108Q50 115 30 108Z" fill="#2E2438"/>${heart(43, 93, 4, '#FF9DD0')}<path d="M58 88l1.6 3.4 3.6.4-2.7 2.4.8 3.6-3.3-1.9-3.3 1.9.8-3.6-2.7-2.4 3.6-.4Z" fill="#FFE27A"/>`;
-      else if (style === 'dress') s += heart(50, 96, 4.5, 'rgba(255,255,255,.85)');
+      // 옷 (탈의실에서 갈아입은 옷이 있으면 그 옷)
+      if (c.costume) s += costumeLayer(c.costume, 'body', d, sk);
+      else {
+        if (style === 'dress') s += `<path d="M38 77Q50 72 62 77L70 108Q50 115 30 108Z" fill="${outfit}" ${OL}/>`;
+        else if (style === 'skirt') s += `<path d="M38 77Q50 72 62 77L63 97H37Z" fill="${outfit}" ${OL}/><path d="M36 95H64L69 108Q50 113 31 108Z" fill="${outfit === '#FFFFFF' ? '#8EC5FF' : '#fff'}" ${OL}/><path d="M38 99H62" stroke="${outfit}" stroke-width="2.5" stroke-dasharray="4 3"/>`;
+        else s += `<path d="M38 77Q50 72 62 77L64 98H36Z" fill="${outfit}" ${OL}/>`;
+        s += `<path d="M44 76.5L50 82 56 76.5" fill="none" stroke="${outfit === '#FFFFFF' ? '#FF8FB1' : '#fff'}" stroke-width="2.4" stroke-linecap="round"/>`;
+        if (outfit === '#9B6FD6' && style !== 'pants') s += `<path d="M31.6 104Q50 110 68.4 104L70 108Q50 115 30 108Z" fill="#2E2438"/>${heart(43, 93, 4, '#FF9DD0')}<path d="M58 88l1.6 3.4 3.6.4-2.7 2.4.8 3.6-3.3-1.9-3.3 1.9.8-3.6-2.7-2.4 3.6-.4Z" fill="#FFE27A"/>`;
+        else if (style === 'dress') s += heart(50, 96, 4.5, 'rgba(255,255,255,.85)');
+      }
       // 얼굴
       s += `<circle cx="50" cy="44" r="34" fill="${sk}" ${OL}/>`;
       s += faceSVG(50, 52, f);
@@ -1090,6 +1095,7 @@ body.dv-r90 #toast{left:auto;right:84px;top:50%;transform:translate(50%,-50%) ro
       if (acc === 'cap') s += `<path d="M14 34Q14 4 50 4Q86 4 86 34Z" fill="${outfit === '#FFFFFF' ? '#8EC5FF' : outfit}" ${OL}/><path d="M60 32Q86 30 98 38Q86 42 60 38Z" fill="#fff" ${OL}/><circle cx="50" cy="6" r="3.5" fill="#fff" ${OL} stroke-width="1.5"/>`;
       else if (acc === 'phones') s += `<path d="M14 44Q12 2 50 2Q88 2 86 44" fill="none" stroke="${INK}" stroke-width="7"/><path d="M14 44Q12 2 50 2Q88 2 86 44" fill="none" stroke="#C7A6FF" stroke-width="3.5"/><rect x="5" y="36" width="14" height="22" rx="6" fill="#C7A6FF" ${OL}/><rect x="81" y="36" width="14" height="22" rx="6" fill="#C7A6FF" ${OL}/>`;
       else s += accSVG(72, 18, acc);
+      if (c.costume) s += costumeLayer(c.costume, 'top', d, sk);
     } else {
       const b = d.body, line = INK, o = `stroke="${line}" stroke-width="2.4" stroke-linejoin="round"`;
       if (d.ears === 'cat') s += `<path d="M20 70L24 40 44 56ZM80 70L76 40 56 56Z" fill="${b}" ${o}/><path d="M26 60L28 49 36 56ZM74 60L72 49 64 56Z" fill="#FFC2D2"/>`;
@@ -1346,6 +1352,317 @@ ${[[110, 40], [118, 30], [60, 90]].map(([x, y]) => `<circle cx="${x}" cy="${y}" 
   Object.keys(T).forEach(k => { if (ART['thing/' + k]) { T[k].svg = () => artImg('thing/' + k, ''); if (T[k].over) T[k].over = () => ''; } });
   const COMMON = ['plant', 'flowers', 'rug', 'frame', 'window', 'lamp', 'chair', 'table', 'sofa', 'ball', 'gift', 'cake', 'cookie', 'bread', 'milk', 'icecream', 'donut', 'apple'];
 
+  // ---------- 놀이터 (무지개 공원): 그네 · 시소 · 회전목마 · 정글짐 · 모래놀이 ----------
+  // 애니메이션을 다시 켜고 ms 뒤에 꺼요 (SVG 안 요소에도 써요)
+  function playAnim(el, cls, ms) {
+    if (!el) return;
+    el.classList.remove(cls); void el.getBoundingClientRect(); el.classList.add(cls);
+    clearTimeout(el['_t' + cls]); el['_t' + cls] = setTimeout(() => el.classList.remove(cls), ms);
+  }
+  const ridersOf = h => charsHere().filter(c => c.on === h.id);
+  const unit = (h, vbW) => (els[h.id] ? els[h.id].offsetWidth : 100) / vbW; // SVG 한 칸이 화면에서 몇 px인지
+
+  // 그네: 앞뒤로 흔들려요 (앞으로 오면 크게, 뒤로 가면 작게, 둘 다 살짝 올라가요)
+  function swingGo(h) {
+    const he = els[h.id]; if (!he) return;
+    const ms = 1600 * 5;
+    playAnim(he.querySelector('.dv-ropes'), 'dv-swR', ms);
+    ridersOf(h).forEach(c => { const ki = els[c.id] && els[c.id].firstChild; if (!ki) return; ki.style.setProperty('--rise', 12 * unit(h, 104) + 'px'); playAnim(ki, 'dv-swK', ms); });
+    G_.sfx('pet');
+  }
+  Object.assign(T.swing, {
+    svg: () => sv(104, 132, `<path d="M8 130L20 6M96 130L84 6" stroke="#FF8FB1" stroke-width="7" stroke-linecap="round"/><rect x="14" y="2" width="76" height="9" rx="4" fill="#FF7AA2"/>
+<g class="dv-ropes" style="transform-origin:52px 8px"><path d="M34 10V96M70 10V96" stroke="#9A7B6B" stroke-width="2.5"/><rect x="26" y="94" width="52" height="9" rx="4" fill="#C9A07A"/></g>`),
+    onSeat: (c, h) => setTimeout(() => swingGo(h), 60),
+    tap: o => swingGo(o)
+  });
+
+  // 시소: 친구 둘이 번갈아 오르락내리락
+  function seesawGo(h) {
+    const he = els[h.id]; if (!he) return;
+    const ms = 1600 * 4, amp = 72 * Math.sin(10 * Math.PI / 180) * unit(h, 200);
+    playAnim(he.querySelector('.dv-plank'), 'dv-seeP', ms);
+    ridersOf(h).forEach(c => { const ki = els[c.id] && els[c.id].firstChild; if (!ki) return; ki.style.setProperty('--amp', amp + 'px'); playAnim(ki, c.slot === 0 ? 'dv-seeL' : 'dv-seeR', ms); });
+    G_.sfx('plop'); setTimeout(() => G_.sfx('plop'), 800);
+  }
+  // 회전목마: 말이 번갈아 오르내리고 음악이 나와요
+  function carouselGo(h) {
+    const he = els[h.id]; if (!he) return;
+    const ms = 6000, bob = 8 * unit(h, 200);
+    playAnim(he.firstChild, 'run', ms);
+    ridersOf(h).forEach(c => { const ki = els[c.id] && els[c.id].firstChild; if (!ki) return; ki.style.setProperty('--bob', bob + 'px'); playAnim(ki, c.slot === 0 ? 'dv-rideA' : 'dv-rideB', ms); });
+    clearInterval(he._mus); let k = 0; he._mus = setInterval(() => { G_.sfx('note'); if (++k > 12) clearInterval(he._mus); }, 450);
+    fx(h, '🎵');
+  }
+  const horse = (x, cls, body, mane) => `<g class="${cls}"><path d="M${x} 46V150" stroke="#FFD84D" stroke-width="4"/>
+<ellipse cx="${x}" cy="112" rx="24" ry="12" fill="${body}" stroke="#7A6A8A" stroke-width="2"/><path d="M${x + 16} 108Q${x + 22} 86 ${x + 34} 84Q${x + 40} 88 ${x + 34} 98L${x + 24} 112Z" fill="${body}" stroke="#7A6A8A" stroke-width="2" stroke-linejoin="round"/>
+<path d="M${x + 22} 88Q${x + 14} 92 ${x + 16} 104" stroke="${mane}" stroke-width="5" fill="none" stroke-linecap="round"/><circle cx="${x + 32}" cy="90" r="1.8" fill="#3B2A22"/>
+<path d="M${x - 14} 120l-4 16M${x - 4} 122l-2 14M${x + 6} 122l2 14M${x + 14} 120l4 16" stroke="${body}" stroke-width="5" stroke-linecap="round"/><path d="M${x - 24} 110Q${x - 36} 112 ${x - 34} 126" stroke="${mane}" stroke-width="5" fill="none" stroke-linecap="round"/>
+<path d="M${x - 10} 100h20v8h-20Z" fill="#FF8FB1"/></g>`;
+  Object.assign(T, {
+    seesaw: { name: '시소', w: 200, h: 84, price: 60, seats: [{ dx: -72, dy: -44, pose: 'sit' }, { dx: 72, dy: -44, pose: 'sit' }],
+      svg: () => sv(200, 84, `<path d="M84 84L100 48 116 84Z" fill="#FF8FB1" stroke="#E0607F" stroke-width="2.5" stroke-linejoin="round"/>
+<g class="dv-plank" style="transform-origin:100px 48px"><rect x="6" y="40" width="188" height="10" rx="5" fill="#FFD36E" stroke="#E0A800" stroke-width="2"/><path d="M28 40V24M172 40V24" stroke="#7DB8FF" stroke-width="5" stroke-linecap="round"/><rect x="20" y="20" width="16" height="6" rx="3" fill="#7DB8FF"/><rect x="164" y="20" width="16" height="6" rx="3" fill="#7DB8FF"/><rect x="10" y="36" width="30" height="6" rx="3" fill="#FF8FB1"/><rect x="160" y="36" width="30" height="6" rx="3" fill="#FF8FB1"/></g><circle cx="100" cy="48" r="5" fill="#fff" stroke="#E0607F" stroke-width="2"/>`),
+      onSeat: (c, h) => setTimeout(() => seesawGo(h), 80), tap: o => seesawGo(o) },
+    carousel: { name: '회전목마', w: 200, h: 176, price: 120, seats: [{ dx: -50, dy: -74, pose: 'sit' }, { dx: 50, dy: -74, pose: 'sit' }],
+      svg: () => sv(200, 176, `<ellipse cx="100" cy="160" rx="96" ry="14" fill="#C7A6FF" stroke="#9B7BE0" stroke-width="3"/><ellipse cx="100" cy="156" rx="88" ry="10" fill="#E6DAFF"/>
+<rect x="96" y="30" width="8" height="128" fill="#FFD84D" stroke="#E0A800" stroke-width="1.5"/>
+${horse(50, 'dv-hA', '#fff', '#FF8FB1')}${horse(150, 'dv-hB', '#FFE3EC', '#9B7BE0')}
+<path d="M6 46Q100-10 194 46Z" fill="#FF8FB1" stroke="#E0607F" stroke-width="3" stroke-linejoin="round"/>${[0, 1, 2, 3].map(i => `<path d="M${30 + i * 40} 46Q${46 + i * 40} 14 ${50 + i * 40} 46Z" fill="#fff" opacity=".7"/>`).join('')}
+<path d="M6 46H194V56H6Z" fill="#FFD84D" stroke="#E0A800" stroke-width="2"/>${Array.from({ length: 9 }, (_, i) => `<circle class="dv-lt" cx="${16 + i * 21}" cy="51" r="3.2" fill="${i % 2 ? '#fff' : '#FF5C8D'}"/>`).join('')}
+<path d="M100 18V0" stroke="#E0607F" stroke-width="3"/><path d="M100 0l16 5-16 5Z" fill="#7DB8FF"/>`),
+      onSeat: (c, h) => setTimeout(() => carouselGo(h), 80), tap: o => carouselGo(o) },
+    jungleGym: { name: '정글짐', w: 170, h: 150, price: 70, seats: [{ dx: -50, dy: -46, pose: 'sit' }, { dx: 0, dy: -98, pose: 'sit' }, { dx: 50, dy: -46, pose: 'sit' }],
+      svg: () => { const C = ['#FF6B6B', '#FFD36E', '#7DB8FF', '#7BD67B'];
+        let s = ''; [10, 50, 90, 130, 160].forEach((x, i) => { const top = x === 90 || x === 50 || x === 130 ? 50 : 102; s += `<path d="M${x} 150V${x === 90 ? 50 : top}" stroke="${C[i % 4]}" stroke-width="7" stroke-linecap="round"/>`; });
+        s += `<path d="M10 102H160" stroke="#FF8FB1" stroke-width="7" stroke-linecap="round"/><path d="M50 50H130" stroke="#C7A6FF" stroke-width="7" stroke-linecap="round"/><path d="M10 126H160" stroke="#8EE0B5" stroke-width="6" stroke-linecap="round"/><path d="M50 76H130" stroke="#FFB347" stroke-width="6" stroke-linecap="round"/>`;
+        return sv(170, 150, s + `<path d="M90 50V30" stroke="#FFD84D" stroke-width="3"/><path d="M90 30l14 5-14 5Z" fill="#FF5C8D"/>`); },
+      onSeat: (c, h) => { c.face = 'happy'; fxAt(c, c.slot === 1 ? '⭐' : '🧗'); G_.sfx(c.slot === 1 ? 'win' : 'pet'); }, tap: o => { anim(o, 'dv-wiggle'); fx(o, '🧗'); G_.sfx('pet'); } },
+    sandbox: { name: '모래놀이터', w: 180, h: 64, price: 40, seats: [{ dx: -48, dy: -24, pose: 'sit' }, { dx: 48, dy: -24, pose: 'sit' }],
+      svg: () => sv(180, 64, `<path d="M4 30H176L170 62H10Z" fill="#E7AE80" stroke="#B5764E" stroke-width="3" stroke-linejoin="round"/><path d="M14 32H166L162 54H18Z" fill="#F7E2B0"/>
+<path d="M30 46Q44 30 58 46Z" fill="#F3D08A"/><path d="M110 48Q128 34 146 48Z" fill="#F3D08A"/>${[[40, 50], [70, 42], [96, 50], [132, 44], [150, 52]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.6" fill="#D9B46A"/>`).join('')}
+<path d="M80 40L86 30H100L104 40Z" fill="#7DB8FF" stroke="#4A6FB5" stroke-width="2"/><path d="M84 30Q93 22 102 30" stroke="#4A6FB5" stroke-width="2" fill="none"/><path d="M120 30l14-16" stroke="#FF6B6B" stroke-width="3" stroke-linecap="round"/><path d="M114 34l6-6 4 4-6 6Z" fill="#FF6B6B"/>`),
+      tap: o => { anim(o, 'dv-wiggle'); spawnNear(o, rnd(['sandPie', 'sandStar', 'sandPie'])); fx(o, '🪣'); } },
+    sandPie: { name: '모래 푸딩', w: 36, h: 28, small: true,
+      svg: () => sv(36, 28, `<path d="M4 26L8 6H28L32 26Z" fill="#F3D08A" stroke="#D9AE5A" stroke-width="2" stroke-linejoin="round"/><path d="M8 6Q18 0 28 6" fill="#F7E2B0" stroke="#D9AE5A" stroke-width="2"/><circle cx="18" cy="3" r="3" fill="#FF6B6B"/>`), tap: o => { anim(o, 'dv-hop'); G_.sfx('plop'); } },
+    sandStar: { name: '모래 별', w: 34, h: 32, small: true,
+      svg: () => sv(34, 32, `<path d="M17 2l4.5 9.5 10.5 1.3-7.7 7.2 2 10.4L17 25.3 7.7 30.4l2-10.4L2 12.8l10.5-1.3Z" fill="#F3D08A" stroke="#D9AE5A" stroke-width="2" stroke-linejoin="round"/>`), tap: o => { anim(o, 'dv-hop'); G_.sfx('plop'); } }
+  });
+  EXTRA_CSS.push(`
+.dv-swR{animation:dvSwR 1.6s ease-in-out 5}
+@keyframes dvSwR{0%,50%,100%{transform:scale(1,1)}25%{transform:scale(1.1,.86)}75%{transform:scale(.92,.86)}}
+.dv-in.dv-swK{animation:dvSwK 1.6s ease-in-out 5}
+@keyframes dvSwK{0%,50%,100%{transform:none}25%{transform:translateY(calc(var(--rise) * -1)) scale(1.14)}75%{transform:translateY(calc(var(--rise) * -1)) scale(.9)}}
+.dv-seeP{animation:dvSeeP 1.6s ease-in-out 4}
+@keyframes dvSeeP{0%,100%{transform:rotate(0)}25%{transform:rotate(10deg)}75%{transform:rotate(-10deg)}}
+.dv-in.dv-seeL{animation:dvSeeL 1.6s ease-in-out 4}.dv-in.dv-seeR{animation:dvSeeR 1.6s ease-in-out 4}
+@keyframes dvSeeL{0%,100%{transform:none}25%{transform:translateY(calc(var(--amp) * -1))}75%{transform:translateY(var(--amp))}}
+@keyframes dvSeeR{0%,100%{transform:none}25%{transform:translateY(var(--amp))}75%{transform:translateY(calc(var(--amp) * -1))}}
+.run .dv-hA{animation:dvUpDn .9s ease-in-out infinite}.run .dv-hB{animation:dvUpDn .9s ease-in-out -.45s infinite}
+@keyframes dvUpDn{50%{transform:translateY(-8px)}}
+.run .dv-lt{animation:dvTw .5s steps(2) infinite}
+@keyframes dvTw{50%{opacity:.25}}
+.dv-in.dv-rideA{animation:dvRide .9s ease-in-out infinite}.dv-in.dv-rideB{animation:dvRide .9s ease-in-out -.45s infinite}
+@keyframes dvRide{50%{transform:translateY(calc(var(--bob) * -1))}}
+`);
+  // ---------- 딸기 농장: 씨 심기 → 물 주기 → 자라기 → 따서 바구니 (→ 빵집에서 딸기 케이크) ----------
+  // 바구니에 모은 딸기 수는 S.berries. 화단 단계는 o.st(0 흙 · 1 씨앗 · 2 이후는 물 준 시각 o.gt 로 자동 성장)
+  const GROW_MS = 2500;
+  const bedStage = o => { const st = o.st || 0; if (st < 2) return st; return Math.min(5, 2 + Math.floor((Date.now() - (o.gt || 0)) / GROW_MS)); };
+  const berryCount = () => (S && S.berries) || 0;
+  function bedPlants(stg) {
+    const xs = [30, 70, 110];
+    return xs.map(x => {
+      if (stg === 1) return `<ellipse cx="${x}" cy="40" rx="5" ry="3" fill="#6B4632"/><circle cx="${x - 2}" cy="38" r="2" fill="#C98B5A"/>`;
+      if (stg === 2) return `<path d="M${x} 40V32" stroke="#4FB06F" stroke-width="3" stroke-linecap="round"/><path d="M${x} 33Q${x - 8} 26 ${x - 9} 32Q${x - 4} 35 ${x} 33ZM${x} 33Q${x + 8} 26 ${x + 9} 32Q${x + 4} 35 ${x} 33Z" fill="#7BD67B"/>`;
+      const leaves = `<path d="M${x} 40Q${x - 18} 26 ${x - 14} 16Q${x - 4} 24 ${x} 40ZM${x} 40Q${x + 18} 26 ${x + 14} 16Q${x + 4} 24 ${x} 40ZM${x} 40Q${x - 4} 20 ${x} 10Q${x + 4} 20 ${x} 40Z" fill="#5CC46E" stroke="#3F9A55" stroke-width="1.5"/>`;
+      if (stg === 3) return leaves;
+      if (stg === 4) return leaves + [[-9, 18], [8, 14], [0, 8]].map(([dx, dy]) => `<g transform="translate(${x + dx} ${dy})">${[0, 72, 144, 216, 288].map(a => `<circle cx="${Math.cos(a * Math.PI / 180) * 3.4}" cy="${Math.sin(a * Math.PI / 180) * 3.4}" r="2.6" fill="#fff"/>`).join('')}<circle r="2" fill="#FFD84D"/></g>`).join('');
+      return leaves + [[-10, 30], [9, 28], [0, 22]].map(([dx, dy]) => `<path d="M${x + dx} ${dy + 9}c-6-3-6-10-2-11 2-1 4-1 6 0 4 1 3 8-4 11Z" fill="#FF4F6A" stroke="#C7283E" stroke-width="1"/><path d="M${x + dx - 3} ${dy - 1}l3 2 3-2" stroke="#3F9A55" stroke-width="1.6" fill="none"/>`).join('');
+    }).join('');
+  }
+  function bedTap(o) {
+    const s = bedStage(o), room = cur;
+    if (s === 0) { o.st = 1; fx(o, '🌰'); G_.sfx('place'); G_.toast('🌰 씨앗을 심었어요! 한 번 더 눌러서 물을 줘요 💧'); return; }
+    if (s === 1) {
+      o.st = 2; o.gt = Date.now(); fx(o, '💧'); G_.sfx('plop'); G_.toast('💧 물을 줬어요! 쑥쑥 자라는 걸 봐요');
+      [1, 2, 3].forEach(k => setTimeout(() => { if (cur === room && els[o.id]) { layout(); fx(o, ['🌿', '🌼', '🍓'][k - 1]); if (k === 3) { G_.sfx('ding'); G_.toast('🍓 딸기가 빨갛게 익었어요! 눌러서 따요'); } } }, GROW_MS * k + 80));
+      return;
+    }
+    if (s < 5) { fx(o, '🌱'); G_.toast('쑥쑥 자라는 중이에요… 조금만 기다려요'); return; }
+    o.st = 0; o.gt = 0; S.berries = berryCount() + 3;
+    spawnNear(o, 'strawberry'); fx(o, '🧺'); G_.sfx('win');
+    G_.toast(`🧺 딸기 3개를 바구니에 담았어요! (모두 ${S.berries}개) 빵집에서 케이크를 만들 수 있어요`);
+  }
+  Object.assign(T, {
+    berryBed: { name: '딸기 화단', w: 140, h: 64, price: 40,
+      svg: o => { const stg = bedStage(o);
+        return sv(140, 64, `<path d="M4 62Q4 36 70 36Q136 36 136 62Z" fill="${stg >= 2 ? '#7A4E36' : '#9A6B4F'}"/><path d="M12 56Q70 44 128 56" stroke="${stg >= 2 ? '#5E3A28' : '#7A5340'}" stroke-width="3" fill="none"/>
+${stg === 0 ? [30, 70, 110].map(x => `<ellipse cx="${x}" cy="42" rx="7" ry="3" fill="#6B4632"/>`).join('') : ''}${bedPlants(stg)}
+${stg === 2 ? `<circle cx="20" cy="30" r="2.5" fill="#8EC5FF"/><circle cx="120" cy="28" r="2.5" fill="#8EC5FF"/>` : ''}<rect x="58" y="52" width="24" height="10" rx="3" fill="#fff" stroke="#E7AE80" stroke-width="1.5"/><text x="70" y="60" font-size="8" text-anchor="middle">${['🌰', '💧', '🌱', '🌿', '🌼', '🍓'][stg]}</text>`); },
+      key: o => bedStage(o), tap: bedTap },
+    berryBasket: { name: '딸기 바구니', w: 84, h: 66, price: 20,
+      svg: () => { const n = berryCount(), k = Math.min(9, n);
+        const pile = Array.from({ length: k }, (_, i) => { const x = 20 + (i % 5) * 11 + (i >= 5 ? 6 : 0), y = i >= 5 ? 20 : 28; return `<path d="M${x} ${y + 8}c-5-3-5-9-2-10 2-1 4-1 5 0 4 1 3 7-3 10Z" fill="#FF4F6A"/>`; }).join('');
+        return sv(84, 66, `<path d="M14 28Q42-4 70 28" stroke="#C98B5A" stroke-width="5" fill="none"/>${pile}<path d="M6 30H78L70 64H14Z" fill="#E7AE80" stroke="#B5764E" stroke-width="2.5" stroke-linejoin="round"/>${[16, 28, 40, 52, 64].map(x => `<path d="M${x} 32l${x < 42 ? 2 : -2} 30" stroke="#C98B5A" stroke-width="2"/>`).join('')}<path d="M8 42H76M10 52H74" stroke="#C98B5A" stroke-width="2"/>
+<circle cx="70" cy="14" r="12" fill="#fff" stroke="#FF4F6A" stroke-width="2.5"/><text x="70" y="19" font-size="13" text-anchor="middle" font-weight="700" fill="#C7283E">${n}</text>`); },
+      key: () => berryCount(), accept: x => x.t === 'strawberry',
+      onAccept: (b, x) => { removeObj(x); S.berries = berryCount() + 1; fx(b, '🍓'); G_.sfx('place'); G_.toast(`🧺 바구니에 딸기 ${S.berries}개`); },
+      tap: o => { anim(o, 'dv-wiggle'); G_.toast(`🧺 딸기 ${berryCount()}개! 빵집 '딸기 케이크 만들기'에서 3개로 케이크를 만들어요`); } },
+    farmSign: { name: '딸기 키우기 순서판', w: 140, h: 112, price: 20,
+      svg: () => sv(140, 112, `<path d="M30 70V112M110 70V112" stroke="#B5764E" stroke-width="7"/><rect x="2" y="2" width="136" height="74" rx="10" fill="#FFF1D6" stroke="#C98B5A" stroke-width="4"/>
+<text x="70" y="22" font-size="13" text-anchor="middle" font-weight="700" fill="#8A5200">딸기 키우기</text>${['🌰', '💧', '🌱', '🍓'].map((e, i) => `<text x="${20 + i * 33}" y="54" font-size="20" text-anchor="middle">${e}</text>${i < 3 ? `<text x="${36 + i * 33}" y="52" font-size="12" text-anchor="middle" fill="#C98B5A">▶</text>` : ''}`).join('')}<text x="70" y="70" font-size="9" text-anchor="middle" fill="#8A7668">화단을 눌러요</text>`),
+      tap: o => { anim(o, 'dv-wiggle'); G_.toast('🌰 심고 → 💧 물 주고 → 🌱 기다리면 → 🍓 따요!'); } }
+  });
+  // ---------- 빵집: 사장님이 반죽 → 반죽을 오븐에 쏙 → 빵이 구워져요 → 친구에게 주면 사 먹어요 ----------
+  // 딸기 농장에서 모은 딸기 3개로 딸기 케이크도 만들어요
+  const BAKED = ['bread', 'croissant', 'cupcake', 'cookie', 'donut'];
+  // 몽글 사장님 (오리지널: 하얀 요리 모자를 쓴 동그란 곰 사장님)
+  function bakerSVG() {
+    const o = `stroke="${INK}" stroke-width="2.4" stroke-linejoin="round"`;
+    return `<g class="dv-baker"><circle cx="66" cy="34" r="9" fill="#F0D2AE" ${o}/><circle cx="114" cy="34" r="9" fill="#F0D2AE" ${o}/>
+<ellipse cx="90" cy="88" rx="34" ry="26" fill="#fff" ${o}/><circle cx="90" cy="50" r="27" fill="#F6DEC0" ${o}/>
+<path d="M66 32Q62 10 78 12Q82 0 96 4Q112 0 114 14Q126 16 116 32Z" fill="#fff" ${o}/><rect x="68" y="26" width="44" height="9" rx="3" fill="#fff" ${o}/>
+${faceSVG(90, 54, 'happy')}<ellipse cx="90" cy="62" rx="9" ry="6" fill="#FFF1E0"/><ellipse cx="90" cy="59" rx="3.4" ry="2.6" fill="${INK}"/>
+<path d="M84 72L90 78 96 72" fill="#FF8FB1" ${o} stroke-width="1.6"/></g>
+<g class="dv-armL" style="transform-origin:62px 82px"><path d="M62 82Q56 92 72 100" stroke="${INK}" stroke-width="11" stroke-linecap="round" fill="none"/><path d="M62 82Q56 92 72 100" stroke="#F6DEC0" stroke-width="6.5" stroke-linecap="round" fill="none"/></g>
+<g class="dv-armR" style="transform-origin:118px 82px"><path d="M118 82Q124 92 108 100" stroke="${INK}" stroke-width="11" stroke-linecap="round" fill="none"/><path d="M118 82Q124 92 108 100" stroke="#F6DEC0" stroke-width="6.5" stroke-linecap="round" fill="none"/></g>`;
+  }
+  function knead(o) {
+    const he = els[o.id]; if (!he || he._busy) return;
+    he._busy = true; playAnim(he.firstChild, 'knead', 1300);
+    [0, 400, 800].forEach(t => setTimeout(() => G_.sfx('plop'), t));
+    setTimeout(() => { he._busy = false; if (!thingsHere().includes(o)) return; spawnNear(o, 'dough'); fx(o, '🥣'); G_.toast('🥣 반죽 완성! 반죽을 끌어서 오븐에 쏙 넣어 봐요'); }, 1300);
+  }
+  const baking = new Set(); // 저장하지 않는 잠깐 상태
+  function bake(ov, dough) {
+    if (baking.has(ov.id)) { G_.toast('🔥 지금 굽는 중이에요! 조금만 기다려요'); settle(dough); return; }
+    removeObj(dough); baking.add(ov.id); layout(); fx(ov, '🔥'); G_.sfx('tick'); G_.toast('🔥 오븐에서 빵이 구워지고 있어요…');
+    setTimeout(() => {
+      baking.delete(ov.id);
+      if (thingsHere().includes(ov)) { layout(); spawnNear(ov, rnd(BAKED)); fx(ov, '✨'); G_.sfx('win'); G_.toast('🍞 빵이 다 구워졌어요! 친구에게 끌어다 주면 사 먹어요'); }
+      persist();
+    }, 2600);
+  }
+  const ovenBase = T.oven.svg;
+  Object.assign(T.oven, {
+    svg: o => baking.has(o.id) ? ovenBase(o).replace('</svg>', `<rect class="dv-ovglow" x="20" y="44" width="52" height="36" rx="8" fill="#FFD36E"/><text x="46" y="70" font-size="20" text-anchor="middle">🥐</text><path d="M36 38q4-8 0-14M56 38q4-8 0-14" stroke="#ccc" stroke-width="3" fill="none" stroke-linecap="round"/></svg>`) : ovenBase(o),
+    key: o => baking.has(o.id) ? 'b' : '', accept: x => x.t === 'dough', onAccept: bake
+  });
+  Object.assign(T, {
+    bakerCounter: { name: '사장님 반죽 카운터', w: 180, h: 150, price: 120,
+      svg: () => sv(180, 150, `${bakerSVG()}<ellipse class="dv-dough" cx="90" cy="96" rx="20" ry="8" fill="#F7E2B8" stroke="#D9B884" stroke-width="2" style="transform-origin:90px 100px"/>
+<rect x="4" y="100" width="172" height="48" rx="8" fill="#FFD6E3" stroke="#E98DB0" stroke-width="3"/><rect x="2" y="96" width="176" height="10" rx="4" fill="#FFF7FA" stroke="#E98DB0" stroke-width="2"/>${[0, 1, 2, 3, 4, 5].map(i => `<rect x="${14 + i * 28}" y="112" width="14" height="30" rx="4" fill="#fff" opacity=".7"/>`).join('')}
+<rect x="138" y="80" width="30" height="18" rx="4" fill="#C7A6FF" stroke="#9B7BE0" stroke-width="2"/><text x="153" y="94" font-size="11" text-anchor="middle">🪙</text>`),
+      tap: o => knead(o) },
+    dough: { name: '빵 반죽', w: 40, h: 26, small: true,
+      svg: () => sv(40, 26, `<path d="M3 22Q0 8 20 6Q40 8 37 22Q20 27 3 22Z" fill="#F7E2B8" stroke="#D9B884" stroke-width="2"/><circle cx="13" cy="14" r="1.5" fill="#fff"/><circle cx="24" cy="11" r="1.5" fill="#fff"/><circle cx="28" cy="17" r="1.2" fill="#fff"/>`),
+      tap: o => { anim(o, 'dv-wiggle'); G_.toast('🥣 반죽을 오븐으로 끌어다 놓아요'); } },
+    croissant: { name: '크루아상', w: 46, h: 28, small: true, food: true,
+      svg: () => sv(46, 28, `<path d="M4 20Q8 4 23 4Q38 4 42 20Q34 14 30 22Q23 10 16 22Q12 14 4 20Z" fill="#E8A35A" stroke="#C47A35" stroke-width="2" stroke-linejoin="round"/><path d="M16 9l3 10M23 6v12M30 9l-3 10" stroke="#C47A35" stroke-width="2" stroke-linecap="round"/>`) },
+    cupcake: { name: '컵케이크', w: 34, h: 40, small: true, food: true,
+      svg: () => sv(34, 40, `<path d="M6 20H28L25 38H9Z" fill="#8EC5FF" stroke="#5A8FE0" stroke-width="2" stroke-linejoin="round"/><path d="M12 22l1 14M17 22v14M22 22l-1 14" stroke="#5A8FE0" stroke-width="1.5"/><path d="M4 21Q2 10 12 10Q14 2 20 4Q30 4 30 14Q34 20 28 22Z" fill="#FFC6DD" stroke="#E98DB0" stroke-width="2"/><circle cx="17" cy="4" r="3.5" fill="#FF4F6A"/>`) },
+    berryCake: { name: '딸기 생크림 케이크', w: 58, h: 52, small: true, food: true,
+      svg: () => sv(58, 52, `<ellipse cx="29" cy="47" rx="28" ry="5" fill="#fff" stroke="#E8E0E8" stroke-width="2"/><rect x="6" y="22" width="46" height="24" rx="6" fill="#fff" stroke="#F3C6D3" stroke-width="2"/><rect x="6" y="32" width="46" height="5" fill="#FFB3C6"/><path d="M6 24q5 7 9 0q5 7 9 0q5 7 9 0q5 7 9 0q5 7 10 0V20H6Z" fill="#FFF7FA" stroke="#F3C6D3" stroke-width="1.5"/>${[14, 29, 44].map(x => `<path d="M${x} 20c-6-3-6-10-2-11 2-1 4-1 5 0 4 1 3 8-3 11Z" fill="#FF4F6A"/><path d="M${x - 3} 9l3 2 3-2" stroke="#3FA055" stroke-width="1.5" fill="none"/>`).join('')}`) },
+    cakeTable: { name: '딸기 케이크 만들기', w: 136, h: 112, price: 90,
+      svg: () => { const n = berryCount();
+        return sv(136, 112, `<rect x="6" y="54" width="124" height="12" rx="6" fill="#FFB3C6"/><rect x="14" y="66" width="8" height="46" rx="3" fill="#E98DB0"/><rect x="114" y="66" width="8" height="46" rx="3" fill="#E98DB0"/>
+<path d="M46 54V44H90V54" fill="#fff" stroke="#E8E0E8" stroke-width="2"/><ellipse cx="68" cy="44" rx="26" ry="5" fill="#fff" stroke="#E8E0E8" stroke-width="2"/><rect x="50" y="24" width="36" height="20" rx="5" fill="#FFF7FA" stroke="#F3C6D3" stroke-width="2"/><path d="M50 30q4 5 9 0q4 5 9 0q4 5 9 0q4 5 9 0" stroke="#FFB3C6" stroke-width="2" fill="none"/>
+<path d="M98 54Q98 36 112 36Q126 36 126 54Z" fill="#DDF3FF" stroke="#8EC5FF" stroke-width="2"/><path d="M112 36L118 18" stroke="#C9A07A" stroke-width="3" stroke-linecap="round"/>
+<circle cx="24" cy="34" r="16" fill="#fff" stroke="#FF4F6A" stroke-width="2.5"/><text x="24" y="31" font-size="12" text-anchor="middle">🍓</text><text x="24" y="44" font-size="10" text-anchor="middle" font-weight="700" fill="#C7283E">${n}/3</text>`); },
+      key: () => berryCount(), accept: x => x.t === 'strawberry',
+      onAccept: (h, x) => { removeObj(x); S.berries = berryCount() + 1; fx(h, '🍓'); G_.sfx('place'); G_.toast(`🍓 딸기 ${S.berries}개 (3개면 케이크!)`); },
+      tap: o => {
+        const n = berryCount();
+        if (n < 3) { anim(o, 'dv-wiggle'); G_.toast(S.unlocked.includes('farm') ? `🍓 딸기가 3개 필요해요 (지금 ${n}개). 딸기 농장 화단에서 키워서 따 와요!` : `🍓 딸기가 3개 필요해요 (지금 ${n}개). 딸기 농장을 열면 딸기를 키울 수 있어요!`); return; }
+        S.berries = n - 3; layout(); fx(o, '🥄'); G_.sfx('magic');
+        setTimeout(() => { if (!thingsHere().includes(o)) return; spawnNear(o, 'berryCake'); fx(o, '🎂'); G_.fireworks(false); G_.sfx('win'); G_.toast('🎂 딸기 생크림 케이크 완성! 친구에게 줘 봐요'); }, 900);
+      } }
+  });
+  FOODS.push('croissant', 'cupcake', 'berryCake');
+  // 물건 위에 떨어뜨리기: 받는 물건(accept)이 있으면 그 물건의 onAccept 를 불러요
+  function dropOnThing(o, e) {
+    const p = P(e);
+    const h = thingsHere().find(x => {
+      if (x.id === o.id) return false; const d = def(x); if (!d.accept || !d.accept(o) || !els[x.id]) return false;
+      const r = BR(els[x.id]); return p.x > r.left - 12 && p.x < r.right + 12 && p.y > r.top - 12 && p.y < r.bottom + 12;
+    });
+    if (!h) return false;
+    def(h).onAccept(h, o); return true;
+  }
+  EXTRA_CSS.push(`
+.knead .dv-armL{animation:dvKnL .32s ease-in-out 4 alternate}.knead .dv-armR{animation:dvKnR .32s ease-in-out 4 alternate}
+@keyframes dvKnL{to{transform:rotate(-18deg) translateY(4px)}}@keyframes dvKnR{to{transform:rotate(18deg) translateY(4px)}}
+.knead .dv-dough{animation:dvDough .32s ease-in-out 4 alternate}
+@keyframes dvDough{to{transform:scale(1.25,.7)}}
+.knead .dv-baker{animation:dvBk .32s ease-in-out 4 alternate}
+@keyframes dvBk{to{transform:translateY(3px)}}
+.dv-ovglow{animation:dvOv .45s ease-in-out infinite alternate}
+@keyframes dvOv{from{fill:#FFD36E}to{fill:#FF8A3D}}
+`);
+  // ---------- 옷가게: 탈의실에서 완성 옷 갈아입기 · 포즈 무대에서 찰칵 ----------
+  // 갈아입은 옷은 친구마다 c.costume 에 저장돼요 (없으면 원래 옷)
+  const COSTUMES = [
+    { id: 'princess', name: '공주 드레스' }, { id: 'pajama', name: '별 잠옷' }, { id: 'ballet', name: '발레 튜튜' },
+    { id: 'fairy', name: '요정 드레스' }, { id: 'hanbok', name: '한복' }, { id: 'starry', name: '별빛 드레스' }
+  ];
+  const starP = (x, y, r, c) => `<path transform="translate(${x} ${y}) scale(${r / 9})" d="M0-9l2.6 5.6 6 .7-4.4 4.1 1.2 6-5.4-3-5.4 3 1.2-6-4.4-4.1 6-.7Z" fill="${c}"/>`;
+  // 아이 캐릭터 몸(100 폭 기준) 위에 그려요. layer: back(몸 뒤) · body(옷) · top(머리 장식)
+  function costumeLayer(id, layer, d, sk) {
+    if (layer === 'back') {
+      if (id === 'fairy') return `<g opacity=".9" stroke="#8EC5FF" stroke-width="2"><ellipse cx="22" cy="80" rx="20" ry="12" transform="rotate(-30 22 80)" fill="#DFF6FF"/><ellipse cx="78" cy="80" rx="20" ry="12" transform="rotate(30 78 80)" fill="#DFF6FF"/><ellipse cx="26" cy="98" rx="13" ry="8" transform="rotate(25 26 98)" fill="#E6DAFF"/><ellipse cx="74" cy="98" rx="13" ry="8" transform="rotate(-25 74 98)" fill="#E6DAFF"/></g>`;
+      return '';
+    }
+    if (layer === 'top') {
+      if (id === 'princess') return `<g transform="translate(50 12)"><path d="M-15 5L-13-8-6-1 0-13 6-1 13-8 15 5Z" fill="#FFD84D" ${OL}/><circle cy="-1" r="2.8" fill="#FF5C8D"/><circle cx="-9" cy="1" r="1.6" fill="#7DB8FF"/><circle cx="9" cy="1" r="1.6" fill="#7DB8FF"/></g>`;
+      if (id === 'pajama') return `<path d="M15 30Q18 2 52 2Q86 4 96 44Q88 30 76 24Q50 16 15 30Z" fill="#9ED0FF" ${OL}/><path d="M16 29Q50 13 82 25" stroke="#fff" stroke-width="7" fill="none" stroke-linecap="round"/><circle cx="96" cy="46" r="7" fill="#fff" ${OL}/>${starP(44, 12, 4, '#FFE45C')}${starP(68, 14, 3, '#FFE45C')}`;
+      if (id === 'ballet') return accSVG(30, 20, 'flower') + accSVG(70, 20, 'flower');
+      if (id === 'fairy') return [[30, 16, '#FF8FB1'], [50, 9, '#FFE45C'], [70, 16, '#C7A6FF']].map(([x, y, c]) => `<g transform="translate(${x} ${y})">${[0, 72, 144, 216, 288].map(a => `<circle cx="${Math.cos(a * Math.PI / 180) * 4}" cy="${Math.sin(a * Math.PI / 180) * 4}" r="3.4" fill="${c}"/>`).join('')}<circle r="2.4" fill="#fff"/></g>`).join('');
+      if (id === 'hanbok') return `<path d="M50 6Q56 2 60 8" stroke="#E0457B" stroke-width="3" fill="none"/>`;
+      if (id === 'starry') return `<g transform="translate(70 18)">${starP(0, 0, 9, '#FFE45C')}</g>`;
+      return '';
+    }
+    // body
+    const sleeve = (c1, c2) => `<circle cx="35" cy="80" r="7.5" fill="${c1}" ${OL}/><circle cx="65" cy="80" r="7.5" fill="${c1}" ${OL}/>` + (c2 ? `<circle cx="35" cy="80" r="3" fill="${c2}"/><circle cx="65" cy="80" r="3" fill="${c2}"/>` : '');
+    if (id === 'princess') return `<path d="M38 77Q50 72 62 77L63 90Q80 100 82 113Q50 122 18 113Q20 100 37 90Z" fill="#FFB3D1" ${OL}/><path d="M37 90Q50 96 63 90Q72 102 74 112Q50 118 26 112Q28 102 37 90Z" fill="#FFD6E7"/><path d="M37 90Q50 95 63 90" stroke="#FFD84D" stroke-width="3" fill="none"/>${sleeve('#FFC6DD')}<path d="M44 76.5L50 83 56 76.5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>${starP(30, 108, 3, '#fff')}${starP(70, 106, 3, '#fff')}${starP(50, 104, 3.4, '#FFE45C')}`;
+    if (id === 'pajama') return `<path d="M36 99H64L63 117H52.5L50 106 47.5 117H37Z" fill="#9ED0FF" ${OL}/><path d="M37 77Q50 72 63 77L65 101H35Z" fill="#BFE3FF" ${OL}/><path d="M50 79V100" stroke="#8EC5FF" stroke-width="2"/>${[84, 91, 98].map(y => `<circle cx="50" cy="${y}" r="1.6" fill="#fff"/>`).join('')}${starP(42, 90, 3, '#FFE45C')}${starP(58, 86, 3, '#FFE45C')}${starP(44, 110, 2.6, '#fff')}${starP(57, 112, 2.6, '#fff')}<path d="M42 76l8 6 8-6" fill="#fff" ${OL} stroke-width="1.6"/>`;
+    if (id === 'ballet') return `<path d="M39 77Q50 72 61 77L62 98H38Z" fill="#FFC6DD" ${OL}/><ellipse cx="50" cy="98" rx="25" ry="6.5" fill="#FFE0EE" ${OL}/><ellipse cx="50" cy="96.5" rx="20" ry="4.5" fill="#FFF0F6"/>${[-16, -8, 0, 8, 16].map(dx => `<path d="M${50 + dx} 94v8" stroke="#FFC6DD" stroke-width="1.5"/>`).join('')}<path d="M44 76.5L50 82 56 76.5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>${heart(50, 88, 3.5, '#FF8FB1')}`;
+    if (id === 'fairy') return `<path d="M38 77Q50 72 62 77L66 96 70 108 62 104 56 110 50 104 44 110 38 104 30 108 34 96Z" fill="#9EE6C4" ${OL}/><path d="M36 94Q50 99 64 94" stroke="#fff" stroke-width="2.5" fill="none"/>${starP(42, 102, 2.6, '#fff')}${starP(58, 100, 2.6, '#FFE45C')}${starP(50, 86, 3, '#fff')}`;
+    if (id === 'hanbok') return `<path d="M36 86Q50 82 64 86L72 116Q50 122 28 116Z" fill="#FF7AA2" ${OL}/><path d="M33 104Q50 109 67 104" stroke="#FFD6E3" stroke-width="3" fill="none"/>
+<path d="M36 80Q27 85 27 97" stroke="${INK}" stroke-width="12" stroke-linecap="round" fill="none"/><path d="M36 80Q27 85 27 97" stroke="#FFE27A" stroke-width="7.5" stroke-linecap="round" fill="none"/><path d="M36 80Q27 85 27 97" stroke="#8EC5FF" stroke-width="7.5" stroke-dasharray="3 4" fill="none"/>
+<path d="M64 80Q73 85 73 97" stroke="${INK}" stroke-width="12" stroke-linecap="round" fill="none"/><path d="M64 80Q73 85 73 97" stroke="#FFE27A" stroke-width="7.5" stroke-linecap="round" fill="none"/><path d="M64 80Q73 85 73 97" stroke="#8EC5FF" stroke-width="7.5" stroke-dasharray="3 4" fill="none"/>
+<path d="M36 77Q50 72 64 77L66 90Q50 94 34 90Z" fill="#FFE27A" ${OL}/><path d="M43 76L52 86" stroke="#fff" stroke-width="3"/><path d="M52 84l-7 11M52 84l6 12" stroke="#E0457B" stroke-width="3.2" stroke-linecap="round"/>`;
+    if (id === 'starry') return `<path d="M38 77Q50 72 62 77L72 112Q50 119 28 112Z" fill="#4B3D9C" ${OL}/><path d="M37 88Q50 92 63 88" stroke="#FF8FB1" stroke-width="3.5" fill="none"/>${[[40, 100], [58, 96], [50, 108], [34, 109], [65, 108], [46, 82]].map(([x, y], i) => starP(x, y, i % 2 ? 2.4 : 3.2, '#FFE45C')).join('')}${sleeve('#6B5BC4', '#FFE45C')}`;
+    return '';
+  }
+  const fitBusy = new Set(), fitClosed = new Set(); // 저장하지 않는 잠깐 상태
+  const setOver = h => { const ov = els[h.id + '~']; if (ov) ov.firstChild.innerHTML = def(h).over(h); };
+  function changeClothes(c, h) {
+    if (fitBusy.has(h.id)) return; fitBusy.add(h.id);
+    fitClosed.add(h.id); setOver(h); G_.sfx('tick');
+    setTimeout(() => {
+      fitBusy.delete(h.id); fitClosed.delete(h.id);
+      if (!thingsHere().includes(h)) return;
+      const d = getDef(c.cid);
+      if (d && d.kind === 'kid') { const i = COSTUMES.findIndex(x => x.id === c.costume), nx = COSTUMES[i + 1]; c.costume = nx ? nx.id : null; G_.toast(nx ? `👗 ${nx.name}(으)로 갈아입었어요! 포즈 무대에 올라가 봐요` : '👕 원래 옷으로 갈아입었어요'); }
+      else { c.acc = ACCS[(ACCS.indexOf(c.acc) + 1) % ACCS.length]; G_.toast('🎀 작은 친구는 장식을 바꿨어요'); }
+      setOver(h); c.face = 'happy'; layout(); fxAt(c, '✨'); G_.sfx('magic'); persist();
+    }, 950);
+  }
+  function flash() { const f = document.createElement('div'); f.className = 'dv-flash'; scene.appendChild(f); setTimeout(() => f.remove(), 600); }
+  function poseGo(h) {
+    const c = charsHere().find(x => x.on === h.id); if (!c || !els[c.id]) return false;
+    c.face = rnd(['happy', 'wow', 'happy']); layout();
+    playAnim(els[c.id].firstChild, 'dv-pose', 1300); fxAt(c, rnd(['💖', '✨', '⭐'])); G_.sfx('magic');
+    setTimeout(() => { if (!cur || !charsHere().includes(c)) return; flash(); fxAt(c, '📸'); G_.sfx('tick'); }, 1150);
+    return true;
+  }
+  Object.assign(T, {
+    fitRoom: { name: '탈의실', w: 110, h: 170, price: 100, seats: [{ dx: 0, dy: -14, pose: 'stand' }],
+      svg: () => sv(110, 170, `<rect x="6" y="14" width="98" height="152" rx="8" fill="#F3EBFF" stroke="#C7A6FF" stroke-width="3"/><rect x="14" y="150" width="82" height="14" rx="5" fill="#FFD6E3"/><rect x="2" y="6" width="106" height="12" rx="5" fill="#C7A6FF"/><text x="55" y="16" font-size="9" text-anchor="middle">👗</text><circle cx="88" cy="40" r="5" fill="#FFD84D"/><path d="M84 46h8l-4 20Z" fill="#FFD84D"/>`),
+      over: o => sv(110, 170, fitClosed.has(o.id)
+        ? `<path d="M8 18H102V160Q80 166 55 160Q30 166 8 160Z" fill="#FF8FB1" stroke="#E0607F" stroke-width="2.5"/>${[24, 40, 56, 72, 88].map(x => `<path d="M${x} 20V158" stroke="#E0607F" stroke-width="2" opacity=".5"/>`).join('')}${heart(55, 80, 9, '#fff')}`
+        : `<path d="M8 18H26Q20 90 24 160H8Z" fill="#FF8FB1" stroke="#E0607F" stroke-width="2.5"/><path d="M102 18H84Q90 90 86 160H102Z" fill="#FF8FB1" stroke="#E0607F" stroke-width="2.5"/>`),
+      onSeat: (c, h) => changeClothes(c, h),
+      tap: o => { const c = charsHere().find(x => x.on === o.id); if (c) changeClothes(c, o); else G_.toast('👗 친구를 탈의실 안으로 끌어다 놓아 보세요!'); } },
+    poseStage: { name: '포즈 무대', w: 150, h: 160, price: 90, seats: [{ dx: 0, dy: -24, pose: 'stand', z: 1 }],
+      svg: () => sv(150, 160, `<ellipse cx="75" cy="66" rx="44" ry="60" fill="#FFD84D"/><ellipse cx="75" cy="66" rx="36" ry="52" fill="#E3F4FF"/><path d="M52 34L66 22M50 52L76 28" stroke="#fff" stroke-width="5" stroke-linecap="round"/>${starP(75, 8, 8, '#FF8FB1')}
+<ellipse cx="75" cy="144" rx="72" ry="14" fill="#E98DB0"/><ellipse cx="75" cy="138" rx="68" ry="12" fill="#FFC6DD" stroke="#fff" stroke-width="2"/>${[20, 44, 75, 106, 130].map((x, i) => `<circle cx="${x}" cy="${i === 2 ? 151 : 148}" r="3" fill="#FFE45C"/>`).join('')}`),
+      onSeat: (c, h) => setTimeout(() => poseGo(h), 80),
+      tap: o => { if (!poseGo(o)) G_.toast('✨ 친구를 무대에 올려서 포즈를 취해 봐요!'); } },
+    dressRack: { name: '드레스 진열대', w: 140, h: 130, price: 60,
+      svg: () => sv(140, 130, `<path d="M10 128V8M130 128V8" stroke="#FFD84D" stroke-width="5"/><rect x="6" y="6" width="128" height="6" rx="3" fill="#FFD84D"/><rect x="2" y="124" width="20" height="6" rx="3" fill="#E0A800"/><rect x="118" y="124" width="20" height="6" rx="3" fill="#E0A800"/>
+${[['#FFB3D1', '#FFD6E7', 36], ['#4B3D9C', '#6B5BC4', 70], ['#9EE6C4', '#C9F2DE', 104]].map(([c1, c2, x]) => `<path d="M${x} 12v8" stroke="#9A7B6B" stroke-width="2"/><path d="M${x - 10} 30L${x - 4} 20H${x + 4}L${x + 10} 30L${x + 6} 46Q${x + 20} 70 ${x + 18} 96Q${x} 102 ${x - 18} 96Q${x - 20} 70 ${x - 6} 46Z" fill="${c1}" stroke="#7A6A8A" stroke-width="1.5" stroke-linejoin="round"/><path d="M${x - 8} 46Q${x} 50 ${x + 8} 46" stroke="${c2}" stroke-width="3" fill="none"/>${starP(x, 76, 3, '#fff')}`).join('')}`),
+      tap: o => { anim(o, 'dv-wiggle'); fx(o, '👗'); G_.toast('👗 탈의실에 친구를 넣으면 이런 옷으로 갈아입어요'); } }
+  });
+  EXTRA_CSS.push(`
+.dv-in.dv-pose{animation:dvPose 1.3s ease-in-out}
+@keyframes dvPose{20%{transform:translateY(-10%) rotate(-10deg)}40%{transform:translateY(-4%) scaleX(-1)}60%{transform:translateY(-12%) scaleX(1) rotate(10deg)}80%{transform:scale(1.08)}}
+.dv-flash{position:absolute;inset:0;background:#fff;z-index:900004;pointer-events:none;animation:dvFlash .55s ease-out forwards}
+@keyframes dvFlash{from{opacity:.9}to{opacity:0}}
+`);
+  // 새 물건도 PNG로 바꿔 끼울 수 있게
+  ['seesaw', 'carousel', 'jungleGym', 'sandbox', 'sandPie', 'sandStar', 'berryBed', 'berryBasket', 'farmSign', 'bakerCounter', 'dough', 'croissant', 'cupcake', 'berryCake', 'cakeTable', 'fitRoom', 'poseStage', 'dressRack'].forEach(k => { if (ART['thing/' + k]) { T[k].svg = () => artImg('thing/' + k, ''); if (T[k].over) T[k].over = () => ''; } });
   // ---------- 건물 · 방 ----------
   // 해금 비용(💰): 앞쪽은 퍼즐 한두 판이면 열리고 뒤로 갈수록 조금씩 비싸져요. 모두 합쳐 7,600골드.
   // floors: 엘리베이터로 오가는 층(방) 이름. 방마다 elev = 엘리베이터 위치(방 기본 폭 단위)
@@ -1414,6 +1731,81 @@ ${[[110, 40], [118, 30], [60, 90]].map(([x, y]) => `<circle cx="${x}" cy="${y}" 
     castle: `<rect x="40" y="90" width="120" height="100" fill="#FFD6E3"/>${[[30, 70], [100, 40], [170, 70]].map(([x, y]) => `<rect x="${x - 16}" y="${y}" width="32" height="${190 - y}" fill="#FFC2D6"/><path d="M${x - 22} ${y + 2}L${x} ${y - 34} ${x + 22} ${y + 2}Z" fill="#C7A6FF"/><path d="M${x} ${y - 34}v-14" stroke="#B08CFF" stroke-width="2"/><path d="M${x} ${y - 48}l12 4-12 4Z" fill="#FF8FB1"/><rect x="${x - 6}" y="${y + 20}" width="12" height="18" rx="6" fill="#fff"/>`).join('')}${[48, 64, 80, 120, 136, 152].map(x => `<rect x="${x - 5}" y="82" width="10" height="10" fill="#FFD6E3"/>`).join('')}<path d="M82 190V150Q100 128 118 150V190Z" fill="#FF8FB1"/>${heart(100, 112, 10, '#fff')}`
   });
 
+  // ---------- 새 구역 「두근두근 놀이 공원」(미니게임) · 기존 건물 넓히기 · 예전 저장에 새 놀거리 더하기 ----------
+  ZONES.push({ id: 'fun', name: '두근두근 놀이 공원', icon: '🎡', wx: 520, wy: 486, sky: ['#A8D8FF', '#FFF0F6'], far: 'funfair', ground: '#A6E08E', walk: '#FFE3D0', props: ['balloon', 'bunting', 'lamp', 'popcorn', 'balloon', 'bunting'] });
+  ZMAP.fun = ZONES[ZONES.length - 1];
+  [
+    { id: 'fishing', zone: 'fun', name: '퐁당 낚시터', icon: '🎣', price: 150, desc: '찌가 흔들릴 때 톡! 물고기 도감 모으기', rooms: [], shop: [], game: 'fishing' },
+    { id: 'golf', zone: 'fun', name: '콩콩 미니 골프', icon: '⛳', price: 250, desc: '공을 뒤로 끌었다 놓아서 쏙! 5코스', rooms: [], shop: [], game: 'golf' }
+  ].forEach(b => { BUILDINGS.push(b); BMAP[b.id] = b; });
+  Object.assign(BLD, {
+    fishing: `<path d="M0 150Q100 120 200 150V200H0Z" fill="#5EC8E8"/><path d="M0 150Q100 120 200 150" stroke="#fff" stroke-width="4" fill="none" opacity=".7"/><ellipse cx="150" cy="170" rx="18" ry="6" fill="#8EE0B5"/><circle cx="146" cy="166" r="5" fill="#FF8FB1"/>
+<rect x="20" y="70" width="96" height="70" rx="8" fill="#FFF1D6" stroke="#C98B5A" stroke-width="4"/><path d="M10 76L68 34 126 76Z" fill="#7DB8FF" stroke="#5A8FE0" stroke-width="4" stroke-linejoin="round"/><rect x="52" y="100" width="32" height="40" rx="4" fill="#B9785A"/><circle cx="68" cy="58" r="11" fill="#fff"/><text x="68" y="63" font-size="13" text-anchor="middle">🐟</text>
+<path d="M110 140H190V150H110Z" fill="#C98B5A"/><path d="M120 150v24M178 150v24" stroke="#9A6B4F" stroke-width="5"/><path d="M170 140L196 60" stroke="#9A6B4F" stroke-width="4" stroke-linecap="round"/><path d="M196 60Q200 120 186 160" stroke="#fff" stroke-width="1.5" fill="none"/><circle cx="186" cy="162" r="5" fill="#FF6B6B" stroke="#fff" stroke-width="2"/>
+<g transform="translate(150 112) rotate(-20)"><path d="M0 0q12-10 24 0q-12 10-24 0Z" fill="#FFB347"/><path d="M0 0l-9-7v14Z" fill="#FFB347"/><circle cx="18" cy="-2" r="1.8" fill="#3B2A22"/></g>`,
+    golf: `<path d="M0 160Q100 130 200 160V200H0Z" fill="#7BD67B"/><ellipse cx="100" cy="172" rx="80" ry="18" fill="#9EE08A"/><ellipse cx="130" cy="172" rx="9" ry="3.5" fill="#2E3A2E"/><path d="M130 172V96" stroke="#fff" stroke-width="4"/><path d="M130 96l34 12-34 12Z" fill="#FF6B6B"/><circle cx="74" cy="176" r="6" fill="#fff" stroke="#9AA" stroke-width="1.5"/>
+<rect x="20" y="70" width="80" height="70" rx="8" fill="#E6DAFF" stroke="#9B7BE0" stroke-width="4"/><path d="M10 76L60 36 110 76Z" fill="#FF8FB1" stroke="#E0607F" stroke-width="4" stroke-linejoin="round"/><rect x="46" y="104" width="28" height="36" rx="4" fill="#B9785A"/><circle cx="60" cy="58" r="11" fill="#fff"/><text x="60" y="63" font-size="13" text-anchor="middle">⛳</text>
+<g transform="translate(168 120)"><rect x="-12" y="-40" width="24" height="40" fill="#FFD36E" stroke="#E0A800" stroke-width="3"/><path d="M-16-40L0-58 16-40Z" fill="#7DB8FF"/><g class="dv-mill"><path d="M0-30L-26-44M0-30L22-52M0-30L10-2M0-30L-18-6" stroke="#fff" stroke-width="7" stroke-linecap="round"/></g></g>`
+  });
+  function extraProp(t, x, y) {
+    if (t === 'balloon') return [[-14, -150, '#FF8FB1'], [6, -164, '#7DB8FF'], [18, -140, '#FFD36E']].map(([dx, dy, c]) => `<path d="M${x} ${y}Q${x + dx / 2} ${y + dy / 2} ${x + dx} ${y + dy + 22}" stroke="#9A8A9A" stroke-width="2" fill="none"/><ellipse cx="${x + dx}" cy="${y + dy}" rx="17" ry="21" fill="${c}"/><ellipse cx="${x + dx - 5}" cy="${y + dy - 7}" rx="4" ry="6" fill="#fff" opacity=".5"/>`).join('') + `<rect x="${x - 10}" y="${y - 8}" width="20" height="8" rx="3" fill="#C98B5A"/>`;
+    if (t === 'bunting') return `<path d="M${x - 60} ${y}V${y - 150}M${x + 60} ${y}V${y - 150}" stroke="#C9C3D3" stroke-width="6"/><path d="M${x - 60} ${y - 146}Q${x} ${y - 110} ${x + 60} ${y - 146}" stroke="#9A8A9A" stroke-width="2" fill="none"/>${[-48, -24, 0, 24, 48].map((d, i) => `<path d="M${x + d - 9} ${y - 140 + Math.abs(d) * -.45 + 18}l9 18 9-18Z" fill="${['#FF8FB1', '#FFD36E', '#7DB8FF', '#8EE0B5', '#C7A6FF'][i]}"/>`).join('')}`;
+    if (t === 'popcorn') return `<rect x="${x - 34}" y="${y - 70}" width="68" height="62" rx="6" fill="#FF6B6B"/>${[-22, -6, 10, 26].map(d => `<rect x="${x + d - 4}" y="${y - 70}" width="8" height="62" fill="#fff" opacity=".85"/>`).join('')}<path d="M${x - 40} ${y - 70}Q${x} ${y - 110} ${x + 40} ${y - 70}Z" fill="#FFF6D6" stroke="#FFD36E" stroke-width="3"/>${[-20, -6, 8, 20].map((d, i) => `<circle cx="${x + d}" cy="${y - 92 + (i % 2) * 6}" r="7" fill="#FFF6D6" stroke="#F3D08A" stroke-width="2"/>`).join('')}<circle cx="${x - 22}" cy="${y - 4}" r="8" fill="#3B2A22"/><circle cx="${x + 22}" cy="${y - 4}" r="8" fill="#3B2A22"/>`;
+    return '';
+  }
+  function extraFar(z, w) {
+    if (z.far !== 'funfair') return '';
+    const cx = w * .28, cy = 220, r = 130;
+    let s = `<path d="M0 380Q${w * .2} 300 ${w * .4} 360T${w * .8} 340T${w} 370V390H0Z" fill="#BDE8C4"/>`;
+    s += `<path d="M${cx - 70} 390L${cx} ${cy}L${cx + 70} 390" stroke="#C7A6FF" stroke-width="10" fill="none"/><circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#FF8FB1" stroke-width="8"/><circle cx="${cx}" cy="${cy}" r="${r - 18}" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="6 8"/>`;
+    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r; s += `<path d="M${cx} ${cy}L${x} ${y}" stroke="#FFD6E3" stroke-width="3"/><rect x="${x - 16}" y="${y}" width="32" height="24" rx="8" fill="${['#FFD36E', '#7DB8FF', '#8EE0B5', '#C7A6FF'][i % 4]}" stroke="#fff" stroke-width="2"/>`; }
+    s += `<circle cx="${cx}" cy="${cy}" r="14" fill="#FFD84D"/>`;
+    const tx = w * .7; s += `<path d="M${tx - 90} 390L${tx - 80} 290Q${tx} 220 ${tx + 80} 290L${tx + 90} 390Z" fill="#fff"/>${[0, 1, 2, 3].map(i => `<path d="M${tx - 80 + i * 40} 290Q${tx - 60 + i * 40} 250 ${tx - 40 + i * 40} 290L${tx - 34 + i * 40} 390H${tx - 76 + i * 40}Z" fill="#FF6B6B" opacity=".85"/>`).join('')}<path d="M${tx} 226V196" stroke="#9A8A9A" stroke-width="3"/><path d="M${tx} 196l22 7-22 7Z" fill="#FFD36E"/>`;
+    s += `<path d="M${w * .45} 390V300M${w * .5} 390V250M${w * .55} 390V280" stroke="#E6DAFF" stroke-width="6"/><path d="M${w * .4} 330Q${w * .45} 280 ${w * .5} 250T${w * .6} 290" stroke="#7DB8FF" stroke-width="8" fill="none"/>`;
+    return s;
+  }
+  EXTRA_CSS.push(`.dv-mill{animation:dvMill 3s linear infinite;transform-origin:0 -30px}@keyframes dvMill{to{transform:rotate(360deg)}}`);
+
+  // 놀거리가 늘어난 방은 오른쪽으로 넓혀요 (예전 저장의 물건은 원래 자리 그대로)
+  const RESIZE = { park: 2400, farm: 2200, bakery: 1900, boutique: 1800 };
+  const OLD_W = {};
+  Object.entries(RESIZE).forEach(([id, nw]) => {
+    const r = ROOMS[id]; OLD_W[id] = r.w0;
+    r.segs = r.segs.map((sg, i, a) => i === a.length - 1 ? sg : { ...sg, to: sg.to * r.w0 / nw });
+    r.w0 = nw; r.w = nw * XS;
+  });
+  BMAP.park.shop.push('seesaw', 'carousel', 'jungleGym', 'sandbox'); BMAP.park.desc = '그네, 시소, 회전목마, 정글짐, 모래놀이';
+  BMAP.farm.shop.push('berryBed', 'berryBasket', 'farmSign'); BMAP.farm.desc = '딸기 심고 물 주고 키워서 따기';
+  BMAP.bakery.shop.push('bakerCounter', 'cakeTable'); BMAP.bakery.desc = '사장님 반죽 → 오븐에서 빵 굽기, 딸기 케이크';
+  BMAP.boutique.shop.push('fitRoom', 'poseStage', 'dressRack'); BMAP.boutique.desc = '탈의실에서 드레스 갈아입고 포즈 찰칵';
+  const PARK_NEW = ['seesaw', 'carousel', 'jungleGym', 'sandbox'];
+  // 새 놀거리 배치 (add(방, 물건, 가로 위치, 세로 위치))
+  function playAdds(add) {
+    add('park', 'seesaw', 1640, .86); add('park', 'sandbox', 1840, .95); add('park', 'carousel', 2060, .72); add('park', 'jungleGym', 2290, .76);
+    add('farm', 'farmSign', 1460, .6); add('farm', 'berryBed', 1620, .84); add('farm', 'berryBed', 1820, .93); add('farm', 'berryBed', 1990, .84); add('farm', 'berryBasket', 2130, .94);
+    add('bakery', 'bakerCounter', 1440, .62); add('bakery', 'oven', 1610, .62); add('bakery', 'cakeTable', 1780, .84);
+    add('boutique', 'dressRack', 1290, .6); add('boutique', 'fitRoom', 1470, .62); add('boutique', 'poseStage', 1670, .84);
+  }
+  function extraDefaults(add) { playAdds(add); }
+  const PATCHES = [{
+    id: 'play1',
+    run(skip) {
+      Object.keys(RESIZE).forEach(r => {
+        if (!S.rooms[r] || skip.includes(r)) return; const f = OLD_W[r] / ROOMS[r].w0;
+        S.rooms[r].forEach(o => { if (!o.on) o.x *= f; });
+        Object.values(S.chars).forEach(c => { if (c.place === r && !c.on) c.x *= f; });
+        if (S.cams[r]) S.cams[r] = 0;
+      });
+      playAdds((r, t, xu, y) => { if (!S.rooms[r] || skip.includes(r)) return null; const o = { id: newId(), t, x: xu / ROOMS[r].w0, y }; S.rooms[r].push(o); return o.id; });
+      PARK_NEW.forEach(t => { if (!S.owned.includes(t)) S.owned.push(t); });
+    }
+  }];
+  function applyPatches(seeded = []) {
+    S.patches = S.patches || []; S.fish = S.fish || {}; S.mg = S.mg || {}; S.berries = S.berries || 0;
+    let ran = false;
+    PATCHES.forEach(p => { if (!S.patches.includes(p.id)) { p.run(seeded); S.patches.push(p.id); ran = true; } });
+    if (ran) persist();
+  }
   // ---------- 저장 상태 ----------
   let S, root, mhudEl, mapEl, mapC, placeEl, scene, world, nightEl, trayEl, rowEl, titleEl, roomsEl, sunBtns = [], cardEl, goalEl, moneyEls = [], rotEl, fabBag;
   let looksV = 0, busEl, makerEl;
@@ -1486,12 +1878,14 @@ ${[[110, 40], [118, 30], [60, 90]].map(([x, y]) => `<circle cx="${x}" cy="${y}" 
     // 바다 수족관
     add('aqua1', 'seaPlant', 270, .7); add('aqua1', 'fishTank', 470, .62); add('aqua1', 'turtlePool', 780, .88); add('aqua1', 'fishTank', 1080, .62); add('aqua1', 'seaPlant', 1250, .72);
     add('aqua2', 'jellyTank', 320, .62); add('aqua2', 'jellyTank', 540, .64); add('aqua2', 'bench', 640, .92); add('aqua2', 'jellyTank', 760, .62); add('aqua2', 'seaPlant', 960, .7);
+    extraDefaults(add, ride, C);
     const owned = [...new Set([...rooms.home1, ...rooms.home2, ...rooms.park].map(o => o.t))]; // 처음엔 집·공원 물건만 내 것
-    return { v: VER, castV: 3, n, rooms, chars, bag: [], night: false, unlocked: ['home', 'park'], owned, cams: {}, custom: [], looks: {}, zone: null };
+    return { v: VER, castV: 3, n, rooms, chars, bag: [], night: false, unlocked: ['home', 'park'], owned, cams: {}, custom: [], looks: {}, zone: null, patches: PATCHES.map(p => p.id), berries: 0, fish: {}, mg: {} };
   }
   function load() {
     const d = G_.data(SAVE_KEY);
     S = d && d.v === VER ? d : defaultState();
+    if (S !== d) persist(); // 새로 시작한 마을도 바로 저장
     S.custom = S.custom || []; S.looks = S.looks || {};
     // 새로 생긴 방은 기본 꾸밈으로 채워요 (기존 저장은 그대로)
     const miss = Object.keys(ROOMS).filter(r => !S.rooms[r]);
@@ -1506,6 +1900,7 @@ ${[[110, 40], [118, 30], [60, 90]].map(([x, y]) => `<circle cx="${x}" cy="${y}" 
       miss.forEach(r => S.rooms[r].forEach(o => { if (o.on && map[o.on]) o.on = map[o.on]; }));
     }
     S.cams = S.cams || {}; S.owned = S.owned || []; S.unlocked = S.unlocked || ['home', 'park'];
+    applyPatches(miss);
     const seen = {}; Object.values(S.chars).forEach(c => { const k = c.place + '/' + c.cid; if (!getDef(c.cid) || seen[k]) delete S.chars[c.id]; else seen[k] = 1; });
   }
   const newId = () => 'o' + (++S.n);
@@ -1576,7 +1971,7 @@ ${[[110, 40], [118, 30], [60, 90]].map(([x, y]) => `<circle cx="${x}" cy="${y}" 
     allHere().forEach(o => {
       const el = els[o.id]; if (!el) return;
       const p = posOf(o), w = widthOf(o) * U * p.s, ch = isChar(o);
-      const key = ch ? [p.pose, o.face, o.outfit, o.hair, o.acc, looksV].join() : String(def(o).key ? def(o).key(o) : '');
+      const key = ch ? [p.pose, o.face, o.outfit, o.hair, o.acc, o.costume, looksV].join() : String(def(o).key ? def(o).key(o) : '');
       if (el._k !== key) { el._k = key; el.firstChild.innerHTML = ch ? charSVG(o, p.pose) : def(o).svg(o); }
       let z = p.z; if (drag && (drag.id === o.id || ridesOn(o, drag.id))) z += 600000;
       el.style.width = w + 'px'; el.style.zIndex = z;
@@ -1729,6 +2124,7 @@ ${[[110, 40], [118, 30], [60, 90]].map(([x, y]) => `<circle cx="${x}" cy="${y}" 
       const s = nearestSlot(o, 'seats');
       if (s) { o.on = s.h.id; o.slot = s.i; const sd = def(s.h).seats[s.i]; if (sd.pose === 'lie') o.face = 'sleep'; G_.sfx('place'); if (def(s.h).onSeat) def(s.h).onSeat(o, s.h); return; }
     } else if (d.small) {
+      if (dropOnThing(o, e)) return;
       if (d.food) {
         const hit = charsHere().find(c => { const r = els[c.id] && BR(els[c.id]); return r && P(e).x > r.left && P(e).x < r.right && P(e).y > r.top && P(e).y < r.bottom; });
         if (hit) { eat(hit, o); return; }
@@ -1740,6 +2136,7 @@ ${[[110, 40], [118, 30], [60, 90]].map(([x, y]) => `<circle cx="${x}" cy="${y}" 
   }
   function eat(c, food) {
     removeObj(food); c.face = 'yum'; layout(); animEl(els[c.id], 'dv-bounce'); fxAt(c, '💕'); G_.sfx('ding');
+    if (cur === 'bakery') { setTimeout(() => { if (cur === 'bakery' && charsHere().includes(c)) { fxAt(c, '🪙'); G_.sfx('buy'); } }, 350); G_.toast('🪙 냠냠! 맛있게 사 먹었어요'); }
     setTimeout(() => { if (c.face === 'yum') { c.face = 'happy'; layout(); persist(); } }, 1300);
   }
   function settle(o) {
@@ -1856,7 +2253,7 @@ ${[[110, 40], [118, 30], [60, 90]].map(([x, y]) => `<circle cx="${x}" cy="${y}" 
     }
     const hc = [['#FFD6E3', '#FF7AA2'], ['#DDEBFF', '#6FA8E8'], ['#FFF1C8', '#E8A35A'], ['#E6DAFF', '#9B7BE0'], ['#D9F5E3', '#4FB06F']];
     ZONES.forEach((z, zi) => { for (let i = 0; i < 7; i++) { const a = i / 7 * 6.28 + zi, d = 70 + (i % 3) * 12, x = z.wx + Math.cos(a) * d * 1.25, y = z.wy + Math.sin(a) * d * .7 + 6; if (z.id === 'forest' || z.id === 'sea') continue; houses += houseS(x, y, .8, ...hc[(i + zi) % 5]); } });
-    const road = 'M215 395C300 360 400 330 490 318S700 300 790 420M490 318C480 240 470 180 470 120M470 120C600 100 700 120 800 130M205 165C300 150 400 130 470 120M205 165C210 260 215 330 215 395';
+    const road = 'M215 395C300 360 400 330 490 318S700 300 790 420M490 318C480 240 470 180 470 120M470 120C600 100 700 120 800 130M205 165C300 150 400 130 470 120M205 165C210 260 215 330 215 395M490 318C500 390 512 440 520 486';
     return `<svg class="dv-mapbg" viewBox="0 0 ${WM_W} ${WM_H}" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
 <rect width="${WM_W}" height="${WM_H}" fill="#7FD3F2"/>${[[80, 60], [260, 520], [620, 540], [940, 300], [900, 520]].map(([x, y]) => `<path d="M${x - 16} ${y}q8-6 16 0t16 0" stroke="#fff" stroke-width="3" fill="none" opacity=".7"/>`).join('')}
 <ellipse cx="500" cy="285" rx="470" ry="265" fill="#F7E2B0"/><ellipse cx="500" cy="278" rx="455" ry="250" fill="#8EDB7A"/>
@@ -1888,7 +2285,7 @@ ${houses}${trees}
     if (t === 'buoy') return `<circle cx="${x}" cy="${y - 30}" r="26" fill="none" stroke="#FF6B6B" stroke-width="14"/><circle cx="${x}" cy="${y - 30}" r="26" fill="none" stroke="#fff" stroke-width="14" stroke-dasharray="20 20.8"/>`;
     if (t === 'hedge') return `<rect x="${x - 60}" y="${y - 44}" width="120" height="44" rx="22" fill="#4FB06F"/>${[-36, 0, 36].map(d => `<circle cx="${x + d}" cy="${y - 40}" r="7" fill="#FF8FB1"/>`).join('')}`;
     if (t === 'lantern') return `<rect x="${x - 4}" y="${y - 110}" width="8" height="110" fill="#E0A800"/><rect x="${x - 14}" y="${y - 140}" width="28" height="32" rx="8" fill="#FFF0B8" stroke="#E0A800" stroke-width="3"/>${heart(x, y - 124, 6, '#FF8FB1')}`;
-    return '';
+    return extraProp(t, x, y);
   }
   function farSVG(z, w) {
     const rn = seeded(z.id.length * 31); let s = '';
@@ -1899,6 +2296,7 @@ ${houses}${trees}
     if (z.far === 'forest') { s += `<path d="M${w * .2} 390A${w * .3} 300 0 0 1 ${w * .8} 390" stroke="#FFB3C6" stroke-width="14" fill="none" opacity=".6"/><path d="M${w * .2 + 14} 390A${w * .3 - 14} 286 0 0 1 ${w * .8 - 14} 390" stroke="#FFE27A" stroke-width="14" fill="none" opacity=".6"/><path d="M${w * .2 + 28} 390A${w * .3 - 28} 272 0 0 1 ${w * .8 - 28} 390" stroke="#9ED8FF" stroke-width="14" fill="none" opacity=".6"/>`; for (let x = 0; x < w; x += 46) s += `<circle cx="${x}" cy="${370 - rn() * 40}" r="${40 + rn() * 20}" fill="${rn() < .5 ? '#6FCB7A' : '#83D68A'}"/>`; }
     if (z.far === 'sea') s += `<rect x="0" y="300" width="${w}" height="90" fill="#5EC8E8"/>${Array.from({ length: Math.ceil(w / 80) }, (_, i) => `<path d="M${i * 80} ${320 + (i % 3) * 20}q20-10 40 0" stroke="#fff" stroke-width="4" fill="none" opacity=".8"/>`).join('')}<path d="M${w * .7} 300l30-60 6 60Z" fill="#fff"/><rect x="${w * .7 - 30}" y="298" width="80" height="12" rx="6" fill="#FF8FB1"/>`;
     if (z.far === 'castlehill') s += `<ellipse cx="${w * .5}" cy="420" rx="${w * .55}" ry="230" fill="#D9C8FF"/><g transform="translate(${w * .5} 240) scale(1.1)">${[[-60, 30], [0, 0], [60, 30]].map(([x, y]) => `<rect x="${x - 20}" y="${y - 10}" width="40" height="${80 - y}" fill="#FFE0EB"/><path d="M${x - 26} ${y - 8}L${x} ${y - 50} ${x + 26} ${y - 8}Z" fill="#B08CFF"/>`).join('')}</g>${[[.15, 90], [.3, 60], [.75, 80], [.88, 50]].map(([f, y]) => `<path d="M${w * f} ${y - 8}l2.6 5.6 6 .7-4.4 4.1 1.2 6-5.4-3-5.4 3 1.2-6-4.4-4.1 6-.7Z" fill="#FFE45C"/>`).join('')}`;
+    s += extraFar(z, w);
     return s;
   }
   function streetBgSVG(z, w, slots) {
@@ -2001,7 +2399,7 @@ ${props}
     cardEl.innerHTML = `<div class="ic">${b.icon}</div><div><b>${b.name}</b><small>${b.desc}</small></div><div class="btns"></div><button class="dv-x">✕</button>`;
     const btns = cardEl.querySelector('.btns');
     const mk = (label, cls, fn) => { const x = document.createElement('button'); x.className = 'dv-go ' + cls; x.textContent = label; x.onclick = fn; btns.appendChild(x); };
-    if (open) mk('들어가기 ▶', '', () => { cardEl.classList.remove('show'); enterBuilding(b); });
+    if (open) mk(b.game ? '놀이 시작 ▶' : '들어가기 ▶', '', () => { cardEl.classList.remove('show'); enterBuilding(b); });
     else if (can) mk(`💰 ${b.price} 골드로 열기`, 'gold', () => unlock(b));
     else { mk(`💰 ${b.price} 필요 (지금 ${G_.gold})`, 'off', () => { G_.toast('퍼즐을 깨고 룰렛을 돌리면 골드가 모여요!'); G_.sfx('fail'); }); mk('🧩 퍼즐 하러 가기', '', () => goTab('puzzle')); }
     cardEl.querySelector('.dv-x').onclick = () => cardEl.classList.remove('show');
@@ -2016,6 +2414,7 @@ ${props}
   function goTab(t) { if (typeof switchTab === 'function') switchTab(t); }
   let elevClosed = false, elevBusy = false, elevTip = false;
   function enterBuilding(b, idx = 0, opt = {}) {
+    if (b.game) { cardEl.classList.remove('show'); openGame(b); return; }
     curB = b; cur = b.rooms[idx]; cam = S.cams[cur] || 0;
     if (opt.elev) { const rm = ROOMS[cur]; measureFor(rm); cam = rm.elev / rm.w0 * WW - W / 2; elevClosed = true; }
     if (!opt.elev) G_.sfx('ding');
@@ -2033,6 +2432,326 @@ ${props}
     const st = now => { const k = Math.min(1, (now - t0) / 450); cam = from + (to - from) * (1 - (1 - k) * (1 - k)); applyCam(); if (k < 1) requestAnimationFrame(st); else S.cams[cur] = cam; };
     requestAnimationFrame(st);
   }
+  // ---------- 미니게임 공통 화면 (놀이 공원 건물을 누르면 열려요) ----------
+  // 미니게임 골드는 하루 MG_CAP 까지만 (퍼즐이 중심이 되게)
+  const MG_CAP = 120, GAMES = {};
+  let gameEl = null, gameCur = null;
+  function mgGold(n) {
+    const day = new Date().toDateString();
+    if (!S.mg || S.mg.day !== day) S.mg = { day, g: 0 };
+    const give = Math.max(0, Math.min(n, MG_CAP - S.mg.g));
+    S.mg.g += give; if (give && G_.addGold) G_.addGold(give);
+    persist(); updateMoney(); gameTop(); return give;
+  }
+  const goldText = (give, want) => give ? `💰 +${give}G` : want ? '오늘 미니게임 골드는 다 받았어요! (내일 또 받아요)' : '';
+  function gameTop() {
+    if (!gameEl) return; const left = Math.max(0, MG_CAP - ((S.mg && S.mg.day === new Date().toDateString()) ? S.mg.g : 0));
+    gameEl.querySelector('.g-gold').textContent = `💰 ${G_.gold}  · 오늘 더 받을 수 있는 골드 ${left}`;
+  }
+  function openGame(b) {
+    const g = GAMES[b.game]; if (!g) return;
+    closeGame(true);
+    gameEl = document.createElement('div'); gameEl.className = 'dv-game';
+    gameEl.innerHTML = `<div class="g-top"><b class="g-ttl">${b.icon} ${b.name}</b><span class="g-gold"></span><span class="g-extra"></span><button class="g-x">✕ 나가기</button></div><div class="g-body"></div><div class="g-msg"></div>`;
+    root.appendChild(gameEl);
+    gameEl.querySelector('.g-x').onclick = () => { G_.sfx('pickup'); closeGame(); };
+    gameCur = g; gameTop(); G_.sfx('ding');
+    g.start(gameEl.querySelector('.g-body'), gameEl);
+  }
+  function closeGame(quiet) {
+    if (gameCur && gameCur.stop) gameCur.stop();
+    gameCur = null; if (gameEl) { gameEl.remove(); gameEl = null; }
+    if (!quiet) { flush(); renderMap(); }
+  }
+  let msgT;
+  function gameMsg(t, ms = 1800) {
+    if (!gameEl) return; const m = gameEl.querySelector('.g-msg'); m.textContent = t; m.classList.add('show');
+    clearTimeout(msgT); msgT = setTimeout(() => m.classList.remove('show'), ms);
+  }
+  // 큰 카드(결과 · 도감)
+  function gameCard(html, buttons) {
+    const body = gameEl && gameEl.querySelector('.g-body'); if (!body) return;
+    const c = document.createElement('div'); c.className = 'g-card';
+    c.innerHTML = `<div class="g-cin">${html}<div class="g-cbtns"></div></div>`;
+    const bx = c.querySelector('.g-cbtns');
+    buttons.forEach(([label, fn, cls]) => { const x = document.createElement('button'); x.className = 'g-cbtn ' + (cls || ''); x.textContent = label; x.onclick = ev => { ev.stopPropagation(); c.remove(); fn && fn(); }; bx.appendChild(x); });
+    c.addEventListener('pointerdown', ev => ev.stopPropagation());
+    body.appendChild(c); return c;
+  }
+  EXTRA_CSS.push(`
+.dv-game{position:absolute;inset:0;z-index:60;display:flex;flex-direction:column;background:#9ED8FF;color:#6B3A4A}
+.dv-game .g-top{flex:none;display:flex;align-items:center;gap:8px;padding:8px 10px;background:rgba(255,255,255,.92);box-shadow:0 2px 8px rgba(0,0,0,.12);flex-wrap:wrap}
+.dv-game .g-ttl{font-size:1rem}
+.dv-game .g-gold{font-size:.78rem;color:#9A6A2A;background:#FFF6E0;border-radius:12px;padding:3px 8px}
+.dv-game .g-extra{flex:1;display:flex;gap:6px;justify-content:flex-end}
+.dv-game .g-extra button,.dv-game .g-x{border:0;border-radius:14px;padding:7px 12px;font-size:.85rem;cursor:pointer;color:#fff;background:#7DB8FF;box-shadow:0 3px 0 #5A8FE0;font-weight:700}
+.dv-game .g-x{background:#FF8FB1;box-shadow:0 3px 0 #E0607F}
+.dv-game .g-body{position:relative;flex:1;min-height:0;overflow:hidden;touch-action:none}
+.dv-game .g-msg{position:absolute;left:50%;top:64px;transform:translateX(-50%);background:rgba(58,40,28,.9);color:#fff;border-radius:18px;padding:8px 16px;font-size:.95rem;opacity:0;transition:opacity .2s;pointer-events:none;z-index:5;max-width:90%;text-align:center}
+.dv-game .g-msg.show{opacity:1}
+.dv-game .g-card{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(40,30,60,.45);z-index:4;padding:12px}
+.dv-game .g-cin{background:#FFFDF9;border:4px solid #fff;border-radius:24px;padding:14px 16px;text-align:center;max-width:min(560px,100%);max-height:100%;overflow:auto;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.dv-game .g-cbtns{display:flex;gap:8px;justify-content:center;margin-top:10px;flex-wrap:wrap}
+.dv-game .g-cbtn{border:0;border-radius:16px;padding:10px 18px;font-size:1rem;font-weight:700;color:#fff;background:#FF5C8D;box-shadow:0 4px 0 #D93B6B;cursor:pointer}
+.dv-game .g-cbtn.sub{background:#7DB8FF;box-shadow:0 4px 0 #5A8FE0}
+.dv-game .g-big{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);border:0;border-radius:24px;padding:14px 30px;font-size:1.2rem;font-weight:800;color:#fff;background:#FF5C8D;box-shadow:0 5px 0 #D93B6B;cursor:pointer;z-index:3;white-space:nowrap}
+.dv-game .g-big.now{background:#FFB300;box-shadow:0 5px 0 #C27803;animation:gNow .35s ease-in-out infinite alternate}
+@keyframes gNow{to{transform:translateX(-50%) scale(1.12)}}
+.dv-game .g-big:disabled{background:#D6CCC2;box-shadow:0 4px 0 #B5A89C}
+`);
+  // ---------- 미니게임: 퐁당 낚시 (던지기 → 찌가 흔들리면 톡! → 물고기 도감) ----------
+  const FISH = [
+    { id: 'pink', name: '분홍 꼬마붕어', c: '#FF9EBB', f: '#FF7AA2', w: 20, g: 3, r: 1 },
+    { id: 'sky', name: '하늘 송사리', c: '#9ED8FF', f: '#6FB7FF', shape: 'long', w: 20, g: 3, r: 1 },
+    { id: 'stripe', name: '노랑 줄무늬고기', c: '#FFE27A', f: '#FFB347', p: 'stripe', w: 14, g: 4, r: 1 },
+    { id: 'dot', name: '초록 점박이', c: '#9EE6A8', f: '#5CC46E', p: 'dot', w: 14, g: 4, r: 1 },
+    { id: 'heart', name: '하트 금붕어', c: '#FF8F6B', f: '#FF6B6B', p: 'heart', w: 9, g: 6, r: 2 },
+    { id: 'puff', name: '동글 복어', c: '#FFD9A0', f: '#E8A35A', p: 'dot', shape: 'round', w: 8, g: 6, r: 2 },
+    { id: 'ribbon', name: '리본 보라고기', c: '#C7A6FF', f: '#9B7BE0', p: 'ribbon', w: 6, g: 8, r: 2 },
+    { id: 'rainbow', name: '무지개 송어', c: '#FFFFFF', f: '#FF8FB1', p: 'rainbow', shape: 'long', w: 5, g: 8, r: 3 },
+    { id: 'star', name: '별빛 물고기', c: '#4B3D9C', f: '#7B6FE0', p: 'star', w: 3, g: 12, r: 3 },
+    { id: 'crown', name: '왕관 황금잉어', c: '#FFD84D', f: '#FFB300', p: 'crown', w: 1, g: 20, r: 4 }
+  ];
+  function fishSVG(f, dark) {
+    const rx = f.shape === 'round' ? 20 : f.shape === 'long' ? 31 : 25, ry = f.shape === 'round' ? 18 : f.shape === 'long' ? 11 : 15;
+    const body = dark ? '#3B4A66' : f.c, fin = dark ? '#2B3A55' : f.f, o = `stroke="${dark ? '#2B3A55' : INK}" stroke-width="2" stroke-linejoin="round"`;
+    const tx = 40 - rx;
+    let s = `<path d="M${tx + 4} 30L${tx - 14} 16V44Z" fill="${fin}" ${o}/><path d="M34 ${30 - ry + 2}Q44 ${30 - ry - 10} 52 ${30 - ry + 3}Z" fill="${fin}" ${o}/>`;
+    s += `<ellipse cx="40" cy="30" rx="${rx}" ry="${ry}" fill="${body}" ${o}/>`;
+    if (!dark) {
+      if (f.p === 'stripe') s += [30, 40, 50].map(x => `<path d="M${x} ${30 - ry + 3}V${30 + ry - 3}" stroke="${f.f}" stroke-width="4"/>`).join('');
+      if (f.p === 'dot') s += [[30, 26], [38, 36], [46, 24], [26, 36]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.6" fill="${f.f}"/>`).join('');
+      if (f.p === 'heart') s += heart(36, 31, 7, '#fff');
+      if (f.p === 'star' ) s += [[30, 26, 4], [42, 36, 3], [48, 24, 2.6]].map(([x, y, r]) => starP(x, y, r, '#FFE45C')).join('');
+      if (f.p === 'rainbow') s += ['#FF6B6B', '#FFD36E', '#7BD67B', '#6FB7FF'].map((c, i) => `<path d="M${16 + i * 2} ${26 + i * 3}H${64 - i * 2}" stroke="${c}" stroke-width="3" stroke-linecap="round"/>`).join('');
+      if (f.p === 'ribbon') s += `<g transform="translate(46 ${30 - ry})"><path d="M0 0L-8-6V6ZM0 0L8-6V6Z" fill="#FF7AA8" ${o} stroke-width="1.5"/><circle r="2.6" fill="#FF7AA8"/></g>`;
+      if (f.p === 'crown') s += `<g transform="translate(48 ${30 - ry - 2})"><path d="M-9 4L-10-6-4-1 0-9 4-1 10-6 9 4Z" fill="#FFF3B0" ${o} stroke-width="1.5"/></g>`;
+    }
+    s += `<circle cx="${40 + rx * .55}" cy="26" r="3.4" fill="${dark ? '#2B3A55' : '#fff'}"/>` + (dark ? '' : `<circle cx="${40 + rx * .55 + .8}" cy="26.4" r="2" fill="${INK}"/><ellipse cx="${40 + rx * .4}" cy="34" rx="3" ry="2" fill="${BLUSH}" opacity=".8"/><path d="M${40 + rx - 3} 31q2 2 0 4" stroke="${INK}" stroke-width="1.5" fill="none"/>`);
+    return `<svg viewBox="0 0 80 60" xmlns="http://www.w3.org/2000/svg">${s}</svg>`;
+  }
+  const pickFish = () => { const tot = FISH.reduce((a, f) => a + f.w, 0); let r = Math.random() * tot; for (const f of FISH) { r -= f.w; if (r < 0) return f; } return FISH[0]; };
+  GAMES.fishing = (() => {
+    let body, btn, st = 'idle', T1 = [], raf = 0, bob = null, tip = { x: 182, y: 120 }, svgEl;
+    const later = (fn, ms) => T1.push(setTimeout(fn, ms));
+    const clearAll = () => { T1.forEach(clearTimeout); T1 = []; cancelAnimationFrame(raf); };
+    function kidSVG() {
+      const c = Object.values(S.chars).find(x => x.cid === 'gyuna') || { cid: 'gyuna', face: 'happy' };
+      return charSVG({ ...c, face: st === 'bite' ? 'wow' : 'happy' }, 'sit').replace('<svg ', '<svg x="70" y="168" width="64" height="72" ');
+    }
+    function draw() {
+      const b = bob || tip, line = st === 'idle' ? `M${tip.x} ${tip.y}Q${tip.x + 4} ${tip.y + 40} ${tip.x + 2} ${tip.y + 70}` : `M${tip.x} ${tip.y}Q${(tip.x + b.x) / 2} ${Math.max(tip.y, b.y) + 20} ${b.x} ${b.y}`;
+      svgEl.querySelector('.f-line').setAttribute('d', line);
+      const g = svgEl.querySelector('.f-bob'); g.style.display = st === 'idle' ? 'none' : '';
+      g.setAttribute('transform', `translate(${b.x} ${b.y})`);
+      svgEl.querySelector('.f-bobin').setAttribute('class', 'f-bobin' + (st === 'bite' ? ' bite' : st === 'wait' ? ' bob' : ''));
+      svgEl.querySelector('.f-kid').innerHTML = kidSVG();
+    }
+    function setBtn(t, now, dis) { btn.textContent = t; btn.classList.toggle('now', !!now); btn.disabled = !!dis; }
+    function cast() {
+      st = 'cast'; setBtn('🎣 퐁당!', false, true); G_.sfx('pickup');
+      const to = { x: 210 + Math.random() * 150, y: 175 + Math.random() * 85 }, t0 = performance.now();
+      const step = now => {
+        const k = Math.min(1, (now - t0) / 650);
+        bob = { x: tip.x + (to.x - tip.x) * k, y: tip.y + (to.y - tip.y) * k - Math.sin(k * Math.PI) * 70 };
+        draw(); if (k < 1) raf = requestAnimationFrame(step); else { G_.sfx('plop'); ripple(to); waitBite(); }
+      };
+      raf = requestAnimationFrame(step);
+    }
+    function ripple(p) { const r = document.createElementNS('http://www.w3.org/2000/svg', 'ellipse'); r.setAttribute('cx', p.x); r.setAttribute('cy', p.y + 4); r.setAttribute('rx', 6); r.setAttribute('ry', 2.5); r.setAttribute('class', 'f-rip'); svgEl.querySelector('.f-rips').appendChild(r); setTimeout(() => r.remove(), 1200); }
+    function waitBite() {
+      st = 'wait'; draw(); setBtn('기다려요… 찌가 흔들리면 눌러요', false, false);
+      later(() => { ripple(bob); }, 700);
+      later(() => {
+        st = 'bite'; draw(); setBtn('지금 당겨요! 🎣', true); G_.sfx('tick'); ripple(bob); vib(60);
+        later(() => { if (st !== 'bite') return; st = 'idle'; bob = null; draw(); setBtn('🎣 다시 던지기'); gameMsg('앗, 물고기가 도망갔어요! 다시 던져 봐요 🐟'); G_.sfx('fail'); }, 1600);
+      }, 1300 + Math.random() * 2400);
+    }
+    const vib = p => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
+    function reel() {
+      clearAll(); st = 'reel'; setBtn('🎣 영차!', false, true); G_.sfx('magic');
+      const from = { ...bob }, t0 = performance.now();
+      const step = now => { const k = Math.min(1, (now - t0) / 500); bob = { x: from.x + (tip.x + 10 - from.x) * k, y: from.y + (tip.y + 50 - from.y) * k - Math.sin(k * Math.PI) * 40 }; draw(); if (k < 1) raf = requestAnimationFrame(step); else caught(); };
+      raf = requestAnimationFrame(step);
+    }
+    function caught() {
+      const f = pickFish(), first = !S.fish[f.id];
+      S.fish[f.id] = (S.fish[f.id] || 0) + 1;
+      const want = f.g + (first ? 3 : 0), give = mgGold(want);
+      st = 'idle'; bob = null; draw(); setBtn('🎣 다시 던지기');
+      G_.sfx(f.r >= 3 ? 'jackpot' : 'win'); if (f.r >= 3) G_.fireworks(true);
+      gameCard(`<div class="f-big">${fishSVG(f)}</div><div style="font-size:1.25rem;font-weight:800">${f.name}</div><div style="color:#E0A800;font-size:1.1rem">${'★'.repeat(f.r)}${'☆'.repeat(4 - f.r)}</div>${first ? '<div class="f-new">📖 새로 찾았어요! 도감에 넣었어요</div>' : `<div style="color:#8A7668">지금까지 ${S.fish[f.id]}마리 잡았어요</div>`}<div style="margin-top:6px;font-weight:700;color:#9A6A2A">${goldText(give, want)}</div>`,
+        [['🎣 또 낚기', () => cast()], ['📖 도감', () => dex(), 'sub']]);
+      updDex(); persist();
+    }
+    function dex() {
+      const n = FISH.filter(f => S.fish[f.id]).length;
+      gameCard(`<div style="font-size:1.15rem;font-weight:800">📖 물고기 도감 ${n}/${FISH.length}</div><div class="f-dex">${FISH.map(f => `<div class="f-cell${S.fish[f.id] ? '' : ' no'}">${fishSVG(f, !S.fish[f.id])}<b>${S.fish[f.id] ? f.name : '???'}</b><small>${S.fish[f.id] ? `${S.fish[f.id]}마리` : '아직 못 만났어요'}</small></div>`).join('')}</div>${n === FISH.length ? '<div class="f-new">🎉 도감 완성! 낚시 왕이에요!</div>' : ''}`, [['닫기', null, 'sub']]);
+    }
+    const updDex = () => { const x = body && body.parentNode.querySelector('.f-dexbtn'); if (x) x.textContent = `📖 도감 ${FISH.filter(f => S.fish[f.id]).length}/${FISH.length}`; };
+    function act() {
+      if (st === 'idle') cast();
+      else if (st === 'wait') { gameMsg('아직이에요! 찌가 쏙쏙 흔들릴 때 눌러요 👀'); G_.sfx('tick'); }
+      else if (st === 'bite') reel();
+    }
+    return {
+      start(b, wrap) {
+        body = b; st = 'idle'; bob = null;
+        body.style.background = '#5EC8E8';
+        body.innerHTML = `<svg class="f-svg" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">
+<rect x="-700" y="-400" width="1800" height="530" fill="#A8DBFF"/><circle cx="340" cy="40" r="22" fill="#FFE27A"/>
+<path d="M-700 110Q-500 70 -300 104T0 118Q60 70 120 104T240 96T400 100Q600 70 800 104T1100 100V130H-700Z" fill="#8EDB7A"/>${[-260, -150, -60, 30, 90, 160, 250, 330, 380, 460, 560, 650].map((x, i) => treeS(x, 120 - (i % 2) * 6, 14 + (i % 3) * 3)).join('')}
+<path d="M-700 124H1100V700H-700Z" fill="#5EC8E8"/><path d="M-700 124H1100" stroke="#fff" stroke-width="3" opacity=".6"/>
+${[[260, 150], [330, 200], [230, 250], [370, 270]].map(([x, y]) => `<path d="M${x - 14} ${y}q7-5 14 0t14 0" stroke="#fff" stroke-width="2" fill="none" opacity=".6"/>`).join('')}
+<g transform="translate(300 230)"><ellipse rx="22" ry="8" fill="#5CC46E"/><circle cx="-6" cy="-3" r="5" fill="#FF8FB1"/><circle cx="-6" cy="-3" r="2" fill="#FFE45C"/></g><ellipse cx="200" cy="200" rx="14" ry="5" fill="#5CC46E"/>
+<g class="f-rips"></g>
+<path d="M-700 232H150V246H-700Z" fill="#C98B5A"/><path d="M-700 232H150" stroke="#E7AE80" stroke-width="3"/>${[-130, -30, 20, 70, 120].map(x => `<path d="M${x} 246V700" stroke="#9A6B4F" stroke-width="8"/>`).join('')}${[30, 60, 90, 120].map(x => `<path d="M${x} 233V245" stroke="#9A6B4F" stroke-width="1.5"/>`).join('')}
+<rect x="10" y="212" width="36" height="22" rx="4" fill="#7DB8FF" stroke="#4A6FB5" stroke-width="2"/><path d="M10 220H46" stroke="#4A6FB5" stroke-width="2"/>
+<g class="f-kid"></g>
+<path d="M118 214L${tip.x} ${tip.y}" stroke="#9A6B4F" stroke-width="4" stroke-linecap="round"/><circle cx="122" cy="210" r="4" fill="#FF8FB1"/>
+<path class="f-line" d="" stroke="#fff" stroke-width="1.4" fill="none"/>
+<g class="f-bob"><g class="f-bobin"><circle r="7" fill="#FF5C5C" stroke="#fff" stroke-width="2"/><path d="M-7 0H7" stroke="#fff" stroke-width="3"/><path d="M0-7V-14" stroke="#3B2A22" stroke-width="2"/><text class="f-ex" y="-20" font-size="18" text-anchor="middle" font-weight="900" fill="#FF3B6B">!</text></g></g>
+</svg><button class="g-big">🎣 던지기</button>`;
+        svgEl = body.querySelector('svg'); btn = body.querySelector('.g-big');
+        btn.onclick = ev => { ev.stopPropagation(); act(); };
+        body.addEventListener('pointerdown', ev => { if (ev.target.closest('.g-big,.g-card')) return; act(); });
+        const ex = wrap.querySelector('.g-extra'); ex.innerHTML = '<button class="f-dexbtn"></button>'; ex.firstChild.onclick = () => { G_.sfx('pickup'); dex(); }; updDex();
+        draw(); gameMsg('🎣 던지기를 누르고, 찌가 흔들리면 톡! 눌러요', 2600);
+      },
+      stop() { clearAll(); st = 'idle'; }
+    };
+  })();
+  EXTRA_CSS.push(`
+.dv-game .f-svg{position:absolute;inset:0;width:100%;height:100%;overflow:hidden}
+.f-bobin.bob{animation:fBob 1.2s ease-in-out infinite}
+@keyframes fBob{50%{transform:translateY(3px)}}
+.f-bobin .f-ex{display:none}.f-bobin.bite .f-ex{display:block}
+.f-bobin.bite{animation:fBite .18s linear infinite}
+@keyframes fBite{0%{transform:translate(-3px,4px)}50%{transform:translate(3px,8px)}100%{transform:translate(-3px,4px)}}
+.f-rip{fill:none;stroke:#fff;stroke-width:2;animation:fRip 1.2s ease-out forwards;transform-box:fill-box;transform-origin:center}
+@keyframes fRip{to{transform:scale(5);opacity:0}}
+.dv-game .f-big svg{width:150px;height:auto}
+.dv-game .f-new{margin-top:6px;background:#FFF0F6;color:#D93B6B;border-radius:12px;padding:5px 10px;font-weight:700}
+.dv-game .f-dex{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:8px}
+.dv-game .f-cell{background:#F3F9FF;border-radius:12px;padding:4px;display:flex;flex-direction:column;align-items:center;font-size:.7rem}
+.dv-game .f-cell.no{background:#EEE}
+.dv-game .f-cell svg{width:100%;max-width:70px;height:auto}
+.dv-game .f-cell small{color:#8A7668;font-size:.62rem}
+@media (max-width:420px){.dv-game .f-dex{grid-template-columns:repeat(3,1fr)}}
+`);
+  // ---------- 미니게임: 콩콩 미니 골프 (공을 뒤로 끌었다 놓기 · 5코스) ----------
+  // 코스 좌표는 400×260. walls: 나무 벽 [x,y,w,h] · bumps: 통통 범퍼 [x,y,r] · sand: 모래 [x,y,w,h](공이 느려져요)
+  const COURSES = [
+    { par: 2, start: [60, 130], hole: [330, 130], walls: [], bumps: [], sand: [] },
+    { par: 3, start: [60, 210], hole: [340, 60], walls: [[180, 0, 26, 160]], bumps: [], sand: [] },
+    { par: 3, start: [60, 60], hole: [340, 200], walls: [[150, 70, 100, 110]], bumps: [], sand: [[270, 30, 60, 70]] },
+    { par: 3, start: [50, 130], hole: [350, 130], walls: [], bumps: [[200, 75, 20], [200, 185, 20], [140, 130, 15], [262, 130, 15]], sand: [] },
+    { par: 4, start: [50, 220], hole: [350, 40], walls: [[120, 0, 22, 170], [258, 90, 22, 170]], bumps: [[200, 60, 14]], sand: [[180, 190, 60, 50]] }
+  ];
+  GAMES.golf = (() => {
+    const CW = 400, CH = 260, BR_ = 7, HR = 11, VMAX = 11;
+    let body, cv, cx, raf = 0, ci = 0, strokes = 0, ball, vel, aim = null, moving = false, done = false, total = 0, sunk = 0, flashT = 0;
+    let sc = 1, ox = 0, oy = 0, dpr = 1, lastW = 0, lastH = 0;
+    function reset(i) { ci = i; const c = COURSES[ci]; ball = { x: c.start[0], y: c.start[1] }; vel = { x: 0, y: 0 }; strokes = 0; moving = false; done = false; sunk = 0; info(); }
+    function info() { const x = body && body.parentNode.querySelector('.gf-info'); if (x) x.textContent = `코스 ${ci + 1}/5 · 친 횟수 ${strokes} · 기준 ${COURSES[ci].par}`; }
+    function fit() {
+      const w = cv.offsetWidth, h = cv.offsetHeight; if (!w || !h) return;
+      if (w !== lastW || h !== lastH) { lastW = w; lastH = h; dpr = Math.min(2, window.devicePixelRatio || 1); cv.width = w * dpr; cv.height = h * dpr; }
+      sc = Math.min(w / (CW + 20), h / (CH + 20)); ox = (w - CW * sc) / 2; oy = (h - CH * sc) / 2;
+    }
+    function toCourse(e) { const r = BR(cv), p = P(e); const lx = (p.x - r.left) / r.width * cv.offsetWidth, ly = (p.y - r.top) / r.height * cv.offsetHeight; return { x: (lx - ox) / sc, y: (ly - oy) / sc }; }
+    function collideRect(rc) {
+      const [x, y, w, h] = rc, nx = clamp(ball.x, x, x + w), ny = clamp(ball.y, y, y + h);
+      let dx = ball.x - nx, dy = ball.y - ny, d = Math.hypot(dx, dy);
+      if (d >= BR_) return false;
+      if (d === 0) { const l = ball.x - x, r = x + w - ball.x, t = ball.y - y, b = y + h - ball.y, m = Math.min(l, r, t, b); dx = m === l ? -1 : m === r ? 1 : 0; dy = m === t ? -1 : m === b ? 1 : 0; d = 1; ball.x += dx * (m + BR_); ball.y += dy * (m + BR_); }
+      else { ball.x = nx + dx / d * BR_; ball.y = ny + dy / d * BR_; }
+      const n = { x: dx / d, y: dy / d }, dot = vel.x * n.x + vel.y * n.y;
+      if (dot < 0) { vel.x -= 2 * dot * n.x; vel.y -= 2 * dot * n.y; vel.x *= .82; vel.y *= .82; if (Math.abs(dot) > 1) G_.sfx('tick'); }
+      return true;
+    }
+    function physics() {
+      const c = COURSES[ci];
+      for (let k = 0; k < 3; k++) {
+        ball.x += vel.x / 3; ball.y += vel.y / 3;
+        collideRect([-40, -40, 40, CH + 80]); collideRect([CW, -40, 40, CH + 80]); collideRect([-40, -40, CW + 80, 40]); collideRect([-40, CH, CW + 80, 40]);
+        c.walls.forEach(collideRect);
+        c.bumps.forEach(([bx, by, r]) => { const dx = ball.x - bx, dy = ball.y - by, d = Math.hypot(dx, dy); if (d < r + BR_ && d > 0) { const n = { x: dx / d, y: dy / d }; ball.x = bx + n.x * (r + BR_); ball.y = by + n.y * (r + BR_); const dot = vel.x * n.x + vel.y * n.y; if (dot < 0) { vel.x -= 2.1 * dot * n.x; vel.y -= 2.1 * dot * n.y; G_.sfx('plop'); flashT = 8; } } });
+      }
+      const inSand = c.sand.some(([x, y, w, h]) => ball.x > x && ball.x < x + w && ball.y > y && ball.y < y + h);
+      const f = inSand ? .93 : .984; vel.x *= f; vel.y *= f;
+      const hx = c.hole[0] - ball.x, hy = c.hole[1] - ball.y, hd = Math.hypot(hx, hy), sp = Math.hypot(vel.x, vel.y);
+      if (hd < 26) { vel.x += hx * .012; vel.y += hy * .012; } // 구멍 근처에선 살짝 빨려 들어가요 (쉽게)
+      if (hd < HR && sp < 7.5) return sink();
+      if (sp < .07) { vel.x = vel.y = 0; moving = false; if (strokes >= 8) giveUp(); }
+    }
+    function sink() {
+      moving = false; done = true; vel.x = vel.y = 0; const c = COURSES[ci]; ball.x = c.hole[0]; ball.y = c.hole[1];
+      const want = strokes === 1 ? 15 : strokes === 2 ? 10 : strokes <= c.par ? 8 : 5, give = mgGold(want);
+      total += strokes; G_.sfx(strokes === 1 ? 'jackpot' : 'win'); G_.fireworks(strokes <= c.par);
+      const title = strokes === 1 ? '🌟 홀인원!! 한 번에 쏙!' : strokes <= c.par ? `⛳ 쏙! ${strokes}번 만에 넣었어요` : `⛳ 들어갔어요! ${strokes}번`;
+      setTimeout(() => endCard(title, give, want), 450);
+    }
+    function giveUp() { done = true; const give = mgGold(3); G_.sfx('ding'); endCard('괜찮아요! 다음 코스로 가 봐요 😊', give, 3); }
+    function endCard(title, give, want) {
+      const last = ci === COURSES.length - 1;
+      gameCard(`<div style="font-size:1.25rem;font-weight:800">${title}</div><div style="margin-top:6px;font-weight:700;color:#9A6A2A">${goldText(give, want)}</div>${last ? `<div style="margin-top:6px">🏆 5코스 끝! 모두 ${total}번 쳤어요</div>` : ''}`,
+        last ? [['🔄 처음부터 다시', () => { total = 0; reset(0); }]] : [[`다음 코스 ${ci + 2} ▶`, () => reset(ci + 1)], ['🔄 이 코스 다시', () => { total -= strokes; reset(ci); }, 'sub']]);
+    }
+    function rr(x, y, w, h, r) { cx.beginPath(); cx.roundRect ? cx.roundRect(x, y, w, h, r) : cx.rect(x, y, w, h); }
+    function draw() {
+      fit(); const c = COURSES[ci];
+      cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, cv.width, cv.height);
+      cx.fillStyle = '#6FBF5E'; cx.fillRect(0, 0, cv.offsetWidth, cv.offsetHeight);
+      cx.setTransform(dpr * sc, 0, 0, dpr * sc, dpr * ox, dpr * oy);
+      cx.fillStyle = '#B5764E'; rr(-12, -12, CW + 24, CH + 24, 16); cx.fill();
+      cx.fillStyle = '#9EE08A'; cx.fillRect(0, 0, CW, CH);
+      cx.fillStyle = 'rgba(255,255,255,.12)'; for (let x = 0; x < CW; x += 40) cx.fillRect(x, 0, 20, CH);
+      c.sand.forEach(([x, y, w, h]) => { cx.fillStyle = '#F7E2B0'; rr(x, y, w, h, 14); cx.fill(); cx.fillStyle = '#E9CF94'; for (let i = 0; i < 6; i++) cx.fillRect(x + 8 + (i * 17) % (w - 12), y + 8 + (i * 23) % (h - 12), 3, 3); });
+      c.walls.forEach(([x, y, w, h]) => { cx.fillStyle = '#C98B5A'; rr(x, y, w, h, 6); cx.fill(); cx.fillStyle = '#E7AE80'; rr(x + 3, y + 3, w - 6, Math.min(8, h - 6), 4); cx.fill(); });
+      c.bumps.forEach(([x, y, r]) => { cx.fillStyle = flashT ? '#FFD36E' : '#FF8FB1'; cx.beginPath(); cx.arc(x, y, r, 0, 7); cx.fill(); cx.strokeStyle = '#fff'; cx.lineWidth = 3; cx.stroke(); cx.fillStyle = '#fff'; cx.beginPath(); cx.arc(x - r * .3, y - r * .3, r * .25, 0, 7); cx.fill(); });
+      if (flashT) flashT--;
+      const [hx, hy] = c.hole; cx.fillStyle = '#7BD67B'; cx.beginPath(); cx.arc(hx, hy, HR + 7, 0, 7); cx.fill(); cx.fillStyle = '#2E3A2E'; cx.beginPath(); cx.arc(hx, hy, HR, 0, 7); cx.fill();
+      cx.strokeStyle = '#fff'; cx.lineWidth = 3; cx.beginPath(); cx.moveTo(hx + 2, hy); cx.lineTo(hx + 2, hy - 46); cx.stroke(); cx.fillStyle = '#FF6B6B'; cx.beginPath(); cx.moveTo(hx + 2, hy - 46); cx.lineTo(hx + 28, hy - 38); cx.lineTo(hx + 2, hy - 30); cx.fill();
+      if (aim && !moving && !done) {
+        const dx = aim.sx - aim.x, dy = aim.sy - aim.y, len = Math.hypot(dx, dy), pw = Math.min(1, len / 110);
+        if (len > 4) { const ux = dx / len, uy = dy / len; cx.strokeStyle = pw > .75 ? '#FF5C5C' : pw > .4 ? '#FFB347' : '#fff'; cx.lineWidth = 4; cx.setLineDash([8, 7]); cx.beginPath(); cx.moveTo(ball.x, ball.y); cx.lineTo(ball.x + ux * (24 + pw * 90), ball.y + uy * (24 + pw * 90)); cx.stroke(); cx.setLineDash([]);
+          cx.fillStyle = 'rgba(255,255,255,.8)'; rr(ball.x - 26, ball.y + 16, 52, 8, 4); cx.fill(); cx.fillStyle = cx.strokeStyle; rr(ball.x - 26, ball.y + 16, 52 * pw, 8, 4); cx.fill(); }
+      }
+      if (!done || sunk < 1) { cx.fillStyle = 'rgba(0,0,0,.15)'; cx.beginPath(); cx.ellipse(ball.x + 2, ball.y + 4, BR_, BR_ * .6, 0, 0, 7); cx.fill(); cx.fillStyle = '#fff'; cx.beginPath(); cx.arc(ball.x, ball.y, BR_, 0, 7); cx.fill(); cx.strokeStyle = '#9AA'; cx.lineWidth = 1.5; cx.stroke(); }
+      if (done) sunk = 1;
+    }
+    function loop() { if (moving) physics(); draw(); raf = requestAnimationFrame(loop); }
+    function down(e) {
+      if (e.target.closest('.g-card') || moving || done) return;
+      const p = toCourse(e); aim = { sx: p.x, sy: p.y, x: p.x, y: p.y, pid: e.pointerId }; e.preventDefault();
+    }
+    function move(e) { if (!aim || e.pointerId !== aim.pid) return; const p = toCourse(e); aim.x = p.x; aim.y = p.y; }
+    function up(e) {
+      if (!aim || e.pointerId !== aim.pid) return;
+      const dx = aim.sx - aim.x, dy = aim.sy - aim.y, len = Math.hypot(dx, dy); aim = null;
+      if (len < 10) { gameMsg('공을 쏘고 싶은 반대쪽으로 쭉 끌었다가 놓아요 👆'); return; }
+      const pw = Math.min(1, len / 110); vel = { x: dx / len * pw * VMAX, y: dy / len * pw * VMAX }; moving = true; strokes++; info(); G_.sfx('place');
+    }
+    return {
+      start(b, wrap) {
+        body = b; total = 0;
+        body.style.background = '#6FBF5E';
+        body.innerHTML = '<canvas class="gf-cv"></canvas>';
+        cv = body.querySelector('canvas'); cx = cv.getContext('2d');
+        const ex = wrap.querySelector('.g-extra'); ex.innerHTML = '<span class="gf-info"></span>';
+        reset(0);
+        cv.addEventListener('pointerdown', down); window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
+        raf = requestAnimationFrame(loop);
+        gameMsg('공을 뒤로 쭉 끌었다가 놓으면 콩! 굴러가요 ⛳', 2800);
+      },
+      stop() { cancelAnimationFrame(raf); window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); aim = null; }
+    };
+  })();
+  EXTRA_CSS.push(`
+.dv-game .gf-cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.dv-game .gf-info{background:#fff;border-radius:12px;padding:4px 10px;font-size:.82rem;font-weight:700;color:#4A7A3A;align-self:center}
+`);
   // ---------- 엘리베이터 ----------
   function elevHTML() {
     const b = curB, idx = b.rooms.indexOf(cur);
@@ -2196,7 +2915,7 @@ ${props}
   // ---------- 연결 ----------
   return {
     mount(el) {
-      if (!document.getElementById('dv-style')) { const st = document.createElement('style'); st.id = 'dv-style'; st.textContent = CSS; document.head.appendChild(st); }
+      if (!document.getElementById('dv-style')) { const st = document.createElement('style'); st.id = 'dv-style'; st.textContent = CSS + EXTRA_CSS.join(''); document.head.appendChild(st); }
       load(); root = el; el.classList.add('dv-root'); el.classList.toggle('night', S.night);
       el.innerHTML = `
 <div class="dv-map"><div class="dv-mapc"></div></div>
