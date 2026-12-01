@@ -3049,7 +3049,10 @@ ${[[260, 150], [330, 200], [230, 250], [370, 270]].map(([x, y]) => `<path d="M${
       if (club === 'putter') return;
       st = 'shot'; pw = 0; curl = 0; bgCache = null; buttons(); say('큰 공을 아래로 쭉 당겨요! 옆으로 밀면 휘어요', 2200);
     }
-    function startAcc() { st = 'acc'; accT0 = performance.now(); buttons(); G_.sfx('tick'); }
+    let lastBuzz = 0;
+    function buzz(ms) { lastBuzz = performance.now(); try { if (S.vib !== false && navigator.vibrate) navigator.vibrate(ms); } catch (e) {} }
+    const accTime = () => CG_CLUBS[club].accT * 1000 / (1 + Math.max(0, pw - 1) * 2); // 110% 이면 1.2배 빨라요
+    function startAcc() { st = 'acc'; accT0 = performance.now(); buttons(); G_.sfx('tick'); if (pw > 1.001) buzz([20, 40, 20]); }
     function stopAcc() {
       const e = acc, a = Math.abs(e);
       err = a < .12 ? 0 : a < .3 ? e * .6 : a < .6 ? e * 1.2 : e * 1.8; nice = a < .12;
@@ -3265,10 +3268,11 @@ ${[[260, 150], [330, 200], [230, 250], [370, 270]].map(([x, y]) => `<path d="M${
         cx.fillStyle = 'rgba(255,255,255,.75)'; rr(cw * .06, uy - 14, cw * .88, 28, 14); cx.fill();
         cx.font = 'bold 12px sans-serif'; cx.fillStyle = '#7A6A70'; cx.textAlign = 'left'; cx.fillText('↶ 왼쪽으로 휘기', cw * .08, uy + 4); cx.textAlign = 'right'; cx.fillText('오른쪽으로 휘기 ↷', cw * .92, uy + 4);
         if (pull) { cx.strokeStyle = 'rgba(255,255,255,.8)'; cx.lineWidth = 10; cx.lineCap = 'round'; cx.beginPath(); cx.moveTo(ux, uy - ch * .06); cx.lineTo(ux + ox, uy + oy); cx.stroke(); }
-        const g = cx.createRadialGradient(ux + ox - 8, uy + oy - 10, 4, ux + ox, uy + oy, 34); g.addColorStop(0, '#fff'); g.addColorStop(1, pw >= .99 ? '#FFD36E' : '#BFE8FF');
-        cx.fillStyle = g; cx.strokeStyle = pw >= .99 ? '#FFB300' : '#7DB8FF'; cx.lineWidth = 4; cx.beginPath(); cx.arc(ux + ox, uy + oy, 32, 0, 7); cx.fill(); cx.stroke();
+        const g = cx.createRadialGradient(ux + ox - 8, uy + oy - 10, 4, ux + ox, uy + oy, 34); g.addColorStop(0, '#fff'); g.addColorStop(1, pw > 1.001 ? '#FF9A6B' : pw >= .99 ? '#FFD36E' : '#BFE8FF');
+        cx.fillStyle = g; cx.strokeStyle = pw > 1.001 ? '#FF5A2A' : pw >= .99 ? '#FFB300' : '#7DB8FF'; cx.lineWidth = pw > 1.001 ? 6 : 4; cx.beginPath(); cx.arc(ux + ox, uy + oy, 32, 0, 7); cx.fill(); cx.stroke();
         cx.fillStyle = '#6B3A4A'; cx.font = 'bold 13px sans-serif'; cx.textAlign = 'center'; cx.fillText(pull ? '' : '⬇ 당겨요', ux, uy + 52);
-        cx.font = 'bold 22px sans-serif'; cx.fillStyle = pw >= .99 ? '#FF9F1C' : '#4A7AB5'; cx.fillText(`힘 ${Math.round(pw * 100)}%`, cw * .72, by - 30);
+        cx.font = 'bold 22px sans-serif'; cx.fillStyle = pw > 1.001 ? '#FF5A2A' : pw >= .99 ? '#FF9F1C' : '#4A7AB5'; cx.fillText(`힘 ${Math.round(pw * 100)}%`, cw * .72, by - 30);
+        if (pw > 1.001) { cx.font = 'bold 14px sans-serif'; const tt = `🔥 +${Math.round((pw - 1) * 100)}% 더 멀리!`; cx.strokeStyle = '#fff'; cx.lineWidth = 4; cx.strokeText(tt, cw * .72, by - 56); cx.fillText(tt, cw * .72, by - 56); }
       }
       if (st === 'acc' || st === 'swing') {
         const W_ = cw * .76, x0 = (cw - W_) / 2, y0 = Math.max(116, ch * .23);
@@ -3316,7 +3320,7 @@ ${[[260, 150], [330, 200], [230, 250], [370, 270]].map(([x, y]) => `<path d="M${
     }
     function loop(t) {
       const dt = 1 / 60 * SPEED;
-      if (st === 'acc') { const T = CG_CLUBS[club].accT * 1000, ph = ((t - accT0) % (T * 2)) / T; acc = ph < 1 ? -1 + ph * 2 : 3 - ph * 2; if (t - accT0 > T * 4) stopAcc(); }
+      if (st === 'acc') { const T = accTime(), ph = ((t - accT0) % (T * 2)) / T; acc = ph < 1 ? -1 + ph * 2 : 3 - ph * 2; if (t - accT0 > T * 4) stopAcc(); }
       if (st === 'fly' || st === 'roll') { step(dt); if (st === 'fly' || st === 'roll') step(dt); }
       draw(t); raf = requestAnimationFrame(loop);
     }
@@ -3339,7 +3343,12 @@ ${[[260, 150], [330, 200], [230, 250], [370, 270]].map(([x, y]) => `<path d="M${
         if (dd > mx) { nx = ball[0] + (nx - ball[0]) / dd * mx; ny = ball[1] + (ny - ball[1]) / dd * mx; }
         if (dd < 5) return; tgt = [nx, ny]; return;
       }
-      if (st === 'shot') { const np = Math.max(0, Math.min(1, (y - drag.sy) / (ch * .2))); if (np >= 1 && pw < 1) { G_.sfx('tick'); } pw = np; curl = Math.max(-1, Math.min(1, (x - drag.sx) / (cw * .3))); }
+      if (st === 'shot') {
+        // 끝까지(100%) 당긴 뒤 더 당기면 최대 110%: 거리 +10%, 대신 정확도 바가 최대 20% 빨라지고 진동이 점점 빨라져요
+        const rr_ = Math.max(0, (y - drag.sy) / (ch * .2)), np = rr_ <= 1 ? rr_ : Math.min(1.1, 1 + (rr_ - 1) / 3);
+        if (np >= 1 && pw < 1) { G_.sfx('tick'); buzz(30); }
+        const now = performance.now(); if (np > 1.001 && now - lastBuzz > 170 - (np - 1) * 1000) buzz(12 + Math.round((np - 1) * 150));
+        pw = np; curl = Math.max(-1, Math.min(1, (x - drag.sx) / (cw * .3))); }
     }
     function up(e) {
       if (!drag || e.pointerId !== drag.pid) return; const d = drag; drag = null;
@@ -3404,7 +3413,7 @@ ${[[260, 150], [330, 200], [230, 250], [370, 270]].map(([x, y]) => `<path d="M${
   // 판 둘레에 넉넉한 빈 자리가 있어서, 알이 구석에 있어도 판 밖에서 당길 수 있어요.
   // 좌표: 판 안쪽 0~100 (x 오른쪽, y 아래쪽)
   GAMES.carrom = (() => {
-    const PR = 6, CR = 3, SR = 4, BASE = 83, BX0 = 20, BX1 = 80, MAXV = 210, MAXSHOT = 20;
+    const PR = 6, CR = 3, SR = 4, BASE = 83, BX0 = 20, BX1 = 80, MAXV = 280, MAXSHOT = 20;
     const POCK = [[3.5, 3.5], [96.5, 3.5], [3.5, 96.5], [96.5, 96.5]];
     let body, wrap, cv, cx, raf = 0, cw = 1, ch = 1, dpr = 1, lastW = 0, lastH = 0, bx = 0, by = 0, bs = 1;
     let st = 'place', coins = [], sk, shots = 0, got = 0, drag = null, fx = [], potThis = 0, foul = false, msg = '', msgT = 0;
