@@ -25,6 +25,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;paddin
   <canvas id="fx"></canvas>
   <div id="toast"></div>
 </div>
+<script>window.VILLAGE_ART={"char/gyuna": "art/char/gyuna.png"};</script>
 <script>
 // =========================================
 // 마음대로월드 · 바깥 틀 (소리 · 불꽃 · 저장 · 알림)
@@ -211,16 +212,9 @@ body.dv-full #app{max-width:none!important;max-height:none!important;width:100%!
 .dv-chip .pr{position:absolute;top:-6px;left:-4px;background:#FFB347;color:#fff;border-radius:10px;padding:1px 6px;font-size:.66rem}
 .dv-chip.buy .pic{opacity:.75}
 .dv-empty{color:#B59A8A;font-size:.82rem;padding:0 6px;white-space:nowrap}
-.dv-rot{position:absolute;inset:0;z-index:40;background:rgba(255,240,246,.97);display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:24px;color:#6B3A4A;font-size:1rem}
-.dv-rot.show{display:flex}
-.dv-rot .ph{font-size:3.4rem;animation:dvTurn 1.8s ease-in-out infinite}
 @keyframes dvTurn{40%,70%{transform:rotate(-90deg)}}
-.dv-rot button{border:0;border-radius:16px;padding:11px 20px;font-size:1rem;cursor:pointer;background:#FF8FB1;color:#fff;box-shadow:0 3px 0 #E0607F}
-.dv-rot button.plain{background:#fff;color:#8A6A5A;box-shadow:0 3px 0 #E5D4C0}
-.dv-rotbtn{display:none}
-@media (orientation:portrait){.dv-rotbtn{display:flex}.dv-root:not(.r90) .dv-place .dv-money{display:none}.dv-root:not(.r90) .dv-mhud>div:first-child{flex-wrap:wrap;flex:1;min-width:0}.dv-root:not(.r90) .dv-mhud .dv-goal{flex-basis:100%;order:9}.dv-root:not(.r90) .dv-mhud .dv-money{display:none}.dv-root:not(.r90) .dv-mhud>div:last-child{flex-direction:column}}
+@media (orientation:portrait){.dv-root:not(.r90) .dv-place .dv-money{display:none}.dv-root:not(.r90) .dv-mhud>div:first-child{flex-wrap:wrap;flex:1;min-width:0}.dv-root:not(.r90) .dv-mhud .dv-goal{flex-basis:100%;order:9}.dv-root:not(.r90) .dv-mhud .dv-money{display:none}.dv-root:not(.r90) .dv-mhud>div:last-child{flex-direction:column}}
 .dv-root.r90,.dv-root.r90 .dv-row,.dv-root.r90 .mk-grid,.dv-root.r90 .mk-who,.dv-root.r90 .dv-map{touch-action:none}
-.dv-root.r90 .dv-rotbtn{background:#FF8FB1!important}
 body.dv-r90 #toast{left:auto;right:84px;top:50%;transform:translate(50%,-50%) rotate(90deg)}
 .dv-root.night .dv-mapc{filter:brightness(.62) saturate(.85)}
 .dv-art{display:block;width:100%;height:auto;pointer-events:none}
@@ -383,7 +377,10 @@ body.dv-r90 #toast{left:auto;right:84px;top:50%;transform:translate(50%,-50%) ro
   }
   // 큰 머리 · 동그란 눈 · 굵은 테두리의 오리지널 2등신 아이들
   function charSVG(c, pose, faceOverride, dOverride) {
-    const ak = 'char/' + (c.cid || c.id); if (ART[ak] && !dOverride) return artImg(pose === 'sit' && ART[ak + '/sit'] ? ak + '/sit' : ak, '');
+    // PNG 그림: 처음 모습 그대로일 때만 써요. 꾸미기로 바꾼 친구는 바뀐 모습이 보이게 코드 그림으로 그려요.
+    const ak = 'char/' + (c.cid || c.id), base = CHAR_DEFS.find(x => x.id === (c.cid || c.id));
+    const plain = base && !(S && S.looks && S.looks[base.id]) && !c.costume && ['hair', 'outfit', 'acc', 'bottom'].every(k => c[k] === undefined || c[k] === base[k]);
+    if (ART[ak] && !dOverride && plain) return artImg(pose === 'sit' && ART[ak + '/sit'] ? ak + '/sit' : ak, '');
     const d = dOverride || getDef(c.cid || c.id) || CHAR_DEFS[0], f = faceOverride || c.face || 'normal';
     const outfit = OUTFITS[(c.outfit ?? d.outfit) % OUTFITS.length], acc = c.acc ?? d.acc;
     const vbH = d.kind === 'kid' ? (pose === 'sit' ? 112 : 130) : 128;
@@ -641,9 +638,12 @@ body.dv-r90 #toast{left:auto;right:84px;top:50%;transform:translate(50%,-50%) ro
     scarecrow: { name: '허수아비', w: 90, h: 140,
       svg: () => sv(90, 140, `<path d="M45 50V140" stroke="#B5764E" stroke-width="6"/><path d="M8 66H82" stroke="#B5764E" stroke-width="6" stroke-linecap="round"/><path d="M22 60H68L64 104H26Z" fill="#8EC5FF" stroke="#5A8FE0" stroke-width="3"/><circle cx="45" cy="36" r="20" fill="#F3D08A" stroke="#D9AE5A" stroke-width="3"/><circle cx="38" cy="34" r="3" fill="#3B2A22"/><circle cx="52" cy="34" r="3" fill="#3B2A22"/><path d="M38 44q7 5 14 0" stroke="#3B2A22" stroke-width="2.5" fill="none"/><path d="M18 22H72L60 8H30Z" fill="#E8743A"/>`),
       tap: o => { anim(o, 'dv-wiggle'); fx(o, '🐦'); G_.sfx('note'); } },
-    tent: { name: '세모 텐트', w: 160, h: 120, seats: [{ dx: 0, dy: -24, pose: 'lie' }],
-      svg: () => sv(160, 120, `<path d="M80 6L4 116H156Z" fill="#FFB347" stroke="#E08A20" stroke-width="3" stroke-linejoin="round"/><path d="M80 6L54 116H106Z" fill="#7A4A2A"/><path d="M80 2v10" stroke="#E08A20" stroke-width="3"/><path d="M80 2l14 5-14 5Z" fill="#FF8FB1"/>`),
-      over: () => sv(160, 120, `<path d="M80 6L4 116H52Q64 70 80 30Z" fill="#FFC56B" stroke="#E08A20" stroke-width="3" stroke-linejoin="round"/>${[[30, 96], [44, 76]].map(([x, y]) => heart(x, y, 5, '#fff')).join('')}`),
+    // 큰 텐트: 친구 4명이 나란히 누워요 (뒷줄 2 · 앞줄 2)
+    tent: { name: '큰 세모 텐트', w: 380, h: 230, seats: [{ dx: -66, dy: -102, pose: 'lie' }, { dx: 66, dy: -102, pose: 'lie' }, { dx: -76, dy: -46, pose: 'lie' }, { dx: 76, dy: -46, pose: 'lie' }],
+      svg: () => sv(380, 230, `<path d="M190 6L12 86V224H368V86Z" fill="#FFB347" stroke="#E08A20" stroke-width="4" stroke-linejoin="round"/><path d="M190 32L44 98V224H336V98Z" fill="#7A4A2A"/>
+${[[124, 128, '#FF8FB1'], [256, 128, '#8EC5FF'], [114, 184, '#C7A6FF'], [266, 184, '#8EE0B5']].map(([x, y, c]) => `<rect x="${x - 58}" y="${y - 20}" width="116" height="40" rx="18" fill="${c}" stroke="${INK}" stroke-width="2.5"/><ellipse cx="${x - 36}" cy="${y}" rx="14" ry="11" fill="#fff" stroke="${INK}" stroke-width="2"/>`).join('')}
+<path d="M190 2v12" stroke="#E08A20" stroke-width="4"/><path d="M190 2l18 6-18 6Z" fill="#FF8FB1"/>`),
+      over: () => sv(380, 230, `<path d="M190 6L12 86V224H40V100L190 32Z" fill="#FFC56B" stroke="#E08A20" stroke-width="3" stroke-linejoin="round"/><path d="M190 6L368 86V224H340V100L190 32Z" fill="#FFC56B" stroke="#E08A20" stroke-width="3" stroke-linejoin="round"/>${[[26, 150], [26, 200], [354, 150], [354, 200]].map(([x, y]) => heart(x, y, 5, '#fff')).join('')}`),
       tap: o => fx(o, '💤') },
     campfire: { name: '모닥불', w: 86, h: 80,
       svg: o => sv(86, 80, `<path d="M10 74L76 60M10 60L76 74" stroke="#9A6B4F" stroke-width="9" stroke-linecap="round"/>${o.lit === false ? '' : `<path d="M43 64C22 58 26 34 36 22 38 34 44 36 44 26 54 34 62 50 43 64Z" fill="#FF8A3D"/><path d="M43 62C34 58 36 46 42 40 44 48 48 46 48 42 52 48 52 58 43 62Z" fill="#FFE27A"/>`}`),
@@ -1093,7 +1093,7 @@ ${[['#FFB3D1', '#FFD6E7', 36], ['#4B3D9C', '#6B5BC4', 70], ['#9EE6C4', '#C9F2DE'
     add('bakery', 'bakerCounter', 1440, .62); add('bakery', 'oven', 1610, .62); add('bakery', 'cakeTable', 1780, .84);
     add('boutique', 'dressRack', 1290, .6); add('boutique', 'fitRoom', 1470, .62); add('boutique', 'poseStage', 1670, .84);
   }
-  function extraDefaults(add) { playAdds(add); blockAdds(add); arcadeAdds(add); }
+  function extraDefaults(add) { playAdds(add); blockAdds(add); arcadeAdds(add); rideAdds(add); }
   // ---------- 꼬물 만들기 공방: 블록 쌓기 ----------
   // 블록은 위아래·좌우로 "착" 붙어요. 붙은 블록은 o.on = 붙은 블록, o.slot = 'b', o.bo = [가로, 세로] (기본 크기 단위).
   // 블록 상자를 누르면 모양·색을 골라 원하는 만큼 꺼내요. 블록을 상자에 넣으면 정리돼요.
@@ -1293,9 +1293,9 @@ ${[['#FFB3D1', '#FFD6E7', 36], ['#4B3D9C', '#6B5BC4', 70], ['#9EE6C4', '#C9F2DE'
     add('arcade', 'plant', 1340, .72);
   }
   // ---------- 저장 상태 ----------
-  let S, root, mhudEl, mapEl, mapC, placeEl, scene, world, nightEl, trayEl, rowEl, titleEl, roomsEl, sunBtns = [], cardEl, rotEl, fabBag;
+  let S, root, mhudEl, mapEl, mapC, placeEl, scene, world, nightEl, trayEl, rowEl, titleEl, roomsEl, sunBtns = [], cardEl, fabBag;
   let looksV = 0, busEl, makerEl;
-  let cur = null, curB = null, tab = 'friends', trayOpen = false, rotDismissed = false;
+  let cur = null, curB = null, tab = 'friends', trayOpen = false;
   let W = 400, H = 400, U = 1, WW = 1000, cam = 0;
   const els = {};
   let saveTimer;
@@ -1359,7 +1359,7 @@ ${[['#FFB3D1', '#FFD6E7', 36], ['#4B3D9C', '#6B5BC4', 70], ['#9EE6C4', '#C9F2DE'
     add('farm', 'flowers', 980, .97); add('farm', 'tree', 1320, .6); ride('farm', 'strawberry', hb, 0);
     C('bori', 'farm', 0, 0, { on: hb, slot: 0 });
     // 별빛 캠핑장
-    add('camp', 'tree', 70, .56); add('camp', 'tent', 320, .7); const ls = add('camp', 'logSeat', 560, .92); add('camp', 'campfire', 700, .86); add('camp', 'logSeat', 860, .92);
+    add('camp', 'tree', 70, .56); add('camp', 'tent', 330, .74); const ls = add('camp', 'logSeat', 560, .92); add('camp', 'campfire', 700, .86); add('camp', 'logSeat', 860, .92);
     add('camp', 'telescope', 1080, .66); add('camp', 'tree', 1340, .58); add('camp', 'flowers', 1200, .96);
     C('dad', 'camp', 0, 0, { on: ls, slot: 0 });
     // 바다 수족관
@@ -1402,7 +1402,7 @@ ${[['#FFB3D1', '#FFD6E7', 36], ['#4B3D9C', '#6B5BC4', 70], ['#9EE6C4', '#C9F2DE'
     if (o.on) {
       if (o.slot === 'b' && o.bo) { const bp = brickPos(o); if (bp) return bp; }
       const h = byId(o.on), hd = h && def(h), list = hd && (isChar(o) ? hd.seats : hd.tops), sl = list && list[o.slot];
-      if (sl) { const hp = posOf(h); return { px: hp.px + sl.dx * U * hp.s, py: hp.py + sl.dy * U * hp.s, s: hp.s, z: hp.z + 1 + (sl.z || 0), pose: sl.pose || 'stand' }; }
+      if (sl) { const hp = posOf(h); return { px: hp.px + sl.dx * U * hp.s, py: hp.py + sl.dy * U * hp.s, s: hp.s * (sl.sc || 1), z: hp.z + 1 + (sl.z || 0), pose: sl.pose || 'stand' }; }
       o.on = null; o.x = clamp(o.x || .5, 0, 1); o.y = clamp(o.y || .8, floorY(), 1);
     }
     const d = def(o), layer = d ? d.layer : null;
@@ -1947,7 +1947,7 @@ ${props}
     gameEl.classList.toggle('g-port', !!g.portrait);
     if (g.portrait) {
       const t = document.createElement('div'); t.className = 'g-turn';
-      t.innerHTML = '<div class="g-tin"><div class="g-phone">📱</div><b>휴대폰을 세로로 세워 주세요!</b><div>세로로 세우면 골프장이 꽉 차게 보여요</div><button class="g-cbtn">세웠어요 👍</button></div>';
+      t.innerHTML = '<div class="g-tin"><div class="g-phone">📱</div><b>휴대폰을 세로로 세워 주세요!</b><div>세로로 세우면 게임이 꽉 차게 보여요</div><button class="g-cbtn">세웠어요 👍</button></div>';
       t.querySelector('button').onclick = ev => { ev.stopPropagation(); turnHide = true; t.classList.remove('show'); G_.sfx('tick'); };
       t.addEventListener('pointerdown', ev => ev.stopPropagation()); gameEl.appendChild(t);
       sizeGameRot(); lockPortrait();
@@ -1956,7 +1956,7 @@ ${props}
   }
   function closeGame(quiet) {
     if (gameCur && gameCur.stop) gameCur.stop();
-    if (gameCur && gameCur.portrait) unlockPortrait();
+    if (gameCur && gameCur.portrait) { unlockPortrait(); if (landLock) try { screen.orientation.lock('landscape').catch(() => {}); } catch (e) {} }
     gameCur = null; gameRot = false; if (gameEl) { gameEl.remove(); gameEl = null; }
     if (gameR90) { gameR90 = false; if (r90) setR90(false); }
     if (gameUnR90) { gameUnR90 = false; if (!r90) setR90(true); }
@@ -1998,6 +1998,7 @@ ${props}
 .dv-game .g-cin{background:#FFFDF9;border:4px solid #fff;border-radius:24px;padding:14px 16px;text-align:center;max-width:min(560px,100%);max-height:100%;overflow:auto;box-shadow:0 8px 24px rgba(0,0,0,.25)}
 .dv-game .g-cbtns{display:flex;gap:8px;justify-content:center;margin-top:10px;flex-wrap:wrap}
 .dv-game .g-cbtn{border:0;border-radius:16px;padding:10px 18px;font-size:1rem;font-weight:700;color:#fff;background:#FF5C8D;box-shadow:0 4px 0 #D93B6B;cursor:pointer}
+.dv-game .g-cbtn.ok{background:#fff;color:#6B5A4A;box-shadow:0 4px 0 #E5D4C0;border:2px solid #E5D4C0}
 .dv-game .g-cbtn.sub{background:#7DB8FF;box-shadow:0 4px 0 #5A8FE0}
 .dv-game .g-big{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);border:0;border-radius:24px;padding:14px 30px;font-size:1.2rem;font-weight:800;color:#fff;background:#FF5C8D;box-shadow:0 5px 0 #D93B6B;cursor:pointer;z-index:3;white-space:nowrap}
 .dv-game .g-big.now{background:#FFB300;box-shadow:0 5px 0 #C27803;animation:gNow .35s ease-in-out infinite alternate}
@@ -2101,7 +2102,7 @@ ${props}
       st = 'show'; bob = null; draw(); setBtn('🎉', false, true);
       catchFx(f);
       later(() => { st = 'idle'; setBtn('🎣 다시 던지기'); gameCard(`<div class="f-big">${fishSVG(f)}</div><div style="font-size:1.25rem;font-weight:800">${f.name}</div><div style="color:#E0A800;font-size:1.1rem">${'★'.repeat(f.r)}${'☆'.repeat(4 - f.r)}</div>${first ? '<div class="f-new">📖 새로 찾았어요! 도감에 넣었어요</div>' : `<div style="color:#8A7668">지금까지 ${S.fish[f.id]}마리 잡았어요</div>`}<div style="margin-top:6px;font-weight:700;color:#9A6A2A">${goldText(give, want)}</div>`,
-        [['🎣 또 낚기', () => cast()], ['📖 도감', () => dex(), 'sub']]); }, [150, 450, 1300, 2100][f.r - 1]);
+        [['🎣 또 낚기', () => cast()], ['📖 도감', () => dex(), 'sub'], ['✓ 확인', null, 'ok']]); }, [150, 450, 1300, 2100][f.r - 1]);
       updDex(); persist();
     }
     function dex() {
@@ -2944,6 +2945,7 @@ ${[[260, 150], [330, 200], [230, 250], [370, 270]].map(([x, y]) => `<path d="M${
       if (d.at && d.moved && e.type === 'pointerup') commit(d.i, ...d.at);
     }
     return {
+      portrait: true,
       start(b) {
         body = b; b.classList.add('pz');
         b.innerHTML = `<div class="pz-head"><b class="pz-st"></b><div class="pz-goal"><span class="pz-gl"></span><div class="pz-bar"><i class="pz-fill"></i></div><span class="pz-gc"></span></div><b class="pz-mv"></b><button class="pz-re">🔄</button></div>
@@ -2968,8 +2970,6 @@ ${[[260, 150], [330, 200], [230, 250], [370, 270]].map(([x, y]) => `<path d="M${
 .pz-re{width:34px;height:34px;border-radius:50%;border:2px solid #F3D5C0;background:#fff}
 .pz-tip{text-align:center;font-size:.8rem;color:#8A7668}
 .pz-main{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px}
-@media (orientation:landscape){.pz-main{flex-direction:row}.pz-tray{flex-direction:column;align-items:stretch;width:150px}.pz-slots{grid-template-columns:1fr!important;grid-template-rows:repeat(3,1fr)}}
-.dv-root.r90 .pz-main{flex-direction:row}.dv-root.r90 .pz-tray{flex-direction:column;align-items:stretch;width:150px}.dv-root.r90 .pz-slots{grid-template-columns:1fr!important;grid-template-rows:repeat(3,1fr)}
 .pz-bw{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
 .pz-board{display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);gap:3px;background:#F3E5D8;padding:6px;border-radius:18px;border:3px solid #fff;touch-action:none;box-sizing:content-box}
 .pz-c{background:#FFF9F2;border:1.5px solid #E8D5C4;border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:.9rem;transition:transform .12s}
@@ -3224,6 +3224,193 @@ ${[[260, 150], [330, 200], [230, 250], [370, 270]].map(([x, y]) => `<path d="M${
 .dv-tilt{animation:dvTilt .9s ease-in-out}@keyframes dvTilt{30%{transform:rotate(-8deg)}70%{transform:rotate(6deg)}}
 .dv-cheer{animation:dvCheer .7s ease-out 2}@keyframes dvCheer{40%{transform:translateY(-18%) scale(1.04)}}
 `);
+  // ---------- 피아노 건반 (피아노를 누르면 건반 화면이 펼쳐져요) ----------
+  // 도부터 높은 도까지 흰 건반 15개 + 검은 건반. 여러 손가락으로 동시에 눌러도 소리가 나요.
+  GAMES.piano = (() => {
+    const NAMES = ['도', '레', '미', '파', '솔', '라', '시'];
+    const COLS = ['#FFB3C7', '#FFCB9A', '#FFE58A', '#B8EBA0', '#A6DDF5', '#B9C4FF', '#DDB8FF'];
+    const WHITE = [0, 2, 4, 5, 7, 9, 11]; // 반음 위치
+    const freq = semi => 261.63 * Math.pow(2, semi / 12); // 가운데 도부터
+    function play(f) {
+      const c = audio(); if (!c) return;
+      const now = c.currentTime, g = c.createGain(); g.connect(c.destination);
+      g.gain.setValueAtTime(.001, now); g.gain.exponentialRampToValueAtTime(.22, now + .01); g.gain.exponentialRampToValueAtTime(.001, now + 1.4);
+      [[1, 'triangle', 1], [2, 'sine', .35], [3, 'sine', .12]].forEach(([m, t, v]) => { const o = c.createOscillator(), og = c.createGain(); o.type = t; o.frequency.value = f * m; og.gain.value = v; o.connect(og); og.connect(g); o.start(now); o.stop(now + 1.45); });
+    }
+    let body;
+    function press(k, semi, label) {
+      play(freq(semi)); k.classList.add('on'); setTimeout(() => k.classList.remove('on'), 160);
+      const n = document.createElement('div'); n.className = 'pi-note'; n.textContent = rnd(['🎵', '🎶', '♪']) + (label ? ' ' + label : '');
+      const kb = gBR(k), bb = gBR(body);
+      n.style.left = ((kb.left + kb.right) / 2 - bb.left) / bb.width * 100 + '%'; n.style.top = ((kb.top - bb.top) / bb.height * 100) + '%';
+      body.appendChild(n); setTimeout(() => n.remove(), 900);
+    }
+    return {
+      start(b) {
+        body = b; b.classList.add('pi');
+        const whites = [], blacks = [];
+        for (let i = 0; i < 15; i++) { const oct = Math.floor(i / 7), w = i % 7; whites.push({ semi: oct * 12 + WHITE[w], name: NAMES[w], col: COLS[w], hi: i >= 7 }); }
+        // 검은 건반: 도·레·파·솔·라 오른쪽 (마지막 높은 도 옆은 없음)
+        for (let i = 0; i < 14; i++) { const w = i % 7; if ([0, 1, 3, 4, 5].includes(w)) blacks.push({ semi: whites[i].semi + 1, at: i + 1 }); }
+        b.innerHTML = `<div class="pi-wrap"><div class="pi-top">🎹 건반을 눌러 연주해요!</div><div class="pi-keys">${whites.map((k, i) => `<button class="pi-w" data-i="${i}" style="--c:${k.col}"><span>${k.name}${k.hi ? '˙' : ''}</span></button>`).join('')}${blacks.map((k, i) => `<button class="pi-b" data-j="${i}" style="left:calc(${k.at} * 100% / 15)"></button>`).join('')}</div></div>`;
+        b.querySelectorAll('.pi-w').forEach(el => { const k = whites[+el.dataset.i]; el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); press(el, k.semi, k.name); }); });
+        b.querySelectorAll('.pi-b').forEach(el => { const k = blacks[+el.dataset.j]; el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); press(el, k.semi, ''); }); });
+      },
+      stop() { body = null; }
+    };
+  })();
+  T.piano.tap = o => { anim(o, 'dv-bounce'); G_.sfx('note'); openGame({ game: 'piano', name: '피아노 연주', icon: '🎹' }); };
+  EXTRA_CSS.push(`
+.dv-game .pi{background:linear-gradient(#F3EEFF,#FFF3F8);display:flex;align-items:center;justify-content:center;padding:10px;position:relative;overflow:hidden}
+.pi-wrap{width:100%;max-width:1000px;height:100%;max-height:420px;display:flex;flex-direction:column;gap:8px;background:#3B3060;border-radius:22px;padding:10px 10px 12px;box-shadow:0 6px 0 #241C40}
+.pi-top{text-align:center;color:#FFE58A;font-weight:800;font-size:.95rem}
+.pi-keys{position:relative;flex:1;min-height:0;display:flex;gap:3px;touch-action:none;user-select:none;-webkit-user-select:none}
+.pi-w{flex:1;border:0;border-radius:0 0 12px 12px;background:linear-gradient(#fff 55%,var(--c));box-shadow:inset 0 -6px 0 rgba(0,0,0,.12);display:flex;align-items:flex-end;justify-content:center;padding:0 0 10px;font-size:clamp(.7rem,2.4vw,1.05rem);font-weight:800;color:#5A4A6A;touch-action:none;cursor:pointer}
+.pi-w.on{background:var(--c);transform:translateY(3px);box-shadow:inset 0 -2px 0 rgba(0,0,0,.12)}
+.pi-b{position:absolute;top:0;width:calc(100% / 15 * .62);height:58%;transform:translateX(-50%);border:0;border-radius:0 0 8px 8px;background:#2A2240;box-shadow:inset 0 -5px 0 #4A3E70;touch-action:none;cursor:pointer;z-index:2}
+.pi-b.on{background:#6A5AA0;height:56%}
+.pi-note{position:absolute;transform:translate(-50%,-100%);font-size:1.3rem;font-weight:800;color:#8A5AC8;pointer-events:none;animation:piUp .9s ease-out forwards;z-index:5}
+@keyframes piUp{to{transform:translate(-50%,-260%);opacity:0}}
+`);
+  // ---------- 두근두근 놀이기구 (오락실 옆): 친구를 태우고 기구를 누르면 움직여요 ----------
+  // 기구마다 frame(t)가 「t초일 때 자리마다 어디 있는지」를 돌려줘요. 그림 속 부품(말·칸·차)도 같이 움직여요.
+  // 좌표는 모두 기구 그림(SVG) 안의 좌표예요. 끝나면 모두 처음 자리로 돌아와요.
+  const ease = u => u - Math.sin(2 * Math.PI * u) / (2 * Math.PI); // 천천히 출발 → 천천히 멈춤
+  const ramp = (u, a = .15) => Math.min(1, u / a, (1 - u) / a);
+  const tf = (el, s) => el && el.setAttribute('transform', s);
+  const RIDE = {};
+  const seatsOf = (w, h, xy, sc) => xy.map(([X, Y]) => ({ dx: X - w / 2, dy: Y - h, pose: 'sit', sc }));
+  function rideGo(h) {
+    const he = els[h.id], d = def(h), R = RIDE[h.t]; if (!he || !R || he._run) return;
+    const svg = he.firstChild.querySelector('svg'); if (!svg) return;
+    const q = s => [...svg.querySelectorAll(s)];
+    const riders = ridersOf(h);
+    he._run = true; anim(h, 'dv-bounce'); G_.sfx('magic');
+    riders.forEach(c => { c._f = c.face; c._a = c.arms; c.face = R.face || 'happy'; if (R.up) c.arms = 'up'; });
+    if (riders.length) layout(); else fx(h, '👧');
+    let lastBump = 0, mus = 0;
+    const t0 = performance.now();
+    const step = now => {
+      const t = (now - t0) / 1000, done = t >= R.dur || !he.isConnected, k = unit(h, d.w);
+      const P = R.frame(done ? 0 : t, q, done ? 0 : t / R.dur);
+      if (!done && R.music && t > mus) { mus = t + R.music; G_.sfx('note'); }
+      if (!done && R.bump && P.bump && now - lastBump > 700) { lastBump = now; fx(h, '💥'); G_.sfx('plop'); }
+      riders.forEach(c => {
+        const ki = els[c.id] && els[c.id].firstChild; if (!ki) return;
+        if (done || c.on !== h.id) { ki.style.transform = ''; return; }
+        const [X, Y, rot = 0, sc = 1] = P[c.slot], [bx, by] = R.xy[c.slot];
+        ki.style.transformOrigin = '50% 100%';
+        ki.style.transform = `translate(${(X - bx) * k}px,${(Y - by) * k}px) rotate(${rot}deg) scale(${sc})`;
+      });
+      if (!done) { requestAnimationFrame(step); return; }
+      he._run = false;
+      riders.forEach(c => { c.face = c._f || 'normal'; c.arms = c._a; delete c._f; delete c._a; });
+      if (riders.length) { layout(); riders.forEach(c => fx(c, '💖')); }
+    };
+    requestAnimationFrame(step);
+  }
+  function ride(id, name, w, h, xy, R, svg) {
+    RIDE[id] = { xy, ...R };
+    T[id] = { name, w, h, seats: seatsOf(w, h, xy, R.sc), svg: () => sv(w, h, svg), tap: o => rideGo(o), onSeat: (c, o) => fx(o, '✨') };
+  }
+  const O = `stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"`;
+
+  // 1. 회전목마: 말 4마리가 빙글빙글 돌며 오르내려요
+  {
+    const pos = (a, i) => { const b = a + i * Math.PI / 2 + Math.PI / 4, s = .86 + .14 * Math.cos(b); return [150 + 100 * Math.sin(b), 206 + 12 * Math.cos(b) - 8 * Math.max(0, Math.sin(a * 3 + i * 1.7)), s]; };
+    const COL = [['#fff', '#FF8FB1'], ['#FFE3EC', '#9B7BE0'], ['#E6F4FF', '#7DB8FF'], ['#FFF4D6', '#FFB347']];
+    const horseG = (i, [x, y, s]) => `<g class="hz" transform="translate(${x} ${y}) scale(${s})"><path d="M0-118V12" stroke="#FFD84D" stroke-width="4"/><ellipse cx="0" cy="-22" rx="24" ry="12" fill="${COL[i][0]}" ${O}/><path d="M16-26Q22-48 34-50Q40-46 34-36L24-22Z" fill="${COL[i][0]}" ${O}/><path d="M22-46Q14-42 16-30" stroke="${COL[i][1]}" stroke-width="5" fill="none" stroke-linecap="round"/><circle cx="32" cy="-44" r="1.8" fill="${INK}"/><path d="M-14-14l-4 14M-4-12l-2 13M6-12l2 13M14-14l4 14" stroke="${COL[i][0]}" stroke-width="5" stroke-linecap="round"/><path d="M-10-34h20v8h-20Z" fill="${COL[i][1]}"/></g>`;
+    const xy = [0, 1, 2, 3].map(i => { const [x, y] = pos(0, i); return [x, y - 30]; });
+    ride('rCarousel', '큰 회전목마', 300, 250, xy, { dur: 8, music: .45, face: 'happy',
+      frame: (t, q, u) => { const a = 4 * Math.PI * ease(u); q('.hz').forEach((g, i) => { const [x, y, s] = pos(a, i); tf(g, `translate(${x} ${y}) scale(${s})`); }); q('.lt').forEach((l, i) => l.setAttribute('opacity', t && Math.floor(t * 4 + i) % 2 ? .35 : 1)); return [0, 1, 2, 3].map(i => { const [x, y, s] = pos(a, i); return [x, y - 30 * s, 0, s]; }); } },
+      `<ellipse cx="150" cy="222" rx="146" ry="24" fill="#C7A6FF" ${O}/><ellipse cx="150" cy="216" rx="134" ry="16" fill="#E6DAFF"/><rect x="144" y="40" width="12" height="176" fill="#FFD84D" ${O}/>
+${[0, 1, 2, 3].map(i => horseG(i, pos(0, i))).join('')}
+<path d="M8 58Q150-26 292 58Z" fill="#FF8FB1" ${O}/>${[0, 1, 2, 3, 4].map(i => `<path d="M${36 + i * 52} 58Q${58 + i * 52} 16 ${62 + i * 52} 58Z" fill="#fff" opacity=".6"/>`).join('')}
+<rect x="8" y="56" width="284" height="14" rx="4" fill="#FFD84D" ${O}/>${Array.from({ length: 12 }, (_, i) => `<circle class="lt" cx="${20 + i * 23.6}" cy="63" r="4" fill="${i % 2 ? '#fff' : '#FF5C8D'}"/>`).join('')}<path d="M150 20V2" stroke="#E0607F" stroke-width="3"/><path d="M150 2l18 6-18 6Z" fill="#7DB8FF"/>`);
+  }
+
+  // 2. 대관람차: 바퀴가 한 바퀴 돌고, 칸은 늘 똑바로 매달려 있어요
+  {
+    const CX = 140, CY = 124, RR = 100, CAB = ['#FF8FB1', '#FFD36E', '#8EC5FF', '#8EE0B5', '#C7A6FF', '#FFB38A'];
+    const hub = (th, i) => { const b = (th + i * 60) * Math.PI / 180; return [CX + RR * Math.sin(b), CY - RR * Math.cos(b)]; };
+    const cab = (i, [x, y]) => `<g class="cab" transform="translate(${x} ${y})"><path d="M0 0V6" stroke="${INK}" stroke-width="2.5"/><path d="M-24 6H24L22 12H-22Z" fill="${CAB[i]}" ${O}/><path d="M-22 12V30M22 12V30" stroke="${INK}" stroke-width="2"/><path d="M-25 28H25L21 46H-21Z" fill="${CAB[i]}" ${O}/></g>`;
+    const xy = [0, 1, 2, 3, 4, 5].map(i => { const [x, y] = hub(0, i); return [x, y + 34]; });
+    ride('rFerris', '대관람차', 280, 290, xy, { dur: 12, music: .7, face: 'happy', sc: .5,
+      frame: (t, q, u) => { const th = 360 * ease(u); tf(q('.wh')[0], `rotate(${th} ${CX} ${CY})`); q('.cab').forEach((g, i) => { const [x, y] = hub(th, i); tf(g, `translate(${x} ${y})`); }); return [0, 1, 2, 3, 4, 5].map(i => { const [x, y] = hub(th, i); return [x, y + 34]; }); } },
+      `<path d="M${CX} ${CY}L36 288M${CX} ${CY}L244 288" stroke="#B9B0C8" stroke-width="9" stroke-linecap="round"/><rect x="20" y="280" width="240" height="10" rx="5" fill="#B9B0C8"/>
+<g class="wh"><circle cx="${CX}" cy="${CY}" r="${RR}" fill="none" stroke="#FF8FB1" stroke-width="7"/><circle cx="${CX}" cy="${CY}" r="${RR - 16}" fill="none" stroke="#FFD6E3" stroke-width="3" stroke-dasharray="7 7"/>${Array.from({ length: 12 }, (_, i) => { const b = i * 30 * Math.PI / 180; return `<path d="M${CX} ${CY}L${CX + RR * Math.sin(b)} ${CY - RR * Math.cos(b)}" stroke="#FFE3EC" stroke-width="3"/>`; }).join('')}</g>
+<circle cx="${CX}" cy="${CY}" r="12" fill="#FFD36E" ${O}/>${[0, 1, 2, 3, 4, 5].map(i => cab(i, hub(0, i))).join('')}`);
+  }
+
+  // 3. 미니 롤러코스터: 두 칸 기차가 언덕을 오르내리며 왔다 갔다 해요 (손 번쩍!)
+  {
+    const ty = x => 196 - 70 * Math.pow(Math.sin(Math.PI * (x - 20) / 200), 2);
+    const slope = x => Math.atan2(ty(x + 1) - ty(x - 1), 2) * 180 / Math.PI;
+    const SEAT = [[-13, -16], [13, -16]];
+    const carAt = (x, i) => { const a = slope(x), r = a * Math.PI / 180; return SEAT.map(([sx, sy]) => [x + sx * Math.cos(r) - sy * Math.sin(r), ty(x) + sx * Math.sin(r) + sy * Math.cos(r), a]); };
+    const cars = p => [70 + p, 124 + p];
+    const car = (i, x) => `<g class="car" transform="translate(${x} ${ty(x)}) rotate(${slope(x)})"><path d="M-26-18H26L22 0H-22Z" fill="${i ? '#7DB8FF' : '#FF5C8D'}" ${O}/><circle cx="-14" cy="2" r="5" fill="#fff" ${O}/><circle cx="14" cy="2" r="5" fill="#fff" ${O}/>${i ? '' : `<path d="M26-18L32-8 22 0" fill="#FFD36E" ${O}/>`}</g>`;
+    const track = Array.from({ length: 81 }, (_, i) => { const x = 20 + i * 5; return `${i ? 'L' : 'M'}${x} ${ty(x) + 6}`; }).join('');
+    const xy = cars(0).flatMap((x, i) => carAt(x, i).map(([a, b]) => [a, b]));
+    ride('rCoaster', '미니 롤러코스터', 440, 236, xy, { dur: 10, face: 'cheer', up: true, sc: .72,
+      frame: (t, q, u) => { const p = 140 * (1 - Math.cos(4 * Math.PI * ease(u))), xs = cars(p); q('.car').forEach((g, i) => tf(g, `translate(${xs[i]} ${ty(xs[i])}) rotate(${slope(xs[i])})`)); return xs.flatMap((x, i) => carAt(x, i)); } },
+      `${[40, 120, 200, 280, 360, 410].map(x => `<path d="M${x} ${ty(x) + 8}V232" stroke="#C9C3D3" stroke-width="6"/>`).join('')}<path d="M10 232H430" stroke="#C9C3D3" stroke-width="6" stroke-linecap="round"/>
+<path d="${track}" fill="none" stroke="#9B7BE0" stroke-width="8" stroke-linecap="round"/><path d="${track}" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="6 8"/>
+${cars(0).map((x, i) => car(i, x)).join('')}<path d="M400 120l14-6v14Z" fill="#FF8FB1"/><path d="M400 112V150" stroke="#E0607F" stroke-width="3"/>`);
+  }
+
+  // 4. 범퍼카: 차들이 마구 돌아다니다 콩! 부딪쳐요
+  {
+    const REST = [[86, 150], [160, 122], [226, 150], [300, 122]], CC = ['#FF5C8D', '#FFD36E', '#7DB8FF', '#8EE0B5'];
+    const W = [[1.3, .9, 0, 1], [1.1, 1.4, 2, 0], [1.6, 1.1, 4, 2], [.9, 1.7, 1, 3]];
+    const posAt = (t, u, i) => { const e = ramp(u, .12), [a, b, p, s] = W[i]; const x = 190 + 112 * Math.sin(a * t + p), y = 138 + 22 * Math.sin(b * t + s); return [REST[i][0] + e * (x - REST[i][0]), REST[i][1] + e * (y - REST[i][1]), Math.cos(a * t + p) * e < 0 ? -1 : 1]; };
+    const carG = (i, [x, y]) => `<g class="bc" transform="translate(${x} ${y})"><g class="fl"><ellipse cx="0" cy="8" rx="30" ry="10" fill="#3B2A22" opacity=".15"/><path d="M-28 6Q-30-14-16-16H14Q30-16 28 6Z" fill="${CC[i]}" ${O}/><rect x="-32" y="0" width="64" height="10" rx="5" fill="#3B2A22"/><path d="M10-16V-40" stroke="#C9C3D3" stroke-width="3"/><circle cx="10" cy="-42" r="3" fill="#FFE45C"/></g></g>`;
+    const xy = REST.map(([x, y]) => [x, y - 6]);
+    ride('rBumper', '범퍼카', 380, 200, xy, { dur: 9, face: 'cheer', bump: true,
+      frame: (t, q, u) => {
+        const P = [0, 1, 2, 3].map(i => posAt(t, u, i));
+        q('.bc').forEach((g, i) => { tf(g, `translate(${P[i][0]} ${P[i][1]})`); tf(g.firstChild, `scale(${P[i][2]} 1)`); });
+        const out = P.map(([x, y]) => [x, y - 6]);
+        out.bump = t > 0 && P.some((a, i) => P.some((b, j) => j > i && Math.hypot(a[0] - b[0], a[1] - b[1]) < 46));
+        return out;
+      } },
+      `<rect x="10" y="80" width="360" height="112" rx="30" fill="#BFE8FF" stroke="#7DB8FF" stroke-width="4"/><rect x="24" y="92" width="332" height="88" rx="22" fill="#D9F2FF"/>
+<rect x="10" y="186" width="360" height="12" rx="6" fill="#FFD36E" ${O}/>${Array.from({ length: 9 }, (_, i) => `<path d="M${30 + i * 40} 80V34" stroke="#C9C3D3" stroke-width="3"/>`).join('')}<path d="M20 34H360" stroke="#FF8FB1" stroke-width="6" stroke-linecap="round"/>
+${REST.map((p, i) => carG(i, p)).join('')}`);
+  }
+
+  // 5. 회전 찻잔: 찻잔이 판 위를 돌면서 저마다 빙글빙글
+  {
+    const CUP = ['#FF8FB1', '#8EC5FF', '#FFD36E', '#C7A6FF'];
+    const pos = (a, i) => { const b = a + i * Math.PI / 2 + Math.PI / 4, s = .88 + .12 * Math.cos(b); return [160 + 100 * Math.sin(b), 168 + 16 * Math.cos(b), s]; };
+    const cupG = (i, [x, y, s]) => `<g class="cup" transform="translate(${x} ${y}) scale(${s})"><g class="sp"><path d="M-34-30H34Q34 6 0 6Q-34 6-34-30Z" fill="${CUP[i]}" ${O}/><ellipse cx="0" cy="-30" rx="34" ry="8" fill="#fff" ${O}/><path d="M34-24Q48-22 44-10Q40-2 30-4" fill="none" stroke="${INK}" stroke-width="3"/>${[-18, 0, 18].map(dx => `<circle cx="${dx}" cy="-12" r="4" fill="#fff" opacity=".8"/>`).join('')}</g></g>`;
+    const xy = [0, 1, 2, 3].map(i => { const [x, y] = pos(0, i); return [x, y - 26]; });
+    ride('rTeacup', '회전 찻잔', 320, 200, xy, { dur: 9, music: .5, face: 'happy',
+      frame: (t, q, u) => { const a = 4 * Math.PI * ease(u), w = 14 * Math.sin(10 * a) * ramp(u); q('.cup').forEach((g, i) => { const [x, y, s] = pos(a, i); tf(g, `translate(${x} ${y}) scale(${s})`); tf(g.firstChild, `rotate(${i % 2 ? w : -w})`); }); return [0, 1, 2, 3].map(i => { const [x, y, s] = pos(a, i); return [x, y - 26 * s, i % 2 ? w : -w, s]; }); } },
+      `<ellipse cx="160" cy="176" rx="156" ry="24" fill="#8EE0B5" ${O}/><ellipse cx="160" cy="170" rx="140" ry="16" fill="#C8F2DA"/><circle cx="160" cy="170" r="12" fill="#FFD36E" ${O}/>
+${[0, 1, 2, 3].map(i => cupG(i, pos(0, i))).join('')}`);
+  }
+
+  // 6. 바이킹: 배가 앞뒤로 점점 크게 흔들렸다가 멈춰요 (손 번쩍!)
+  {
+    const PX = 170, PY = 28, xy = [[110, 182], [150, 178], [190, 178], [230, 182]];
+    const rot = (x, y, d) => { const r = d * Math.PI / 180, dx = x - PX, dy = y - PY; return [PX + dx * Math.cos(r) - dy * Math.sin(r), PY + dx * Math.sin(r) + dy * Math.cos(r)]; };
+    ride('rViking', '바이킹', 340, 256, xy, { dur: 10, face: 'cheer', up: true, sc: .8,
+      frame: (t, q, u) => { const th = 40 * Math.sin(Math.PI * u) * Math.sin(2.3 * t); tf(q('.ship')[0], `rotate(${th} ${PX} ${PY})`); return xy.map(([x, y]) => [...rot(x, y, th), th]); } },
+      `<path d="M${PX} ${PY}L40 252M${PX} ${PY}L300 252" stroke="#B9B0C8" stroke-width="10" stroke-linecap="round"/><rect x="20" y="246" width="300" height="10" rx="5" fill="#B9B0C8"/>
+<g class="ship"><path d="M${PX - 40} 186L${PX} ${PY}L${PX + 40} 186" stroke="#9A8A9A" stroke-width="5" fill="none"/><path d="M50 172Q${PX} 232 290 172L300 150Q${PX} 186 40 150Z" fill="#C98B5A" ${O}/><path d="M58 176Q${PX} 222 282 176" stroke="#FFD36E" stroke-width="4" fill="none"/><path d="M40 150L28 120Q40 126 50 146M300 150L312 120Q300 126 290 146" fill="#FF8FB1" ${O}/>${[90, 130, 170, 210, 250].map(x => `<circle cx="${x}" cy="${x === 170 ? 200 : 196 - Math.abs(x - 170) / 6}" r="5" fill="#FFF3C4" stroke="${INK}" stroke-width="1.5"/>`).join('')}</g>
+<circle cx="${PX}" cy="${PY}" r="10" fill="#FFD36E" ${O}/>`);
+  }
+
+  const RIDES = ['rCarousel', 'rFerris', 'rCoaster', 'rBumper', 'rTeacup', 'rViking'];
+  BUILDINGS.push({ id: 'rides', zone: 'fun', name: '두근두근 놀이기구', icon: '🎢', desc: '회전목마 · 대관람차 · 롤러코스터 · 범퍼카 · 회전 찻잔 · 바이킹', rooms: ['rides'], shop: [...RIDES, 'bench', 'balloon', 'plant'].filter(t => T[t]) });
+  BMAP.rides = BUILDINGS[BUILDINGS.length - 1];
+  ROOMS.rides = R('두근두근 놀이기구', 1900, .44, [{ to: 1, wall: 'radial-gradient(circle,rgba(255,255,255,.7) 3px,transparent 4px) 0 0/60px 50px,linear-gradient(#9ED8FF,#FFE3F0)', ground: 'repeating-linear-gradient(90deg,#BFE7A8 0 70px,#B2DE98 70px 140px)' }]);
+  BLD.rides = `<path d="M0 160Q100 132 200 160V200H0Z" fill="#9EE08E"/><circle cx="70" cy="92" r="52" fill="none" stroke="#FF8FB1" stroke-width="6"/>${[0, 60, 120, 180, 240, 300].map(a => { const r = a * Math.PI / 180; return `<path d="M70 92L${70 + 52 * Math.sin(r)} ${92 - 52 * Math.cos(r)}" stroke="#FFD6E3" stroke-width="3"/><rect x="${62 + 52 * Math.sin(r)}" y="${92 - 52 * Math.cos(r)}" width="16" height="14" rx="4" fill="${['#FFD36E', '#8EC5FF', '#8EE0B5'][a / 60 % 3]}"/>`; }).join('')}<path d="M70 92L40 170M70 92L100 170" stroke="#B9B0C8" stroke-width="6"/>
+<path d="M96 170Q126 70 150 120T200 100" fill="none" stroke="#9B7BE0" stroke-width="7"/><rect x="130" y="96" width="26" height="14" rx="4" fill="#FF5C8D" transform="rotate(30 143 103)"/><path d="M120 170V128M150 170V122M180 170V106" stroke="#C9C3D3" stroke-width="4"/>`;
+  function rideAdds(add) {
+    [['rCarousel', 190, .8], ['rFerris', 470, .82], ['rCoaster', 790, .8], ['rBumper', 1130, .86], ['rTeacup', 1440, .84], ['rViking', 1730, .8]].forEach(([t, x, y]) => add('rides', t, x, y));
+  }
   // ---------- 엘리베이터 ----------
   function elevHTML() {
     const b = curB, idx = b.rooms.indexOf(cur);
@@ -3372,18 +3559,14 @@ ${[[260, 150], [330, 200], [230, 250], [370, 270]].map(([x, y]) => `<path d="M${
   function ksUp(e) { if (ks && e.pointerId === ks.pid) { if (ks.moved) noClick = Date.now(); ks = null; } }
   // ---------- 가로 화면 ----------
   const portrait = () => window.innerHeight > window.innerWidth;
-  function checkRot() { rotEl.classList.toggle('show', root.offsetParent !== null && portrait() && !rotDismissed); }
-  async function goLandscape() {
-    rotDismissed = true; checkRot();
-    if (r90) { setR90(false); G_.sfx('pickup'); return; } // 다시 누르면 원래대로
-    let ok = false;
+  // 마음대로월드: 묻지 않고 세로 폰이면 바로 가로로 돌려 보여 줘요 (세로 게임을 하는 동안만 빼고)
+  function checkRot() { if (root.offsetParent !== null && portrait() && !r90 && !gameUnR90 && !(gameCur && gameCur.portrait)) setR90(true); }
+  // 처음 손가락이 닿으면 전체 화면 + 가로 고정을 한 번 시도해요 (안 되는 폰은 돌린 화면 그대로)
+  let landLock = false;
+  async function tryLandLock() {
+    if (!portrait() || !touchy()) return;
     try { if (!document.fullscreenElement && document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen(); } catch (e) {}
-    try { if (screen.orientation && screen.orientation.lock) { await screen.orientation.lock('landscape'); ok = true; } } catch (e) {}
-    if (ok) for (let i = 0; i < 30 && portrait(); i++) await new Promise(r => setTimeout(r, 50)); // 화면이 늦게 돌아가는 폰을 기다려요 (바로 전체 화면을 끄면 다시 세로로 돌아가요)
-    if (!ok || portrait()) {
-      try { if (document.fullscreenElement) await document.exitFullscreen(); } catch (e) {}
-      setR90(true); G_.sfx('magic'); G_.toast('📱 휴대폰을 옆으로 눕혀서 보세요! ↔️ 를 다시 누르면 원래대로');
-    }
+    try { if (screen.orientation && screen.orientation.lock) { await screen.orientation.lock('landscape'); landLock = true; } } catch (e) {}
   }
   function relayout() {
     if (!root) return;
@@ -3399,11 +3582,11 @@ ${[[260, 150], [330, 200], [230, 250], [370, 270]].map(([x, y]) => `<path d="M${
       load(); root = el; el.classList.add('dv-root'); el.classList.toggle('night', S.night);
       el.innerHTML = `
 <div class="dv-map"><div class="dv-mapc"></div></div>
-<div class="dv-mhud"><div><button class="dv-btn dv-back" style="background:#7DB8FF" title="마을 지도">🗺️</button><span class="dv-title dv-ztitle"></span></div><div><button class="dv-btn dv-mkbtn" style="background:#C7A6FF" title="친구 꾸미기">👗</button><button class="dv-btn dv-rotbtn" style="background:#7DB8FF" title="가로로 보기">↔️</button><button class="dv-btn dv-snd" style="background:#8EE0B5" title="소리"></button><button class="dv-btn dv-sun" style="background:#FFB347"></button></div></div>
+<div class="dv-mhud"><div><button class="dv-btn dv-back" style="background:#7DB8FF" title="마을 지도">🗺️</button><span class="dv-title dv-ztitle"></span></div><div><button class="dv-btn dv-mkbtn" style="background:#C7A6FF" title="친구 꾸미기">👗</button><button class="dv-btn dv-snd" style="background:#8EE0B5" title="소리"></button><button class="dv-btn dv-sun" style="background:#FFB347"></button></div></div>
 <div class="dv-card"></div>
 <div class="dv-place">
   <div class="dv-scene"><div class="dv-world"><div class="dv-night"></div></div></div>
-  <div class="dv-hud"><button class="dv-btn" data-a="map" title="마을 지도">🗺️</button><div class="dv-mid"><div class="dv-title"></div><div class="dv-mid dv-rooms"></div></div><div class="dv-right"><button class="dv-btn dv-mkbtn" style="background:#C7A6FF" title="친구 꾸미기">👗</button><button class="dv-btn dv-rotbtn" style="background:#7DB8FF" title="가로로 보기">↔️</button><button class="dv-btn dv-sun" style="background:#FFB347"></button></div></div>
+  <div class="dv-hud"><button class="dv-btn" data-a="map" title="마을 지도">🗺️</button><div class="dv-mid"><div class="dv-title"></div><div class="dv-mid dv-rooms"></div></div><div class="dv-right"><button class="dv-btn dv-mkbtn" style="background:#C7A6FF" title="친구 꾸미기">👗</button><button class="dv-btn dv-sun" style="background:#FFB347"></button></div></div>
   <button class="dv-fab" data-t="things" style="left:10px;background:#7DB8FF">🛋️ 물건</button>
   <button class="dv-fab dv-bagbtn" data-t="bag" style="left:112px;background:#FFB347">🎒 가방</button>
   <button class="dv-fab" data-t="friends" style="right:10px;background:#FF8FB1">👧 친구들</button>
@@ -3411,10 +3594,10 @@ ${[[260, 150], [330, 200], [230, 250], [370, 270]].map(([x, y]) => `<path d="M${
 </div>
 <div class="dv-bus"><div class="road"></div><div class="bus"><svg viewBox="0 0 220 120"><rect x="8" y="14" width="204" height="84" rx="22" fill="#FFD36E" stroke="#3B2A22" stroke-width="5"/><rect x="8" y="70" width="204" height="12" fill="#FF8FB1"/>${[30, 76, 122].map(x => `<rect x="${x}" y="28" width="36" height="30" rx="8" fill="#BFE8FF" stroke="#3B2A22" stroke-width="3"/>`).join('')}<rect x="168" y="28" width="30" height="54" rx="6" fill="#BFE8FF" stroke="#3B2A22" stroke-width="3"/><circle cx="56" cy="100" r="16" fill="#3B2A22"/><circle cx="168" cy="100" r="16" fill="#3B2A22"/><circle cx="56" cy="100" r="6" fill="#fff"/><circle cx="168" cy="100" r="6" fill="#fff"/>${heart(48, 44, 7, '#FF8FB1')}</svg></div><div class="lbl"></div></div>
 <div class="dv-maker"><div class="mk-top"><b>👗 친구 꾸미기</b><button class="mk-x">✕</button></div><div class="mk-who"></div><div class="mk-body"><div class="mk-prev"><div class="mk-pic"></div><input class="mk-name" maxlength="6" placeholder="이름"></div><div class="mk-opts"><div class="mk-tabs"></div><div class="mk-grid"></div></div></div><div class="mk-bot"><button class="mk-reset">↩️ 처음 모습</button><button class="mk-del">🗑️ 지우기</button><button class="mk-ok">✨ 완성!</button></div></div>
-<div class="dv-rot"><div class="ph">📱</div><div>휴대폰을 <b>옆으로</b> 돌리면<br>마을이 넓게 보여요!</div><button class="dv-landscape">↔️ 가로로 크게 보기</button><button class="plain dv-stay">이대로 할래요</button></div>`;
+`;
       const q = s => el.querySelector(s);
       mhudEl = q('.dv-mhud'); mapEl = q('.dv-map'); mapC = q('.dv-mapc'); placeEl = q('.dv-place'); scene = q('.dv-scene'); world = q('.dv-world'); nightEl = q('.dv-night');
-      trayEl = q('.dv-tray'); rowEl = q('.dv-row'); titleEl = q('.dv-place .dv-title'); roomsEl = q('.dv-rooms'); cardEl = q('.dv-card'); rotEl = q('.dv-rot'); fabBag = q('.dv-bagbtn');
+      trayEl = q('.dv-tray'); rowEl = q('.dv-row'); titleEl = q('.dv-place .dv-title'); roomsEl = q('.dv-rooms'); cardEl = q('.dv-card'); fabBag = q('.dv-bagbtn');
       busEl = q('.dv-bus'); makerEl = q('.dv-maker');
       q('.dv-back').onclick = goWorld; el.querySelectorAll('.dv-mkbtn').forEach(b => b.onclick = () => openMaker(null));
       q('.mk-x').onclick = closeMaker; q('.mk-ok').onclick = saveMaker; q('.mk-del').onclick = deleteMaker;
@@ -3430,7 +3613,7 @@ ${[[260, 150], [330, 200], [230, 250], [370, 270]].map(([x, y]) => `<path d="M${
       snd.onclick = () => { G_.data('soundEnabled', G_.data('soundEnabled') === false); if (G_.mute) G_.mute(G_.data('soundEnabled') === false); sndShow(); G_.sfx('pickup'); };
       el.querySelectorAll('.dv-fab').forEach(b => b.onclick = () => { const t = b.dataset.t; G_.sfx('pickup'); setTray(!(trayOpen && tab === t), t); });
       q('.dv-close').onclick = () => setTray(false);
-      q('.dv-landscape').onclick = goLandscape; el.querySelectorAll('.dv-rotbtn').forEach(b => b.onclick = goLandscape); q('.dv-stay').onclick = () => { rotDismissed = true; checkRot(); };
+      el.addEventListener('pointerdown', () => tryLandLock(), { once: true, capture: true });
       scene.addEventListener('pointerdown', sceneDown);
       el.addEventListener('pointerdown', ksDown, true); window.addEventListener('pointermove', ksMove, { passive: true }); window.addEventListener('pointerup', ksUp); window.addEventListener('pointercancel', ksUp);
       el.addEventListener('click', e => { if (Date.now() - noClick < 350) { e.stopPropagation(); e.preventDefault(); } }, true);
