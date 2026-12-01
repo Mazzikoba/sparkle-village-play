@@ -3747,6 +3747,7 @@ ${[[260, 150], [330, 200], [230, 250], [370, 270]].map(([x, y]) => `<path d="M${
     let ok = false;
     try { if (!document.fullscreenElement && document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen(); } catch (e) {}
     try { if (screen.orientation && screen.orientation.lock) { await screen.orientation.lock('landscape'); ok = true; } } catch (e) {}
+    if (ok) for (let i = 0; i < 30 && portrait(); i++) await new Promise(r => setTimeout(r, 50)); // 화면이 늦게 돌아가는 폰을 기다려요 (바로 전체 화면을 끄면 다시 세로로 돌아가요)
     if (!ok || portrait()) {
       try { if (document.fullscreenElement) await document.exitFullscreen(); } catch (e) {}
       setR90(true); G_.sfx('magic'); G_.toast('📱 휴대폰을 옆으로 눕혀서 보세요! ↔️ 를 다시 누르면 원래대로');
