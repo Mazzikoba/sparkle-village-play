@@ -2390,8 +2390,7 @@ ${props}
     const next = nextB();
     if (!goalEl) return;
     if (!next) { goalEl.innerHTML = '<span>🎉 모든 건물을 열었어요!</span>'; return; }
-    const pct = Math.min(100, G_.gold / next.price * 100);
-    goalEl.innerHTML = `<span>다음: ${next.icon} ${next.name} <small>(${ZMAP[next.zone].name})</small> ${G_.gold >= next.price ? '· 지금 열 수 있어요!' : `· 앞으로 💰${next.price - G_.gold}`}</span><div class="bar"><i style="width:${pct}%"></i></div>`;
+    guideRender(next);
   }
   function showCard(b) {
     const open = S.unlocked.includes(b.id), can = G_.gold >= b.price;
@@ -2751,6 +2750,53 @@ ${[[260, 150], [330, 200], [230, 250], [370, 270]].map(([x, y]) => `<path d="M${
   EXTRA_CSS.push(`
 .dv-game .gf-cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 .dv-game .gf-info{background:#fff;border-radius:12px;padding:4px 10px;font-size:.82rem;font-weight:700;color:#4A7A3A;align-self:center}
+`);
+  // ---------- 위쪽 안내(다음 건물): 누르면 그 동네로 가서 건물까지 스르륵 + 통통 화살표 ----------
+  // 골드가 모자라면 건물 카드의 '🧩 퍼즐 하러 가기'로 바로 이어져요. 골드가 모이면 안내가 반짝이며 흔들려요.
+  let guideReady = null;
+  function guideRender(next) {
+    const can = G_.gold >= next.price, pct = Math.min(100, G_.gold / next.price * 100);
+    goalEl.innerHTML = can
+      ? `<span class="gd-t">${next.icon} ${next.name} 열기! 👉</span>`
+      : `<span class="gd-t">${next.icon} ${next.name}까지 💰${next.price - G_.gold} 👉</span><div class="bar"><i style="width:${pct}%"></i></div>`;
+    goalEl.classList.toggle('ready', can);
+    if (can && guideReady !== next.id) { guideReady = next.id; goalEl.classList.remove('shake'); void goalEl.offsetWidth; goalEl.classList.add('shake'); }
+    if (!can) guideReady = null;
+    if (!goalEl._on) { goalEl._on = true; goalEl.onclick = goNext; }
+  }
+  function goNext() {
+    const b = nextB(); if (!b) return;
+    G_.sfx('pickup'); cardEl.classList.remove('show');
+    if (G_.gold < b.price) { showCard(b); return; } // 퍼즐 하러 가기 버튼이 있는 카드
+    if (view === 'zone' && zoneId === b.zone) { pointTo(b); return; }
+    busTo(`🚌 ${ZMAP[b.zone].name} 가는 중…`, () => { view = 'zone'; zoneId = b.zone; S.zone = b.zone; renderZone(); mapEl.scrollLeft = 0; persist(); setTimeout(() => pointTo(b), 250); });
+  }
+  function pointTo(b) {
+    const el = mapC.querySelector(`.dv-bld[data-b="${b.id}"]`); if (!el) return;
+    const to = Math.max(0, el.offsetLeft - mapEl.clientWidth / 2), from = mapEl.scrollLeft, t0 = performance.now();
+    const step = now => { const k = Math.min(1, (now - t0) / 700); mapEl.scrollLeft = from + (to - from) * (1 - (1 - k) * (1 - k)); if (k < 1) requestAnimationFrame(step); else arrive(); };
+    requestAnimationFrame(step);
+    function arrive() {
+      mapC.querySelectorAll('.dv-arrow').forEach(x => x.remove());
+      const a = document.createElement('div'); a.className = 'dv-arrow';
+      a.innerHTML = '<b>👇</b><i style="left:-26px;top:10px">✨</i><i style="left:30px;top:-6px;animation-delay:.3s">✨</i><i style="left:6px;top:-30px;animation-delay:.6s">⭐</i>';
+      a.style.left = el.style.left; a.style.top = (parseFloat(el.style.top) - el.offsetHeight * .3) + 'px';
+      mapC.appendChild(a); setTimeout(() => a.remove(), 5000);
+      G_.sfx('ding'); showCard(b);
+    }
+  }
+  EXTRA_CSS.push(`
+.dv-goal{cursor:pointer;border:3px solid transparent}
+.dv-goal .gd-t{font-weight:800;font-size:.85rem}
+.dv-goal.ready{background:#FFF3B0!important;border-color:#FFB347;box-shadow:0 0 0 0 rgba(255,179,71,.6),0 2px 6px rgba(0,0,0,.15);animation:gdGlow 1.2s ease-in-out infinite}
+.dv-goal.shake{animation:gdShake .6s ease-in-out 3,gdGlow 1.2s ease-in-out infinite}
+@keyframes gdGlow{50%{box-shadow:0 0 0 6px rgba(255,179,71,.35),0 2px 6px rgba(0,0,0,.15)}}
+@keyframes gdShake{20%{transform:rotate(-4deg) scale(1.06)}40%{transform:rotate(4deg) scale(1.06)}60%{transform:rotate(-3deg)}80%{transform:rotate(2deg)}}
+.dv-arrow{position:absolute;transform:translate(-50%,-100%);z-index:25;pointer-events:none;font-size:2.6rem}
+.dv-arrow b{display:block;animation:gdHop .6s ease-in-out infinite alternate;filter:drop-shadow(0 3px 2px rgba(0,0,0,.25))}
+.dv-arrow i{position:absolute;font-style:normal;font-size:1.3rem;animation:gdTw 1s ease-in-out infinite}
+@keyframes gdHop{to{transform:translateY(-18px)}}
+@keyframes gdTw{50%{opacity:.2;transform:scale(.6)}}
 `);
   // ---------- 엘리베이터 ----------
   function elevHTML() {
