@@ -3511,13 +3511,10 @@ ${[[260, 150], [330, 200], [230, 250], [370, 270]].map(([x, y]) => `<path d="M${
         if (dy > 0) t = Math.min(t, (100 - lim - y) / dy); if (dy < 0) t = Math.min(t, (lim - y) / dy);
         let hit = null; coins.forEach(c => { if (c.in) return; const ox = c.x - x, oy = c.y - y, pr = ox * dx + oy * dy; if (pr <= 0) return; const q = ox * ox + oy * oy - pr * pr, R = c.r + SR; if (q > R * R) return; const tt = pr - Math.sqrt(R * R - q); if (tt < t) { t = tt; hit = c; } });
         x += dx * t; y += dy * t; left -= t; segs.push([x, y]);
-        if (hit) { cx.strokeStyle = 'rgba(255,255,255,.9)'; cx.lineWidth = 2; cx.setLineDash([3, 3]); cx.beginPath(); cx.arc(X(x), Y(y), SR * bs, 0, 7); cx.stroke(); cx.setLineDash([]); break; }
+        if (hit) { cx.strokeStyle = '#E8304A'; cx.lineWidth = 2.5; cx.setLineDash([3, 3]); cx.beginPath(); cx.arc(X(x), Y(y), SR * bs, 0, 7); cx.stroke(); cx.setLineDash([]); break; }
         if (x <= SR + .01 || x >= 100 - SR - .01) dx = -dx; else dy = -dy;
       }
-      cx.strokeStyle = 'rgba(255,255,255,.95)'; cx.lineWidth = 3; cx.setLineDash([4, 7]); cx.lineCap = 'round'; cx.beginPath(); segs.forEach(([a, b], i) => i ? cx.lineTo(X(a), Y(b)) : cx.moveTo(X(a), Y(b))); cx.stroke(); cx.setLineDash([]);
-      // 당기는 고무줄
-      cx.strokeStyle = 'rgba(255,92,141,.55)'; cx.lineWidth = 5; cx.beginPath(); cx.moveTo(drag.sx, drag.sy); cx.lineTo(drag.x, drag.y); cx.stroke();
-      cx.fillStyle = '#FF5C8D'; cx.beginPath(); cx.arc(drag.x, drag.y, 9, 0, 7); cx.fill();
+      cx.strokeStyle = '#E8304A'; cx.lineWidth = 3.5; cx.setLineDash([4, 7]); cx.lineCap = 'round'; cx.beginPath(); segs.forEach(([a, b], i) => i ? cx.lineTo(X(a), Y(b)) : cx.moveTo(X(a), Y(b))); cx.stroke(); cx.setLineDash([]);
       cx.fillStyle = '#fff'; cx.strokeStyle = '#6B3A4A'; cx.lineWidth = 3; cx.font = 'bold 16px sans-serif'; cx.textAlign = 'center';
       const t = `힘 ${Math.round(drag.p * 100)}%`; cx.strokeText(t, drag.x, drag.y - 18); cx.fillText(t, drag.x, drag.y - 18);
     }
