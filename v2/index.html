@@ -25,6 +25,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;paddin
   <canvas id="fx"></canvas>
   <div id="toast"></div>
 </div>
+<script>window.VILLAGE_ART={"char/gyuna": "art/char/gyuna.png"};</script>
 <script>
 // =========================================
 // 마음대로월드 · 바깥 틀 (소리 · 불꽃 · 저장 · 알림)
@@ -376,7 +377,10 @@ body.dv-r90 #toast{left:auto;right:84px;top:50%;transform:translate(50%,-50%) ro
   }
   // 큰 머리 · 동그란 눈 · 굵은 테두리의 오리지널 2등신 아이들
   function charSVG(c, pose, faceOverride, dOverride) {
-    const ak = 'char/' + (c.cid || c.id); if (ART[ak] && !dOverride) return artImg(pose === 'sit' && ART[ak + '/sit'] ? ak + '/sit' : ak, '');
+    // PNG 그림: 처음 모습 그대로일 때만 써요. 꾸미기로 바꾼 친구는 바뀐 모습이 보이게 코드 그림으로 그려요.
+    const ak = 'char/' + (c.cid || c.id), base = CHAR_DEFS.find(x => x.id === (c.cid || c.id));
+    const plain = base && !(S && S.looks && S.looks[base.id]) && !c.costume && ['hair', 'outfit', 'acc', 'bottom'].every(k => c[k] === undefined || c[k] === base[k]);
+    if (ART[ak] && !dOverride && plain) return artImg(pose === 'sit' && ART[ak + '/sit'] ? ak + '/sit' : ak, '');
     const d = dOverride || getDef(c.cid || c.id) || CHAR_DEFS[0], f = faceOverride || c.face || 'normal';
     const outfit = OUTFITS[(c.outfit ?? d.outfit) % OUTFITS.length], acc = c.acc ?? d.acc;
     const vbH = d.kind === 'kid' ? (pose === 'sit' ? 112 : 130) : 128;
