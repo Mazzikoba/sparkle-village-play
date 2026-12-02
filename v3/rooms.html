@@ -3878,10 +3878,24 @@ ${[0, 1, 2, 3].map(i => cupG(i, pos(0, i))).join('')}`);
   const v3Close = () => { if (cur) S.cams[cur] = cam; flush(); try { parent.postMessage({ v3: 'close' }, '*'); } catch (e) {} };
   const v3CloseGame = closeGame;
   closeGame = quiet => { v3CloseGame(quiet); if (!quiet && v3Game) { v3Game = false; v3Close(); } };
+  // 내 캐릭터 그림 넣기. 규나는 늘 꾸미기 모습 그대로 보이게, 버전2에서 바뀐 옷·장식은 원래대로 돌려요
+  // 친구들(세린·리아·든해·라율)도 꾸미기 부품으로 만든 그림을 받아 같은 방법으로 넣어요
+  function v3Pic(id, p) {
+    ART['char/' + id] = p.stand; ART['char/' + id + '/sit'] = p.sit || p.stand; if (S.looks) delete S.looks[id];
+    const b = CHAR_DEFS.find(x => x.id === id); if (!b) return;
+    Object.values(S.chars || {}).filter(c => (c.cid || c.id) === id).forEach(c => { c.costume = null; ['hair', 'outfit', 'acc', 'bottom'].forEach(k => { c[k] = b[k]; }); });
+  }
+  function v3Pics(d) {
+    v3Pic(d.id || 'gyuna', d);
+    Object.entries(d.chars || {}).forEach(([id, p]) => v3Pic(id, p));
+    looksV++;
+  }
   window.addEventListener('message', e => {
-    const d = e.data || {}; if (!d.v3open) return;
+    const d = e.data || {};
+    if (d.v3dress) { v3Pics(d); if (cur) layout(); if (trayOpen) renderTray(); persist(); return; }
+    if (!d.v3open) return;
     // 꾸미기에서 만든 내 캐릭터를 규나 그림 자리에 넣어요 (서 있는 모습 / 앉은 모습)
-    if (d.stand) { ART['char/gyuna'] = d.stand; ART['char/gyuna/sit'] = d.sit || d.stand; if (S.looks) delete S.looks.gyuna; }
+    if (d.stand) v3Pics(d);
     const m = V3_MAP[d.v3open]; if (!m) return;
     const b = root.querySelector('[data-a=map]'); if (b) { b.textContent = '🌍'; b.title = '작은 지구로'; b.onclick = v3Close; }
     if (m[0] === 'g') { v3Game = true; openGame({ game: m[1] }); }
@@ -3895,6 +3909,35 @@ ${[0, 1, 2, 3].map(i => cupG(i, pos(0, i))).join('')}`);
     ks = { el, pid: e.pointerId, sx: e.clientX, sy: e.clientY, l0: el.scrollLeft, t0: el.scrollTop, moved: false };
   };
   document.head.insertAdjacentHTML('beforeend', '<style>.dv-row,.mk-grid,.mk-who{touch-action:none!important}</style>');
+  // 화장대: 버전3에서는 모습 바꾸기를 꺼요 (올려 두면 웃기만 해요)
+  T.vanity.onSeat = c => { c.face = 'happy'; fxAt(c, '💖'); G_.sfx('magic'); };
+  // 드레스룸(탈의실): 규나와 친구 4명은 꾸미기 옷 중 하나로 옷만 갈아입어요 (엄마·아빠·작은 친구는 버전2 그대로)
+  const v3Change = changeClothes;
+  const V3_DRESS = ['gyuna', 'serin', 'ria', 'deunhae', 'rayul'];   // 꾸미기 부품으로 그린 친구들
+  changeClothes = (c, h) => {
+    const who = c.cid || c.id; if (!V3_DRESS.includes(who)) return v3Change(c, h);
+    if (fitBusy.has(h.id)) return; fitBusy.add(h.id); fitClosed.add(h.id); setOver(h); G_.sfx('tick');
+    setTimeout(() => {
+      fitBusy.delete(h.id); fitClosed.delete(h.id); setOver(h);
+      try { parent.postMessage({ v3: 'dress', id: who }, '*'); } catch (e) {}
+      c.face = 'happy'; fxAt(c, '✨'); G_.sfx('magic'); G_.toast('👗 새 옷으로 갈아입었어요!');
+    }, 950);
+  };
+  // 집 2층 오른쪽에 드레스 방을 붙여요: 드레스 진열대 · 탈의실(드레스룸) · 포즈 무대 (버전2 옷가게 물건 그대로)
+  // 방을 1100 → 1700 넓히고, 원래 물건은 제자리(같은 거리)에 두려고 저장된 위치를 한 번만 고쳐요.
+  const H2 = ROOMS.home2, H2_OLD = H2.w0, H2_NEW = 1700, H2_K = H2_OLD / H2_NEW, BQ = ROOMS.boutique.segs[ROOMS.boutique.segs.length - 1];
+  Object.assign(H2, { w0: H2_NEW, w: H2_NEW * XS, segs: [...H2.segs.map(s => ({ ...s, to: s.to * H2_K })), { to: 1, wall: BQ.wall, ground: BQ.ground, post: 1 }] });
+  const v3Load = load;
+  load = () => {
+    const d = G_.data(SAVE_KEY), old = !!(d && d.v === VER);   // 새로 시작한 저장은 이미 넓은 방 기준이라 위치를 안 고쳐요
+    v3Load();
+    if (S.v3dress) return; S.v3dress = 1;
+    if (old) { (S.rooms.home2 || []).forEach(o => { o.x *= H2_K; }); Object.values(S.chars).forEach(c => { if (c.place === 'home2') c.x *= H2_K; }); }
+    [['dressRack', 1250, .6], ['fitRoom', 1420, .62], ['poseStage', 1590, .84]].forEach(([t, xu, y]) => (S.rooms.home2 = S.rooms.home2 || []).push({ id: 'o' + (++S.n), t, x: xu / H2_NEW, y }));
+    delete S.cams.home2; persist();
+  };
+  // 꾸미기 캐릭터 그림은 긴 머리가 안 잘리게 옆으로 1.5배 넓게 와요 → 1.5배 넓혀 그려서 키는 원래대로
+  document.head.insertAdjacentHTML('beforeend', '<style>.dv-art[src^="data:image/png"]{width:150%;max-width:none;margin-left:-25%}</style>');
   // ---------- 연결 ----------
   return {
     mount(el) {
