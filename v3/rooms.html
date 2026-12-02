@@ -3917,12 +3917,18 @@ ${[0, 1, 2, 3].map(i => cupG(i, pos(0, i))).join('')}`);
       c.face = 'happy'; fxAt(c, '✨'); G_.sfx('magic'); G_.toast('👗 새 옷으로 갈아입었어요!');
     }, 950);
   };
-  // 옷장(집·성): 버전3에서는 옷장을 누르면 이 방에 있는 규나가 꾸미기 옷 중 하나로 갈아입어요 (규나가 없으면 버전2 그대로)
-  const v3Wardrobe = T.wardrobe.tap;
-  T.wardrobe.tap = o => {
-    const c = charsHere().find(x => (x.cid || x.id) === 'gyuna'); if (!c) return v3Wardrobe(o);
-    anim(o, 'dv-wiggle'); G_.sfx('tick');
-    setTimeout(() => { try { parent.postMessage({ v3: 'dress' }, '*'); } catch (e) {} c.face = 'happy'; fxAt(c, '✨'); G_.sfx('magic'); G_.toast('👗 옷장에서 새 옷을 꺼내 입었어요!'); }, 500);
+  // 집 2층 오른쪽에 드레스 방을 붙여요: 드레스 진열대 · 탈의실(드레스룸) · 포즈 무대 (버전2 옷가게 물건 그대로)
+  // 방을 1100 → 1700 넓히고, 원래 물건은 제자리(같은 거리)에 두려고 저장된 위치를 한 번만 고쳐요.
+  const H2 = ROOMS.home2, H2_OLD = H2.w0, H2_NEW = 1700, H2_K = H2_OLD / H2_NEW, BQ = ROOMS.boutique.segs[ROOMS.boutique.segs.length - 1];
+  Object.assign(H2, { w0: H2_NEW, w: H2_NEW * XS, segs: [...H2.segs.map(s => ({ ...s, to: s.to * H2_K })), { to: 1, wall: BQ.wall, ground: BQ.ground, post: 1 }] });
+  const v3Load = load;
+  load = () => {
+    const d = G_.data(SAVE_KEY), old = !!(d && d.v === VER);   // 새로 시작한 저장은 이미 넓은 방 기준이라 위치를 안 고쳐요
+    v3Load();
+    if (S.v3dress) return; S.v3dress = 1;
+    if (old) { (S.rooms.home2 || []).forEach(o => { o.x *= H2_K; }); Object.values(S.chars).forEach(c => { if (c.place === 'home2') c.x *= H2_K; }); }
+    [['dressRack', 1250, .6], ['fitRoom', 1420, .62], ['poseStage', 1590, .84]].forEach(([t, xu, y]) => (S.rooms.home2 = S.rooms.home2 || []).push({ id: 'o' + (++S.n), t, x: xu / H2_NEW, y }));
+    delete S.cams.home2; persist();
   };
   // ---------- 연결 ----------
   return {
