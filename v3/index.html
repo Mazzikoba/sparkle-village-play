@@ -544,12 +544,23 @@ window.World = (() => {
   const send = () => { if (want && frame && frame._ok) { frame.contentWindow.postMessage(want, '*'); want = null; } };
   function enter(p) {
     const r = $('room'); r.classList.add('on');
-    want = { v3open: p.id, stand: pad(charImg, 1, 100 / 130), sit: pad(charImg, .78, 100 / 112) };
+    want = { v3open: p.id, ...charPics() };
     if (!frame) { frame = document.createElement('iframe'); frame.id = 'roomFrame'; frame.title = '건물 안';
       frame.onload = () => { frame._ok = 1; send(); }; frame.src = 'rooms.html'; r.appendChild(frame); }
     send();
   }
-  addEventListener('message', e => { if (e.data && e.data.v3 === 'close') $('room').classList.remove('on'); });
+  const charPics = () => ({ stand: pad(charImg, 1, 100 / 130), sit: pad(charImg, .78, 100 / 112) });
+  addEventListener('message', e => {
+    const d = e.data || {};
+    if (d.v3 === 'close') $('room').classList.remove('on');
+    // 옷가게 탈의실: 꾸미기에 있는 옷 중 하나를 골라 입고(저장), 새 그림을 건물 안으로 돌려보내요
+    if (d.v3 === 'dress') {
+      const list = Object.keys(PARTS.outfit[S.body]).filter(o => o !== S.outfit);
+      if (list.length) S.outfit = list[Math.floor(Math.random() * list.length)];
+      save(); try { all(true); } catch (er) {} charImg = charSnap();
+      if (frame) frame.contentWindow.postMessage({ v3dress: 1, ...charPics() }, '*');
+    }
+  });
 
   // ---------- 열기 ----------
   function charSnap() { const c = document.createElement('canvas'); draw(c, S, crop('full', S)); return c; }
