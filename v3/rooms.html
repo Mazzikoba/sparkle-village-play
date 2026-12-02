@@ -3879,15 +3879,20 @@ ${[0, 1, 2, 3].map(i => cupG(i, pos(0, i))).join('')}`);
   const v3CloseGame = closeGame;
   closeGame = quiet => { v3CloseGame(quiet); if (!quiet && v3Game) { v3Game = false; v3Close(); } };
   // 내 캐릭터 그림 넣기. 규나는 늘 꾸미기 모습 그대로 보이게, 버전2에서 바뀐 옷·장식은 원래대로 돌려요
+  // 친구들(세린·리아·든해·라율)도 꾸미기 부품으로 만든 그림을 받아 같은 방법으로 넣어요
+  function v3Pic(id, p) {
+    ART['char/' + id] = p.stand; ART['char/' + id + '/sit'] = p.sit || p.stand; if (S.looks) delete S.looks[id];
+    const b = CHAR_DEFS.find(x => x.id === id); if (!b) return;
+    Object.values(S.chars || {}).filter(c => (c.cid || c.id) === id).forEach(c => { c.costume = null; ['hair', 'outfit', 'acc', 'bottom'].forEach(k => { c[k] = b[k]; }); });
+  }
   function v3Pics(d) {
-    ART['char/gyuna'] = d.stand; ART['char/gyuna/sit'] = d.sit || d.stand; if (S.looks) delete S.looks.gyuna;
-    const b = CHAR_DEFS.find(x => x.id === 'gyuna');
-    Object.values(S.chars || {}).filter(c => (c.cid || c.id) === 'gyuna').forEach(c => { c.costume = null; ['hair', 'outfit', 'acc', 'bottom'].forEach(k => { c[k] = b[k]; }); });
+    v3Pic(d.id || 'gyuna', d);
+    Object.entries(d.chars || {}).forEach(([id, p]) => v3Pic(id, p));
     looksV++;
   }
   window.addEventListener('message', e => {
     const d = e.data || {};
-    if (d.v3dress) { v3Pics(d); if (cur) layout(); persist(); return; }
+    if (d.v3dress) { v3Pics(d); if (cur) layout(); if (trayOpen) renderTray(); persist(); return; }
     if (!d.v3open) return;
     // 꾸미기에서 만든 내 캐릭터를 규나 그림 자리에 넣어요 (서 있는 모습 / 앉은 모습)
     if (d.stand) v3Pics(d);
@@ -3906,14 +3911,15 @@ ${[0, 1, 2, 3].map(i => cupG(i, pos(0, i))).join('')}`);
   document.head.insertAdjacentHTML('beforeend', '<style>.dv-row,.mk-grid,.mk-who{touch-action:none!important}</style>');
   // 화장대: 버전3에서는 모습 바꾸기를 꺼요 (올려 두면 웃기만 해요)
   T.vanity.onSeat = c => { c.face = 'happy'; fxAt(c, '💖'); G_.sfx('magic'); };
-  // 옷가게 탈의실: 규나는 꾸미기 옷 중에서 골라 입어요 (다른 친구는 버전2 그대로)
+  // 드레스룸(탈의실): 규나와 친구 4명은 꾸미기 옷 중 하나로 옷만 갈아입어요 (엄마·아빠·작은 친구는 버전2 그대로)
   const v3Change = changeClothes;
+  const V3_DRESS = ['gyuna', 'serin', 'ria', 'deunhae', 'rayul'];   // 꾸미기 부품으로 그린 친구들
   changeClothes = (c, h) => {
-    if ((c.cid || c.id) !== 'gyuna') return v3Change(c, h);
+    const who = c.cid || c.id; if (!V3_DRESS.includes(who)) return v3Change(c, h);
     if (fitBusy.has(h.id)) return; fitBusy.add(h.id); fitClosed.add(h.id); setOver(h); G_.sfx('tick');
     setTimeout(() => {
       fitBusy.delete(h.id); fitClosed.delete(h.id); setOver(h);
-      try { parent.postMessage({ v3: 'dress' }, '*'); } catch (e) {}
+      try { parent.postMessage({ v3: 'dress', id: who }, '*'); } catch (e) {}
       c.face = 'happy'; fxAt(c, '✨'); G_.sfx('magic'); G_.toast('👗 새 옷으로 갈아입었어요!');
     }, 950);
   };

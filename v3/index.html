@@ -334,6 +334,15 @@ window.WORLD = {
     wow:     { eyes: 'round',  mouth: 'oh',     move: 'pop'   },   // 기록·황금 물고기
   },
 };
+
+// 건물 안 친구들: 꾸미기 부품으로 만든 모습 (적지 않은 칸은 꾸미기 기본값). 고치고 싶으면 여기만.
+// 드레스룸에서 갈아입은 옷은 localStorage 'v3friends' 에 따로 저장돼요.
+window.FRIENDS = {
+  serin:   { hair: 'bob',      hairc: '#2c2220', eyes: 'basic', hat: 'bow',    outfit: 'serin' },
+  ria:     { hair: 'sidepony', hairc: '#f0a04b', eyes: 'lash',  hat: 'none',   outfit: 'ria' },
+  deunhae: { hair: 'pigtail',  hairc: '#2c2220', eyes: 'lash',  hat: 'none',   outfit: 'deunhae', skin: '#d39b70' },
+  rayul:   { hair: 'toppony',  hairc: '#714b42', eyes: 'lash',  hat: 'flower', outfit: 'rayul' },
+};
 </script>
 <script>// 버전3 작은 지구 화면. 좌우로 밀면 지구가 공처럼 돌고, 끝과 처음이 이어진다.
 // 꾸미기 화면(같은 페이지)의 S·draw·crop·sq·save 를 그대로 써서 내 캐릭터를 그린다.
@@ -544,21 +553,38 @@ window.World = (() => {
   const send = () => { if (want && frame && frame._ok) { frame.contentWindow.postMessage(want, '*'); want = null; } };
   function enter(p) {
     const r = $('room'); r.classList.add('on');
-    want = { v3open: p.id, ...charPics() };
+    want = { v3open: p.id, ...charPics(), chars: allFriends() };
     if (!frame) { frame = document.createElement('iframe'); frame.id = 'roomFrame'; frame.title = '건물 안';
       frame.onload = () => { frame._ok = 1; send(); }; frame.src = 'rooms.html'; r.appendChild(frame); }
     send();
   }
   const charPics = () => ({ stand: pad(charImg, 1, 100 / 130), sit: pad(charImg, .78, 100 / 112) });
+  // 친구들(세린·리아·든해·라율)도 꾸미기 부품으로 그려서 넘겨요. 갈아입은 옷은 'v3friends'에 저장
+  const FR = window.FRIENDS || {}, BASE = { body: 'kid', face: 'basic', skin: '#fed8c5', eyes: 'basic', mouth: 'basic', brows: 'none', marks: 'blush',
+    hair: 'long', hairc: '#714b42', outfit: 'none', back: 'none', hat: 'none', glasses: 'none', tone: { skin: 0, hairc: 0 } };
+  let wear = {}; try { wear = JSON.parse(localStorage.getItem('v3friends')) || {}; } catch (er) {}
+  const frCfg = id => ({ ...BASE, ...FR[id], tone: { skin: 0, hairc: 0 }, ...(wear[id] ? { outfit: wear[id] } : {}) });
+  const frCache = {};
+  function frPics(id) {
+    const cfg = frCfg(id), k = JSON.stringify(cfg); if (frCache[id] && frCache[id].k === k) return frCache[id].p;
+    const c = document.createElement('canvas'); draw(c, cfg, crop('full', cfg));
+    const p = { stand: pad(c, 1, 100 / 130), sit: pad(c, .78, 100 / 112) }; frCache[id] = { k, p }; return p;
+  }
+  const allFriends = () => Object.fromEntries(Object.keys(FR).map(id => [id, frPics(id)]));
+  // 드레스룸: 꾸미기 옷(아이 옷) 중 지금과 다른 하나를 골라요
+  const pickOutfit = cur => { const l = Object.keys(PARTS.outfit.kid).filter(o => o !== cur); return l[Math.floor(Math.random() * l.length)] || cur; };
   addEventListener('message', e => {
     const d = e.data || {};
     if (d.v3 === 'close') $('room').classList.remove('on');
     // 옷가게 탈의실: 꾸미기에 있는 옷 중 하나를 골라 입고(저장), 새 그림을 건물 안으로 돌려보내요
-    if (d.v3 === 'dress') {
+    if (d.v3 === 'dress' && FR[d.id]) {          // 친구: 옷만 바꿔 저장하고 새 그림을 보내요
+      wear[d.id] = pickOutfit(frCfg(d.id).outfit); try { localStorage.setItem('v3friends', JSON.stringify(wear)); } catch (er) {}
+      if (frame) frame.contentWindow.postMessage({ v3dress: 1, id: d.id, ...frPics(d.id) }, '*');
+    } else if (d.v3 === 'dress') {               // 내 캐릭터(규나)
       const list = Object.keys(PARTS.outfit[S.body]).filter(o => o !== S.outfit);
       if (list.length) S.outfit = list[Math.floor(Math.random() * list.length)];
       save(); try { all(true); } catch (er) {} charImg = charSnap();
-      if (frame) frame.contentWindow.postMessage({ v3dress: 1, ...charPics() }, '*');
+      if (frame) frame.contentWindow.postMessage({ v3dress: 1, id: 'gyuna', ...charPics() }, '*');
     }
   });
 
