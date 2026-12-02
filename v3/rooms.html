@@ -3936,6 +3936,8 @@ ${[0, 1, 2, 3].map(i => cupG(i, pos(0, i))).join('')}`);
     [['dressRack', 1250, .6], ['fitRoom', 1420, .62], ['poseStage', 1590, .84]].forEach(([t, xu, y]) => (S.rooms.home2 = S.rooms.home2 || []).push({ id: 'o' + (++S.n), t, x: xu / H2_NEW, y }));
     delete S.cams.home2; persist();
   };
+  // 꾸미기 캐릭터 그림은 긴 머리가 안 잘리게 옆으로 1.5배 넓게 와요 → 1.5배 넓혀 그려서 키는 원래대로
+  document.head.insertAdjacentHTML('beforeend', '<style>.dv-art[src^="data:image/png"]{width:150%;max-width:none;margin-left:-25%}</style>');
   // ---------- 연결 ----------
   return {
     mount(el) {

@@ -546,7 +546,10 @@ window.World = (() => {
 
   // ---------- 건물 안 = 버전2 건물 그대로 (rooms.html을 iframe으로, 건물 하나만 열기) ----------
   // 내 캐릭터를 버전2 규나 그림 크기(서 있음 100:130, 앉음 100:112)에 맞춰 PNG로 넘겨요
-  function pad(src, top, ratio) { const h = src.height * top, w = h * ratio, c = document.createElement('canvas');
+  // 긴 머리(옆 포니테일·양갈래)가 잘리지 않게 그림 칸을 옆으로 1.5배 넓게 (건물 안에서는 CSS로 그만큼 넓혀 그려서 키는 그대로)
+  const WIDE = 1.5;
+  const wideCrop = cfg => { const [x, y, w, h] = crop('full', cfg); return [x - 170, y, w + 340, h]; };
+  function pad(src, top, ratio) { ratio *= WIDE; const h = src.height * top, w = h * ratio, c = document.createElement('canvas');
     c.width = Math.round(Math.max(w, src.width)); c.height = Math.round(c.width / ratio);
     c.getContext('2d').drawImage(src, 0, 0, src.width, h, (c.width - src.width) / 2, c.height - h, src.width, h); return c.toDataURL('image/png'); }
   let frame = null, want = null;
@@ -567,7 +570,7 @@ window.World = (() => {
   const frCache = {};
   function frPics(id) {
     const cfg = frCfg(id), k = JSON.stringify(cfg); if (frCache[id] && frCache[id].k === k) return frCache[id].p;
-    const c = document.createElement('canvas'); draw(c, cfg, crop('full', cfg));
+    const c = document.createElement('canvas'); draw(c, cfg, wideCrop(cfg));
     const p = { stand: pad(c, 1, 100 / 130), sit: pad(c, .78, 100 / 112) }; frCache[id] = { k, p }; return p;
   }
   const allFriends = () => Object.fromEntries(Object.keys(FR).map(id => [id, frPics(id)]));
@@ -589,7 +592,7 @@ window.World = (() => {
   });
 
   // ---------- 열기 ----------
-  function charSnap() { const c = document.createElement('canvas'); draw(c, S, crop('full', S)); return c; }
+  function charSnap() { const c = document.createElement('canvas'); draw(c, S, wideCrop(S)); return c; }
   async function open() {
     await ready; el.classList.add('on'); size(); charImg = charSnap();
     const head = $('toDress').querySelector('canvas'); draw(head, S, sq(crop('head', S)), 120);
