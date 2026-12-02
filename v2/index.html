@@ -2318,6 +2318,7 @@ ${[[260, 150], [330, 200], [230, 250], [370, 270]].map(([x, y]) => `<path d="M${
       deco: [[0, 404, 'castle'], [-26, 240, 'flower'], [24, 320, 'flower']] }
   ];
   // bg: 옆에서 볼 때 뒤 배경 (꽃밭 · 들판 · 노을 바닷가)  obs: 장애물 [x, y, 종류] — tramp 구름 점프대 · mush 통통 버섯(공을 더 보내 줘요) · mill 풍차(맞으면 옆으로 콩)
+  CG_HOLES.forEach(h => { h.green[2] = Math.round(h.green[2] * 1.25); }); // 그린을 25% 넓게: 올리기 쉽고 퍼팅 화면도 넉넉해요
   const CG_CLUBS = {
     driver: { name: '드라이버', icon: '🏌️', max: 200, ang: 16, roll: .32, accT: 1.05 },
     iron: { name: '아이언', icon: '⛳', max: 150, ang: 32, roll: .16, accT: 1.4 },
@@ -2532,9 +2533,15 @@ ${[[260, 150], [330, 200], [230, 250], [370, 270]].map(([x, y]) => `<path d="M${
       h.bridge.forEach(([x0, y0, x1, y1]) => { cx.fillStyle = '#C98B5A'; cx.fillRect(SX(x0), SY(y1), (x1 - x0) * k, (y1 - y0) * k); cx.strokeStyle = '#9A6B4F'; cx.lineWidth = 1; for (let y = y0; y < y1; y += 2) { cx.beginPath(); cx.moveTo(SX(x0), SY(y)); cx.lineTo(SX(x1), SY(y)); cx.stroke(); } });
       h.sand.forEach(([x, y, rx, ry]) => img('p_bunker', SX(x) - rx * k * 1.2, SY(y) - ry * k * 1.3, rx * k * 2.4, ry * k * 2.5) || ell(SX(x), SY(y), rx * k, ry * k, '#F7E2B0'));
       const [gx, gy, gr] = h.green; // 그린: 살짝 도톰한 원판 그림 (윗면이 공이 구르는 자리)
-      const gimg = gi('golf/p_green'); // 윗면(70%)은 동그라미에, 옆면(30%)은 아래에 얇게 붙여요
-      if (gimg) { const W = gimg.width, Hh = gimg.height, R = gr * k, x0 = SX(gx) - R * 1.05, top = SY(gy) - R * 1.05; cx.drawImage(gimg, 0, 0, W, Hh * .7, x0, top, R * 2.1, R * 2.05); cx.drawImage(gimg, 0, Hh * .7, W, Hh * .3, x0, top + R * 2.05, R * 2.1, R * .32); }
-      else { ell(SX(gx), SY(gy), gr * k, gr * k, '#A6EB8E'); ell(SX(gx), SY(gy), gr * k * .96, gr * k * .96, '#B6F0A0'); }
+      { // 그린: 위에서 본 동그란 잔디 (바깥 테두리 · 잔디 깎은 줄무늬 · 아래쪽 살짝 두께)
+        const X = SX(gx), Y = SY(gy), R = gr * k;
+        ell(X, Y + R * .07, R * 1.1, R * 1.1, '#6FB95E'); ell(X, Y, R * 1.1, R * 1.1, '#8FD47A');
+        ell(X, Y + R * .05, R, R, '#5DA84F'); ell(X, Y, R, R, '#B4EC98');
+        cx.save(); cx.beginPath(); cx.arc(X, Y, R, 0, 7); cx.clip(); cx.fillStyle = 'rgba(255,255,255,.16)';
+        for (let j = -4; j <= 4; j += 2) { cx.save(); cx.translate(X, Y); cx.rotate(-.5); cx.fillRect(j * R * .25 - R * .125, -R * 1.2, R * .25, R * 2.4); cx.restore(); }
+        const hl = cx.createRadialGradient(X - R * .35, Y - R * .4, R * .05, X, Y, R); hl.addColorStop(0, 'rgba(255,255,255,.28)'); hl.addColorStop(1, 'rgba(255,255,255,0)'); cx.fillStyle = hl; cx.fillRect(X - R, Y - R, R * 2, R * 2);
+        cx.restore(); cx.strokeStyle = 'rgba(70,120,55,.55)'; cx.lineWidth = Math.max(1.5, R * .02); cx.beginPath(); cx.arc(X, Y, R, 0, 7); cx.stroke();
+      }
       if (st !== 'fly' && club === 'putter' && Math.hypot(...h.slope) > .05) { // 기울기 무늬
         const ang = Math.atan2(-h.slope[1], h.slope[0]); cx.strokeStyle = 'rgba(80,150,80,.35)'; cx.lineWidth = 1.5;
         for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) { const px = SX(gx + i * gr * .35), py = SY(gy + j * gr * .35); if (Math.hypot(px - SX(gx), py - SY(gy)) > gr * k * .9) continue; cx.save(); cx.translate(px, py); cx.rotate(ang); cx.beginPath(); cx.moveTo(-5, 0); cx.lineTo(5, 0); cx.lineTo(1, -3); cx.moveTo(5, 0); cx.lineTo(1, 3); cx.stroke(); cx.restore(); }
@@ -2551,9 +2558,8 @@ ${[[260, 150], [330, 200], [230, 250], [370, 270]].map(([x, y]) => `<path d="M${
       }
     }
     function flag(x, y, k, t) {
-      { const i = gi('golf/p_flag'); if (i) { const L = Math.max(30, 9 * k), h = L / .73, w = h * i.width / i.height; cx.drawImage(i, x - w * .43, y - h * .77, w, h); return; } }
-      ell(x, y, 1.2 * k, .7 * k, '#2E3A2E'); const L = Math.max(26, 8 * k); cx.strokeStyle = '#fff'; cx.lineWidth = 2.5; cx.beginPath(); cx.moveTo(x, y); cx.lineTo(x, y - L); cx.stroke();
-      const wv = Math.sin(t / 220) * 3; cx.fillStyle = '#FF5C6B'; cx.beginPath(); cx.moveTo(x, y - L); cx.quadraticCurveTo(x + L * .3, y - L * .95 + wv, x + L * .5, y - L * .82); cx.lineTo(x, y - L * .66); cx.fill();
+      ell(x, y, 1.5 * k, .95 * k, '#fff'); ell(x, y, 1.2 * k, .7 * k, '#2E3A2E'); const L = Math.max(30, 8 * k), pwd = Math.max(2.5, k * .22); cx.lineCap = 'round'; cx.strokeStyle = '#7A6A70'; cx.lineWidth = pwd + 2; cx.beginPath(); cx.moveTo(x, y); cx.lineTo(x, y - L); cx.stroke(); cx.strokeStyle = '#fff'; cx.lineWidth = pwd; cx.stroke();
+      const wv = Math.sin(t / 220) * 3; cx.fillStyle = '#FF9FB4'; cx.strokeStyle = '#B85A72'; cx.lineWidth = 1.5; cx.beginPath(); cx.moveTo(x, y - L); cx.quadraticCurveTo(x + L * .3, y - L * .95 + wv, x + L * .5, y - L * .82); cx.lineTo(x, y - L * .66); cx.closePath(); cx.fill(); cx.stroke();
     }
     function drawBall(x, y, zz, k) {
       const r = Math.max(3, .45 * k) * (1 + zz / 30); if (zz > .2) ell(x, y, r * .9, r * .45, 'rgba(0,0,0,.2)');
