@@ -295,7 +295,7 @@ $('done').onclick=()=>{save();World.open();};
   if(SAVED)World.open();
 })();
 </script>
-<script>window.WORLD_ART={};</script>
+<script>window.WORLD_ART={"beach": "world/beach.png", "cafe": "world/cafe.png", "camping": "world/camping.png", "farm": "world/farm.png", "home": "world/home.png", "playground": "world/playground.png", "school": "world/school.png", "zoo": "world/zoo.png"};</script>
 <script>// 버전3 작은 지구: 마을·건물·리액션 목록. 맵을 바꾸고 싶으면 이 파일만 고치면 된다.
 // at = 지구 위 각도(도). 0 = 처음 화면 가운데, 오른쪽(시계 방향)으로 커진다. 360도 돌면 제자리.
 // 건물 그림: art/world/<id>.png 가 있으면 PNG, 없으면 world.js의 임시 SVG(shape)로 그린다.
@@ -455,7 +455,7 @@ window.World = (() => {
     // 건물: 가운데에 가까운 것을 나중에(앞에) 그림
     hits = [];
     W0.places.map(p => [p, Math.abs(wrap(p.at - st.theta))]).sort((a, b) => b[1] - a[1]).forEach(([p]) => {
-      const h = H * .3, w = h * 200 / 210;
+      const im = img[p.id], k = Math.min(H * .3 * .95 / im.width, H * .3 / im.height), w = im.width * k, h = im.height * k;  // PNG·SVG 모두 비율 그대로 칸에 맞춤
       at(p.at, bld, ph => { ctx.drawImage(img[p.id], -w / 2, -h, w, h);
         const m = ctx.getTransform(); hits.push({ p, x: (m.e + m.c * (-h / 2)) / dpr, y: (m.f + m.d * (-h / 2)) / dpr, r: h * .45 }); });
     });
