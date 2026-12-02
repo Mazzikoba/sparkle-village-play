@@ -31,7 +31,8 @@ body{background:var(--bg);color:var(--ink);font-family:var(--font);background-im
 .grp{display:flex;gap:6px;padding:6px;border-radius:999px;flex:none}
 .grp.body{background:var(--body)}.grp.face{background:var(--face)}.grp.hair{background:var(--hair)}
 .tab{width:62px;height:62px;border-radius:50%;border:3px solid transparent;background:rgba(255,255,255,.6);padding:0;overflow:hidden;cursor:pointer}
-.tab canvas{width:100%;height:100%;display:block}
+.tab canvas,.tab svg{width:100%;height:100%;display:block}
+.tab svg{padding:9%;box-sizing:border-box}
 .tab.on{background:var(--card);border-color:var(--ink)}
 .cell:focus-visible,.tab:focus-visible{outline:3px solid var(--pick);outline-offset:2px}
 /* 항상 가로 배치: 폰을 세로로 들어도 화면을 90도 돌려 가로로 보여 준다 */
@@ -248,6 +249,15 @@ function draw(cv,s,cr,size,show){
 const sq=([x,y,w,h])=>{const m=Math.max(w,h);return [x-(m-w)/2,y-(m-h)/2,m,m];};
 function drawMain(anim){const v=$('view');draw(v,S,crop('full',S));if(anim){v.classList.remove('pop');void v.offsetWidth;v.classList.add('pop');}}
 function optsOf(t){return t.list||[...(t.none?['none']:[]),...(t.opts?t.opts(S):Object.keys(PARTS[t.id]))];}
+// 입기 탭 아이콘 (지금 입은 것과 상관없이 고정). PNG로 바꾸려면 이 그림만 갈아 끼우면 돼요
+const TI=(s)=>'<svg viewBox="0 0 100 100" aria-hidden="true"><g stroke="#3b2c3f" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round">'+s+'</g></svg>';
+const TAB_ICON={
+  set:TI('<path d="M50 14a6 6 0 1 1 6 6c-3 0-6 2-6 5" fill="none"/><path d="M50 25L22 40h56Z" fill="none"/><path d="M40 40h20l-3 12 15 34H28l15-34Z" fill="#f58fb8"/><path d="M43 52h14" fill="none"/><path d="M80 18l2.5 6 6 2.5-6 2.5-2.5 6-2.5-6-6-2.5 6-2.5Z" fill="#ffd23f" stroke-width="3"/>'),
+  outfit:TI('<path d="M36 18L18 30l8 14 8-5v43h32V39l8 5 8-14-18-12q-6 8-14 8t-14-8Z" fill="#7fc8f0"/><path d="M36 18q6 8 14 8t14-8" fill="none"/>'),
+  back:TI('<path d="M48 50C38 24 18 18 8 26c6 4 6 10 2 14 8 2 10 8 6 13 10 2 22-1 32-3Z" fill="#fff"/><path d="M52 50C62 24 82 18 92 26c-6 4-6 10-2 14-8 2-10 8-6 13-10 2-22-1-32-3Z" fill="#fff"/><path d="M22 34c8 0 16 6 22 14M78 34c-8 0-16 6-22 14" fill="none" stroke-width="3"/>'),
+  hat:TI('<path d="M24 60c0-24 10-36 26-36s26 12 26 36Z" fill="#ff8a7a"/><path d="M14 62q36-10 72 0q2 8-4 10q-32-8-64 0q-6-2-4-10Z" fill="#c2453a"/><circle cx="50" cy="22" r="5" fill="#fff"/>'),
+  glasses:TI('<circle cx="31" cy="54" r="15" fill="#dff3fb"/><circle cx="69" cy="54" r="15" fill="#dff3fb"/><path d="M46 52q4-4 8 0M16 52L8 44M84 52l8-8" fill="none"/><path d="M24 48q4-4 8-3" fill="none" stroke="#fff" stroke-width="3"/>'),
+};
 function drawTabs(){
   const box=$('tabs');box.innerHTML='';const groups={};
   TABS.forEach(t=>{(groups[t.g]=groups[t.g]||[]).push(t);});
@@ -255,6 +265,7 @@ function drawTabs(){
     ts.forEach(t=>{const b=document.createElement('button');b.type='button';b.className='tab'+(t.id===cur?' on':'');b.setAttribute('aria-label',LABEL[t.id]);
       // 탭 그림: 색 탭 = 지금 색 물방울, 나머지 = 그 탭이 바꾸는 곳만 크게
       if(t.type==='color'){const d=document.createElement('span');d.className='drop';d.style.background=shade(S[t.id],S.tone[t.id]);b.appendChild(d);}
+      else if(TAB_ICON[t.id])b.innerHTML=TAB_ICON[t.id];   // 입기 탭 = 고정 아이콘
       else{const cv=document.createElement('canvas');b.appendChild(cv);draw(cv,S,sq(crop(t.crop,S)),120,t.show);}
       b.onclick=()=>{cur=t.id;drawTabs();drawPanel();};d.appendChild(b);});
     box.appendChild(d);});
