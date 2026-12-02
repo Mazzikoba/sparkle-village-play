@@ -18,7 +18,7 @@ body{background:var(--bg);color:var(--ink);font-family:var(--font);background-im
 .panel.g-body{background:var(--bodySoft)}.panel.g-hair{background:var(--hairSoft)}
 .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 .cell{aspect-ratio:1;border-radius:50%;border:4px solid var(--card);background:var(--card);padding:0;overflow:hidden;cursor:pointer;position:relative}
-.cell canvas{width:100%;height:100%;display:block}
+.cell canvas,.cell svg{width:100%;height:100%;display:block}
 .cell .dot{position:absolute;right:6%;bottom:6%;width:22%;height:22%;border-radius:50%;border:3px solid var(--ink)}
 .cell.sw{border-width:6px}.cell.sw.on::after{content:"";position:absolute;left:30%;top:22%;width:22%;height:40%;border:solid #fff;border-width:0 7px 7px 0;transform:rotate(45deg);filter:drop-shadow(0 0 2px rgba(0,0,0,.35))}
 .drop{display:block;width:44%;height:44%;margin:30% auto 0;border-radius:50% 0 50% 50%;transform:rotate(-45deg);border:3px solid var(--ink)}
@@ -259,6 +259,8 @@ function drawTabs(){
       b.onclick=()=>{cur=t.id;drawTabs();drawPanel();};d.appendChild(b);});
     box.appendChild(d);});
 }
+// 되돌리기(벗기) 칸 그림: 주황 동그라미 + 둥근 화살표
+const UNDO='<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="40" fill="#f2a58a"/><path d="M36 38A20 20 0 1 1 33 63" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round"/><path d="M26 28L40 30L33 43Z" fill="#fff" stroke="#fff" stroke-width="5" stroke-linejoin="round"/></svg>';
 function drawPanel(){
   const t=TABS.find(x=>x.id===cur);$('panel').className='panel g-'+t.g;
   const g=$('grid');g.innerHTML='';
@@ -267,6 +269,7 @@ function drawPanel(){
     if(t.id==='body')s.outfit=fixOutfit(s);
     // 색 칸 = 색 동그라미만, 부품 칸 = 그 부품을 입힌 모습 (칸마다 그 몸이 꽉 차게, 늘리지 않음)
     if(t.type==='color'){b.classList.add('sw');b.style.background=o;}
+    else if(o==='none'){b.classList.add('undo');b.innerHTML=UNDO;}  // 없음 칸 = 되돌리기 동그라미
     else{const cv=document.createElement('canvas');b.appendChild(cv);draw(cv,s,sq(crop(t.crop,s)),180,t.show);}
     b.onclick=()=>{if(t.type==='set'){applySet(S,o);save();all(true);return;}if(t.type==='color'&&S[t.id]!==o)S.tone[t.id]=0;S[t.id]=o;if(t.id==='body')S.outfit=fixOutfit(S);save();all(true);};g.appendChild(b);});
   const sb=$('slideBox');sb.hidden=t.type!=='color';
