@@ -2359,14 +2359,11 @@ ${[[260, 150], [330, 200], [230, 250], [370, 270]].map(([x, y]) => `<path d="M${
       say(`${i + 1}번 홀 「${H().name}」 기준 ${H().par}타 ⛳`, 2200);
     }
     function pickCard() {
-      st = 'pick'; buttons(); S.cg = S.cg || { who: 'gyuna', front: false, stk: {} };
-      const kids = CG_KIDS.map(id => getDef(id)).filter(Boolean);
+      st = 'pick'; buttons(); S.cg = S.cg || { who: 'gyuna', front: false, stk: {} }; S.cg.who = 'gyuna'; // 골프는 규나만 쳐요 (스윙 그림이 규나 것)
       const stk = CG_HOLES.map((h, i) => `<span class="cg-stk${S.cg.stk[i] ? '' : ' no'}">${S.cg.stk[i] ? h.sticker : '?'}</span>`).join('');
-      const c = gameCard(`<div style="font-size:1.2rem;font-weight:800">☁️ 뭉게구름 골프장</div><div style="margin:6px 0 4px;color:#8A7668">누가 칠까요?</div>
-<div class="cg-kids">${kids.map(d => `<button class="cg-kid${d.id === S.cg.who ? ' on' : ''}" data-k="${d.id}">${charSVG({ cid: d.id, face: 'happy' }, 'stand')}<b>${d.name}</b></button>`).join('')}</div>
+      const c = gameCard(`<div style="font-size:1.2rem;font-weight:800">☁️ 뭉게구름 골프장</div><div style="margin:6px 0 4px;color:#8A7668">규나가 쳐요! 친구들은 옆에서 응원해요 📣</div>
 <div style="margin-top:8px;font-weight:700;color:#6B3A4A">골프 스티커</div><div class="cg-stks">${stk}</div>`,
         [['🌸 앞 코스 (1~3홀)', () => { round = 0; total = 0; startHole(0); }], [S.cg.front ? '🏰 뒤 코스 (4~6홀)' : '🔒 뒤 코스 (앞 코스 끝내면)', () => { if (!S.cg.front) { G_.sfx('fail'); gameMsg('앞 코스를 먼저 끝내 봐요! 🌸'); pickCard(); return; } round = 1; total = 0; startHole(3); }, 'sub']]);
-      c.querySelectorAll('.cg-kid').forEach(b => b.onclick = ev => { ev.stopPropagation(); S.cg.who = b.dataset.k; persist(); G_.sfx('pet'); buildGallery(); c.querySelectorAll('.cg-kid').forEach(x => x.classList.toggle('on', x === b)); });
     }
     function holeDone(sunk) {
       st = 'card'; buttons(); const h = H(), d = strokes - h.par;
