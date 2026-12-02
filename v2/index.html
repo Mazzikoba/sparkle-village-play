@@ -2329,7 +2329,7 @@ ${[[260, 150], [330, 200], [230, 250], [370, 270]].map(([x, y]) => `<path d="M${
     let body, wrap, col, cv, cx, raf = 0, cw = 1, ch = 1, dpr = 1, lastW = 0, lastH = 0;
     let st = 'pick', hi = 0, round = 0, strokes = 0, total = 0, ball, prev, tgt, club = 'iron', pw = 0, curl = 0, acc = 0, accT0 = 0, err = 0;
     let vel, z = 0, vz = 0, lat = 0, dirV, nrmV, hitTrees, trail = [], camX = 0, camY = 0, camK = 4, drag = null, swingT = 0, msgT = 0, nice = false;
-    let hitObs, landFx = null, shotO = [0, 0], shotU = [0, 1], shotTrail = [], flyIn = false, launchT = 0, bgCache = null; // 뒤에서 보기: 친 자리 · 앞 방향 · 날아간 자국 · 공이 안쪽으로 날아가는 중
+    let hitObs, landFx = null, shotO = [0, 0], shotU = [0, 1], shotTrail = [], chaseCam = false; // 뒤에서 보기: 친 자리 · 앞 방향 · 날아간 자국 · 공이 안쪽으로 날아가는 중
     const H = () => CG_HOLES[hi];
     // ---------- 그림(PNG) ----------  다 불러온 그림만 써요 (아직이면 코드 그림)
     const GI = {};
@@ -2353,6 +2353,7 @@ ${[[260, 150], [330, 200], [230, 250], [370, 270]].map(([x, y]) => `<path d="M${
     function kidDef() { return getDef((S.cg && S.cg.who) || 'gyuna') || getDef('gyuna'); }
     // ---------- 판 흐름 ----------
     function startHole(i) {
+      chaseCam = false;
       hi = i; strokes = 0; ball = [0, 0]; prev = [0, 0]; trail = []; autoClub(); defTarget(); st = 'aim'; fitAim(true); buttons();
       say(`${i + 1}번 홀 「${H().name}」 기준 ${H().par}타 ⛳`, 2200);
     }
@@ -2400,11 +2401,12 @@ ${[[260, 150], [330, 200], [230, 250], [370, 270]].map(([x, y]) => `<path d="M${
       const v = Math.sqrt(R * GR / Math.sin(2 * a));
       dirV = [(tgt[0] - ball[0]) / dd, (tgt[1] - ball[1]) / dd]; nrmV = [dirV[1], -dirV[0]];
       vel = [dirV[0] * v * Math.cos(a), dirV[1] * v * Math.cos(a)]; z = 0; vz = v * Math.sin(a); lat = curl * 4 + err * 4.5;
-      prev = [...ball]; strokes++; hitTrees = new Set(); hitObs = new Set(); trail = []; shotTrail = []; landFx = null; st = 'fly'; flyIn = true; launchT = performance.now(); camK = Math.min(cw, ch) / 70; buttons();
+      prev = [...ball]; strokes++; hitTrees = new Set(); hitObs = new Set(); trail = []; shotTrail = []; landFx = null; st = 'fly'; chaseCam = true; camK = Math.min(cw, ch) / 70; buttons();
       if (nice) { tone([[880, .1, 'triangle', .12], [1320, .18, 'sine', .1, .06]]); gallery('nice'); }
       else if (miss) { say('앗, 많이 휘었어요!', 1200); gallery('miss'); }
     }
     function putt(power, dir) {
+      chaseCam = false;
       prev = [...ball]; strokes++; const v = power * PMAX; vel = [dir[0] * v, dir[1] * v]; z = 0; vz = 0; trail = []; st = 'roll'; nice = false; G_.sfx('place'); buttons();
     }
     function splash(kind) {
@@ -2413,6 +2415,7 @@ ${[[260, 150], [330, 200], [230, 250], [370, 270]].map(([x, y]) => `<path d="M${
       setTimeout(() => { if (!wrap) return; ball = [...prev]; z = 0; afterStop(); }, 1300);
     }
     function afterStop() {
+      chaseCam = false;
       if (strokes >= 9) return holeDone(false);
       autoClub(); defTarget(); st = 'aim'; fitAim(true); buttons();
       if (club === 'putter') say('그린이에요! 공을 뒤로 당겼다 놓아요. 점선 끝을 구멍에 맞춰요 🟢', 2600);
@@ -2426,7 +2429,7 @@ ${[[260, 150], [330, 200], [230, 250], [370, 270]].map(([x, y]) => `<path d="M${
         ball = [ball[0] + vel[0] * dt, ball[1] + vel[1] * dt]; z += vz * dt;
         if (Math.random() < .5) trail.push([ball[0], ball[1], z]); if (trail.length > 60) trail.shift();
         h.trees.forEach((t, i) => { if (!hitTrees.has(i) && z < 9 && D(ball, t) < t[2] * .8) { hitTrees.add(i); vel = [-vel[0] * .25, -vel[1] * .25]; vz = Math.min(vz, 0); G_.sfx('tick'); say('나무에 콩! 🌳', 1000); } });
-        if (flyIn) { shotTrail.push([...rel0(ball), z]); if (shotTrail.length > 90) shotTrail.shift(); }
+        shotTrail.push([...rel0(ball), z]); if (shotTrail.length > 120) shotTrail.shift();
         (h.obs || []).forEach((o, i) => { // 풍차: 낮게 날다 맞으면 옆으로 살짝 콩
           if (o[2] === 'mill' && !hitObs.has(i) && z < 7 && D(ball, o) < 2.6) { hitObs.add(i); const sg = (ball[0] - o[0]) * nrmV[0] + (ball[1] - o[1]) * nrmV[1] < 0 ? -3 : 3; vel = [vel[0] * .3 + nrmV[0] * sg, vel[1] * .3 + nrmV[1] * sg]; vz = Math.min(vz, 0); G_.sfx('tick'); say('풍차에 콩! 🌬️', 1000); }
         });
@@ -2461,7 +2464,7 @@ ${[[260, 150], [330, 200], [230, 250], [370, 270]].map(([x, y]) => `<path d="M${
       const bw = body.clientWidth, bh = body.clientHeight; if (!bw || !bh) return false;
       const w = Math.min(bw, Math.round(bh * .62)), hgt = bh;
       if (col.offsetWidth !== w) col.style.width = w + 'px';
-      if (w !== lastW || hgt !== lastH) { lastW = w; lastH = hgt; dpr = Math.min(2, window.devicePixelRatio || 1); cv.width = w * dpr; cv.height = hgt * dpr; bgCache = null; }
+      if (w !== lastW || hgt !== lastH) { lastW = w; lastH = hgt; dpr = Math.min(2, window.devicePixelRatio || 1); cv.width = w * dpr; cv.height = hgt * dpr; }
       cw = w; ch = hgt; return true;
     }
     function fitAim(snap) {
@@ -2577,19 +2580,22 @@ ${[[260, 150], [330, 200], [230, 250], [370, 270]].map(([x, y]) => `<path d="M${
         cx.strokeStyle = 'rgba(255,255,255,.35)'; cx.lineWidth = 1.5; cx.setLineDash([4, 6]); cx.beginPath(); cx.arc(bx, by, CG_CLUBS[club].max * k, 0, 7); cx.stroke(); cx.setLineDash([]);
       }
     }
-    // ---------- 뒤에서 보기 (치기 화면 · 공이 화면 안쪽으로 날아가요) ----------
-    // 공 뒤에서 홀 쪽을 봐요. 지평선 위엔 배경 3층(하늘 · 먼 산/바다 · 가까운 언덕), 친구는 공 왼쪽에서 화면을 보고 서요.
-    const HY = () => ch * .36;
-    function P3(f, l) { const zz = f + 6; return [cw / 2 + l * 1.2 * cw / zz * .55, HY() + ch * .30 * 6 / zz]; }
-    const PPM = f => 1.2 * cw / (f + 6) * .55; // 그 거리에서 1m 가 몇 px
+    // ---------- 뒤에서 보기 (유사 3D 카메라) ----------
+    // 공 뒤에서 홀 쪽을 봐요. 카메라가 공을 따라 코스 위로 날아가요. 땅은 매번 새로 그리고(작게 그려 크게 늘림),
+    // 나무 · 깃발 · 장애물 · 친구는 늘 화면을 향한 판으로 세워요. 지평선 위엔 배경 3층.
+    const HY = () => ch * .36, FOC = () => cw * .66, camH0 = () => ch * .3 * 6 / FOC();
+    const cam = { f: -6, l: 0, h: 5 };
+    function prj(f, l, hh) { const d = f - cam.f; if (d < .5) return null; const k = FOC() / d; return [cw / 2 + (l - cam.l) * k, HY() + (cam.h - hh) * k, k, d]; } // 앞 f m, 옆 l m, 높이 hh m → 화면 [x, y, 1m 당 px, 거리]
     function rel0(p) { const v = [p[0] - shotO[0], p[1] - shotO[1]]; return [v[0] * shotU[0] + v[1] * shotU[1], v[0] * shotU[1] - v[1] * shotU[0]]; } // [앞 m, 옆(오른쪽 +) m]
-    function worldOf(f, l) { return [shotO[0] + shotU[0] * f + shotU[1] * l, shotO[1] + shotU[1] * f - shotU[0] * l]; }
-    function shotSet() { const d = [tgt[0] - ball[0], tgt[1] - ball[1]], L = Math.hypot(...d) || 1; shotO = [...ball]; shotU = [d[0] / L, d[1] / L]; bgCache = null; flyIn = false; }
+    function shotSet() { const d = [tgt[0] - ball[0], tgt[1] - ball[1]], L = Math.hypot(...d) || 1; shotO = [...ball]; shotU = [d[0] / L, d[1] / L]; cam.f = -6; cam.l = 0; cam.h = camH0(); chaseCam = false; }
+    function chase() { // 공 뒤를 쫓아가요 (높이 뜨면 카메라도 조금 올라가요)
+      const [f, l] = rel0(ball); cam.f += (f - 10 - cam.f) * .09; cam.l += (l * .85 - cam.l) * .08; cam.h += (camH0() + Math.min(z, 30) * .55 - cam.h) * .06;
+    }
     function layer(im, W, y, off) { // 옆으로 이어 붙여요 (한 장 건너 좌우를 뒤집어 붙여서 이음새가 안 보여요)
       const Hh = W * im.height / im.width; let x = -(((off % (2 * W)) + 2 * W) % (2 * W));
       for (let i = 0; x < cw; x += W, i++) { if (x + W <= 0) continue; if (i % 2) { cx.save(); cx.translate(x + W, y); cx.scale(-1, 1); cx.drawImage(im, 0, 0, W, Hh); cx.restore(); } else cx.drawImage(im, x, y, W, Hh); }
     }
-    function skyLayers(off) { // 지평선 위 배경: 공이 옆으로 휘면 층마다 다른 빠르기로 따라 움직여요
+    function skyLayers(off) { // 지평선 위 배경: 카메라가 옆으로 가면 층마다 다른 빠르기로 따라 움직여요
       const h = H(), th = h.bg || 'field', hy = HY(), sky = gi(`golf/${th}_sky`), far = gi(`golf/${th}_far`), near = gi(`golf/${th}_near`);
       const nw = Math.max(cw * 1.3, 480), nh = near ? nw * near.height / near.width : 0, nTop = hy - nh + 4;
       const fw = Math.max(cw * 1.4, 520), fh = far ? fw * far.height / far.width : 0, fTop = h.sky ? hy - fh * .5 : nTop + nh * .5 - fh;
@@ -2599,28 +2605,29 @@ ${[[260, 150], [330, 200], [230, 250], [370, 270]].map(([x, y]) => `<path d="M${
       if (far && !h.sky) layer(far, fw, fTop, off * .3);
       if (near && !h.sky) layer(near, nw, nTop, off * .6);
     }
-    function shotBg() { // 땅(원근)과 코스 소품은 한 번만 그려 둬요
-      const c = document.createElement('canvas'); c.width = cw * dpr; c.height = ch * dpr; const g = c.getContext('2d'); g.scale(dpr, dpr);
-      const h = H(), sv_ = cx; cx = g;
-      const COL = { fair: ['#6CC35F', '#62B856'], rough: ['#8DD07A', '#86C873'], green: ['#B6F0A0', '#ABE995'], sand: ['#F7E2B0', '#F1D9A2'], water: h.sky ? ['#F4FAFF', '#E8F4FF'] : ['#5EC8E8', '#55BEDF'], ob: ['#7CC06A', '#74B862'] };
-      g.fillStyle = COL[surf(shotO)][0]; g.fillRect(0, HY(), cw, ch - HY());
-      const N = 70, FMAX = 330, F0 = -3.6; let prevRow = null;
-      for (let i = 0; i <= N; i++) {
-        const f = F0 + (FMAX - F0) * (i / N) ** 1.9, row = []; for (let l = -66; l <= 66; l += 3) row.push([f, l]);
-        if (prevRow) for (let j = 0; j < row.length - 1; j++) {
-          const a = prevRow[j], b = row[j + 1], s = surf(worldOf((a[0] + b[0]) / 2, (a[1] + b[1]) / 2));
-          const p1 = P3(a[0], a[1]), p2 = P3(b[0], b[1]); g.fillStyle = COL[s][(i + j) % 2 ? 0 : 1] || '#8DD07A'; g.fillRect(Math.min(p1[0], p2[0]) - .5, Math.min(p1[1], p2[1]) - .5, Math.abs(p2[0] - p1[0]) + 1.5, Math.abs(p2[1] - p1[1]) + 1.5);
+    // 바닥 종류를 1m 칸마다 미리 적어 둬요 (홀마다 한 번)
+    const SURF_ID = ['rough', 'fair', 'green', 'sand', 'water', 'ob'];
+    let grid = null, gridHi = -1, gC = null, gX = null, gImg = null;
+    function surfAt(x, y) {
+      if (gridHi !== hi || !grid) { const h = H(), W = 100, L = Math.ceil(h.len) + 60; grid = { W, L, a: new Uint8Array(W * L) }; for (let j = 0; j < L; j++) for (let i = 0; i < W; i++) grid.a[j * W + i] = SURF_ID.indexOf(surf([i - 50 + .5, j - 20 + .5])); gridHi = hi; }
+      const i = Math.floor(x + 50), j = Math.floor(y + 20); return i < 0 || j < 0 || i >= grid.W || j >= grid.L ? 5 : grid.a[j * grid.W + i];
+    }
+    const PAL = [[[141, 208, 122], [133, 200, 115]], [[108, 195, 95], [98, 184, 86]], [[182, 240, 160], [171, 233, 149]], [[247, 226, 176], [241, 217, 162]], [[94, 200, 232], [85, 190, 223]], [[124, 192, 106], [116, 184, 98]]];
+    const PAL_SKY = [[214, 238, 255], [205, 232, 255]];
+    function drawGround() {
+      const S_ = 3, hy = HY(), w = Math.ceil(cw / S_), hh = Math.ceil((ch - hy) / S_), F = FOC(), h = H(), skyH = !!h.sky;
+      if (!gC || gC.width !== w || gC.height !== hh) { gC = document.createElement('canvas'); gC.width = w; gC.height = hh; gX = gC.getContext('2d'); gImg = gX.createImageData(w, hh); }
+      const px = gImg.data, fogC = skyH ? [240, 248, 255] : [225, 240, 215], u0 = shotU[0], u1 = shotU[1];
+      for (let r = 0; r < hh; r++) {
+        const dep = Math.min(600, cam.h * F / Math.max(.6, (r + .5) * S_)), fog = Math.min(.85, (dep / 320) ** 1.4), fF = cam.f + dep;
+        for (let c = 0; c < w; c++) {
+          const l = cam.l + ((c + .5) * S_ - cw / 2) * dep / F, wx = shotO[0] + u0 * fF + u1 * l, wy = shotO[1] + u1 * fF - u0 * l;
+          const id = surfAt(wx, wy), st_ = (Math.floor(wy / 6) + (id === 2 ? Math.floor(wx / 3) : 0)) & 1;
+          const col = skyH && (id === 0 || id === 4) ? PAL_SKY[st_] : PAL[id][st_], o = (r * w + c) * 4;
+          px[o] = col[0] + (fogC[0] - col[0]) * fog; px[o + 1] = col[1] + (fogC[1] - col[1]) * fog; px[o + 2] = col[2] + (fogC[2] - col[2]) * fog; px[o + 3] = 255;
         }
-        prevRow = row;
       }
-      const items = [], add = (p, fn) => { const [f, l] = rel0(p); if (f > 2 && Math.abs(l) < 80) items.push([f, () => { const [x, y] = P3(f, l); fn(x, y, PPM(f)); }]); };
-      if (!h.sky) tufts().forEach(p => add(p, (x, y, m) => pic('p_tuft', x, y, 2.6 * m)));
-      h.deco.forEach(d => { if (d[2] === 'flower') add(d, (x, y, m) => pic('p_bush', x, y, 6 * m)); else if (d[2] === 'castle') add(d, (x, y, m) => decoDraw(x, y, 9 * m, 'castle')); });
-      h.trees.forEach(tr => add(tr, (x, y, m) => tree(x, y, tr[2] * 1.4 * m, tr[3])));
-      (h.obs || []).forEach(o => add(o, (x, y, m) => obsDraw(x, y, m * 1.3, o[2], 0)));
-      add(h.hole, (x, y, m) => { const i = gi('golf/p_flag'), L = Math.max(18, 9 * m); if (i) { const hh = L / .73, w = hh * i.width / i.height; g.drawImage(i, x - w * .43, y - hh * .77, w, hh); } else flag(x, y, m, 0); });
-      items.sort((a, b) => b[0] - a[0]).forEach(i => i[1]());
-      cx = sv_; return c;
+      gX.putImageData(gImg, 0, 0); cx.imageSmoothingEnabled = true; cx.drawImage(gC, 0, hy, w * S_, hh * S_);
     }
     const SWF = ['addr', 'take', 'top', 'down', 'imp', 'fin'], TILT = [0, -3, -5, -1, 3, 6], CLUBA = [.3, -.9, -2.4, -1.3, .05, 3.9];
     function swingPh(t) { // 0 준비 · 1 들어 올리기 · 2 백스윙 꼭대기 · 3 내려오기 · 4 치기 · 5 마무리
@@ -2647,25 +2654,36 @@ ${[[260, 150], [330, 200], [230, 250], [370, 270]].map(([x, y]) => `<path d="M${
       cx.restore();
     }
     function drawBehind(t) {
-      if (!bgCache) bgCache = shotBg();
-      const [f, l] = rel0(ball), zz = st === 'fly' ? z : 0, [gx, gy] = P3(Math.max(0, f), l), m = PPM(Math.max(0, f)), bx = gx, by = gy - zz * m;
-      skyLayers(st === 'fly' ? (bx - cw / 2) * 1.5 : 0); cx.drawImage(bgCache, 0, 0, cw, ch);
-      // 깃발 위 거리 표시 (저 멀리)
-      { const [hf, hl] = rel0(H().hole); if (hf > 1) { const [x, y] = P3(hf, hl), top = y - Math.max(18, 9 * PPM(hf)) / .73 * .8 - 34, txt = `${Math.round(D(st === 'fly' ? ball : shotO, H().hole))}m`;
-        cx.font = 'bold 14px sans-serif'; const w = cx.measureText(txt).width + 40; cx.fillStyle = 'rgba(255,255,255,.93)'; rr(x - w / 2, top, w, 26, 13); cx.fill(); cx.beginPath(); cx.moveTo(x - 6, top + 25); cx.lineTo(x + 6, top + 25); cx.lineTo(x, top + 33); cx.fill();
-        cx.fillStyle = '#FF5C6B'; cx.textAlign = 'left'; cx.fillText('⛳', x - w / 2 + 8, top + 18); cx.fillStyle = '#4A7A3A'; cx.fillText(txt, x - w / 2 + 28, top + 18); } }
-      // 떨어질 동그라미
-      if (st !== 'fly') { const [tf, tl] = rel0(tgt), [x, y] = P3(tf, tl), rx = Math.max(8, 5 * PPM(tf)), pr = 1 + Math.sin(t / 250) * .08; cx.strokeStyle = '#fff'; cx.lineWidth = 2.5; cx.beginPath(); cx.ellipse(x, y, rx * pr, rx * .35 * pr, 0, 0, 7); cx.stroke(); cx.strokeStyle = 'rgba(255,92,141,.9)'; cx.beginPath(); cx.ellipse(x, y, rx * .5, rx * .17, 0, 0, 7); cx.stroke(); }
-      const [b0x, b0y] = P3(0, 0), kh = Math.min(ch * .25, cw * .55);
-      drawKid(b0x - kh * .26, b0y + 3, kh, swingPh(t), t);
-      // 공: 멀어질수록 작아져요
-      shotTrail.forEach(([tf, tl, tz], i) => { const [x, y] = P3(tf, tl); cx.fillStyle = `rgba(255,255,255,${.2 + i / shotTrail.length * .7})`; cx.beginPath(); cx.arc(x, y - tz * PPM(tf), Math.max(1, 2.4 * 6 / (tf + 6)), 0, 7); cx.fill(); });
-      if (!(st === 'swing' && t - swingT > 370)) { const r = Math.max(1.4, 5 * 6 / (Math.max(0, f) + 6)); if (zz > .2) ell(gx, gy, r, r * .4, 'rgba(0,0,0,.2)'); cx.fillStyle = '#fff'; cx.strokeStyle = '#9AA'; cx.lineWidth = 1.2; cx.beginPath(); cx.arc(bx, by - (zz > .2 ? 0 : 4), r, 0, 7); cx.fill(); cx.stroke(); }
-      if (st === 'swing') { const u = (t - swingT) / 380; if (u > .3 && u < .8) { // 휙! 바람 자국
-        const v = (u - .3) / .5, hx = b0x - kh * .26, hy = b0y - kh * .45; cx.lineCap = 'round';
-        [0, 1, 2].forEach(j => { cx.strokeStyle = `rgba(255,255,255,${(1 - v) * (.9 - j * .25)})`; cx.lineWidth = 5 - j * 1.4; cx.beginPath(); cx.arc(hx, hy, kh * (.5 + j * .06), Math.PI * .95, Math.PI * .3, true); cx.stroke(); });
-        cx.save(); cx.translate(b0x + kh * .25, b0y - kh * .6); cx.scale(.8 + v * .5, .8 + v * .5); cx.font = `900 ${Math.round(kh * .14)}px sans-serif`; cx.textAlign = 'center'; cx.lineWidth = 5; cx.strokeStyle = '#6B3A4A'; cx.fillStyle = '#fff'; cx.globalAlpha = 1 - v * .6; cx.strokeText('휙!', 0, 0); cx.fillText('휙!', 0, 0); cx.restore(); cx.globalAlpha = 1;
+      const h = H(), [bf, bl] = rel0(ball), zz = st === 'fly' ? z : 0, kh0 = Math.min(ch * .25, cw * .55), k0 = FOC() / 6;
+      skyLayers(cam.l * 6); drawGround();
+      // 화면을 향한 판들: 멀리 있는 것부터
+      const items = [], add = (p, hh, fn) => { const [f, l] = rel0(p), q = prj(f, l, hh || 0); if (!q || q[3] < 2.5 || q[3] > 420 || q[0] < -cw * .6 || q[0] > cw * 1.6) return; items.push([q[3], () => fn(q[0], q[1], q[2])]); };
+      if (!h.sky) tufts().forEach(p => add(p, 0, (x, y, k) => pic('p_tuft', x, y, 2.6 * k)));
+      h.deco.forEach(d => { if (d[2] === 'flower') add(d, 0, (x, y, k) => pic('p_bush', x, y, 6 * k)); else if (d[2] === 'castle') add(d, 0, (x, y, k) => decoDraw(x, y, 6 * k, 'castle')); else add(d, 0, (x, y, k) => decoDraw(x, y - k, 2.2 * k, d[2])); });
+      h.trees.forEach(tr => add(tr, 0, (x, y, k) => tree(x, y, tr[2] * .9 * k, tr[3])));
+      (h.obs || []).forEach(o => add(o, 0, (x, y, k) => obsDraw(x, y, k, o[2], t)));
+      add(h.hole, 0, (x, y, k) => { const i = gi('golf/p_flag'), L = Math.min(ch * .3, Math.max(14, 9 * k)); if (i) { const hh = L / .73, w = hh * i.width / i.height; cx.drawImage(i, x - w * .43, y - hh * .77, w, hh); } else flag(x, y, k, t);
+        const txt = `${Math.round(D(ball, h.hole))}m`, top = y - L * 1.1 - 34; cx.font = 'bold 14px sans-serif'; const w = cx.measureText(txt).width + 40; cx.fillStyle = 'rgba(255,255,255,.93)'; rr(x - w / 2, top, w, 26, 13); cx.fill(); cx.beginPath(); cx.moveTo(x - 6, top + 25); cx.lineTo(x + 6, top + 25); cx.lineTo(x, top + 33); cx.fill();
+        cx.textAlign = 'left'; cx.fillText('⛳', x - w / 2 + 8, top + 18); cx.fillStyle = '#4A7A3A'; cx.fillText(txt, x - w / 2 + 28, top + 18); });
+      // 친구 (친 자리에 서 있어요: 카메라가 떠나면 작아져요)
+      { const q = prj(0, -kh0 * .26 / k0, 0); if (q && q[2] * kh0 / k0 < ch * 1.5) items.push([q[3] + .01, () => drawKid(q[0], q[1] + 3 * q[2] / k0, kh0 * q[2] / k0, swingPh(t), t)]); }
+      // 떨어질 동그라미 (치기 전)
+      if (st === 'shot' || st === 'acc' || st === 'swing') { const [tf, tl] = rel0(tgt), q = prj(tf, tl, 0); if (q) items.push([q[3] + 999, () => { const rx = Math.max(8, 5 * q[2]), pr = 1 + Math.sin(t / 250) * .08; cx.strokeStyle = '#fff'; cx.lineWidth = 2.5; cx.beginPath(); cx.ellipse(q[0], q[1], rx * pr, rx * .35 * pr, 0, 0, 7); cx.stroke(); cx.strokeStyle = 'rgba(255,92,141,.9)'; cx.beginPath(); cx.ellipse(q[0], q[1], rx * .5, rx * .17, 0, 0, 7); cx.stroke(); }]); }
+      // 공 · 그림자 · 날아간 자국
+      { const q = prj(bf, bl, zz), g = prj(bf, bl, 0); if (q && !(st === 'swing' && t - swingT > 370)) items.push([q[3] - .02, () => {
+        shotTrail.forEach(([tf, tl, tz], i) => { const p_ = prj(tf, tl, tz); if (!p_) return; cx.fillStyle = `rgba(255,255,255,${.2 + i / shotTrail.length * .7})`; cx.beginPath(); cx.arc(p_[0], p_[1], Math.max(1.2, .07 * p_[2]), 0, 7); cx.fill(); });
+        const r = Math.max(chaseCam ? 3 : 1.4, .12 * q[2]); if (g && zz > .2) ell(g[0], g[1], r, r * .4, 'rgba(0,0,0,.22)');
+        cx.fillStyle = '#fff'; cx.strokeStyle = '#9AA'; cx.lineWidth = 1.2; cx.beginPath(); cx.arc(q[0], q[1] - (zz > .2 ? 0 : r * .8), r, 0, 7); cx.fill(); cx.stroke(); }]); }
+      // 떨어진 자리 퐁
+      if (landFx && t - landFx.t < 700) { const [lf, ll] = rel0(landFx.p), q = prj(lf, ll, 0); if (q) items.push([q[3] - .05, () => { const u = (t - landFx.t) / 700; cx.strokeStyle = `rgba(255,255,255,${1 - u})`; cx.lineWidth = 3; cx.beginPath(); cx.ellipse(q[0], q[1], (1 + u * 4) * q[2], (1 + u * 4) * q[2] * .3, 0, 0, 7); cx.stroke();
+        if (landFx.k === 'boing') { cx.font = '900 24px sans-serif'; cx.textAlign = 'center'; cx.lineWidth = 4; cx.strokeStyle = '#6B3A4A'; cx.fillStyle = '#FFE45C'; cx.globalAlpha = 1 - u; cx.strokeText('퐁!', q[0], q[1] - 40 - u * 30); cx.fillText('퐁!', q[0], q[1] - 40 - u * 30); cx.globalAlpha = 1; } }]); }
+      items.sort((a, b) => b[0] - a[0]).forEach(i => i[1]());
+      if (st === 'swing') { const u = (t - swingT) / 380, [b0x, b0y] = prj(0, 0, 0); if (u > .3 && u < .8) { // 휙! 바람 자국
+        const v = (u - .3) / .5, hx = b0x - kh0 * .26, hy = b0y - kh0 * .45; cx.lineCap = 'round';
+        [0, 1, 2].forEach(j => { cx.strokeStyle = `rgba(255,255,255,${(1 - v) * (.9 - j * .25)})`; cx.lineWidth = 5 - j * 1.4; cx.beginPath(); cx.arc(hx, hy, kh0 * (.5 + j * .06), Math.PI * .95, Math.PI * .3, true); cx.stroke(); });
+        cx.save(); cx.translate(b0x + kh0 * .25, b0y - kh0 * .6); cx.scale(.8 + v * .5, .8 + v * .5); cx.font = `900 ${Math.round(kh0 * .14)}px sans-serif`; cx.textAlign = 'center'; cx.lineWidth = 5; cx.strokeStyle = '#6B3A4A'; cx.fillStyle = '#fff'; cx.globalAlpha = 1 - v * .6; cx.strokeText('휙!', 0, 0); cx.fillText('휙!', 0, 0); cx.restore(); cx.globalAlpha = 1;
       } }
+      if (chaseCam && st === 'fly') { cx.font = 'bold 16px sans-serif'; cx.textAlign = 'center'; cx.lineWidth = 4; cx.strokeStyle = 'rgba(60,40,30,.55)'; cx.fillStyle = '#fff'; const tx = `${Math.max(0, Math.round(bf))}m`; cx.strokeText(tx, cw / 2, ch * .9); cx.fillText(tx, cw / 2, ch * .9); }
     }
     function drawShot(t) {
       drawBehind(t);
@@ -2699,7 +2717,7 @@ ${[[260, 150], [330, 200], [230, 250], [370, 270]].map(([x, y]) => `<path d="M${
       cx.fillStyle = 'rgba(255,255,255,.93)'; cx.beginPath(); cx.arc(wx, wy, 28, 0, 7); cx.fill();
       if (ws > .05) {
         let a = Math.atan2(-h.wind[1], h.wind[0]);
-        if (st === 'shot' || st === 'acc' || st === 'swing' || (st === 'fly' && flyIn)) { const [f, l] = rel0([shotO[0] + h.wind[0], shotO[1] + h.wind[1]]); a = Math.atan2(-f, l); } // 뒤에서 볼 땐 앞(위) 기준
+        if (st === 'shot' || st === 'acc' || st === 'swing' || (chaseCam && (st === 'fly' || st === 'roll' || st === 'wait'))) { const [f, l] = rel0([shotO[0] + h.wind[0], shotO[1] + h.wind[1]]); a = Math.atan2(-f, l); } // 뒤에서 볼 땐 앞(위) 기준
         cx.save(); cx.translate(wx, wy - 4); cx.rotate(a); cx.fillStyle = '#3F7FCF'; cx.beginPath(); cx.moveTo(14, 0); cx.lineTo(-6, -8); cx.lineTo(-2, 0); cx.lineTo(-6, 8); cx.fill(); cx.restore();
         cx.fillStyle = '#3F7FCF'; cx.font = 'bold 10px sans-serif'; cx.textAlign = 'center'; cx.fillText(`바람 ${ws.toFixed(1)}`, wx, wy + 20);
       } else { cx.fillStyle = '#4A7A3A'; cx.font = 'bold 11px sans-serif'; cx.textAlign = 'center'; cx.fillText('바람', wx, wy - 2); cx.fillText('없음', wx, wy + 12); }
@@ -2733,9 +2751,7 @@ ${[[260, 150], [330, 200], [230, 250], [370, 270]].map(([x, y]) => `<path d="M${
         const lead = st === 'fly' ? 10 : 0, tx = ball[0] + (dirV ? dirV[0] * lead : 0), ty = ball[1] + (dirV ? dirV[1] * lead : 0) + 8;
         camX += (tx - camX) * .12; camY += (ty - camY) * .12; const kk = Math.min(cw, ch) / (st === 'fly' ? 75 : 55); camK += (kk - camK) * .05;
       } else if (st === 'aim') fitAim(false);
-      if (st === 'fly' && flyIn) { // 처음엔 공이 화면 안쪽으로 작아지며 날아가요 → 그다음 위에서 보며 떨어지는 걸 봐요
-        const [f] = rel0(ball); if (t - launchT > 1100 || f > D(shotO, tgt) * .5) flyIn = false; else { drawBehind(t); hud(); return; }
-      }
+      if (chaseCam && (st === 'fly' || st === 'roll' || st === 'wait' || st === 'sink')) { chase(); drawBehind(t); hud(); return; } // 카메라가 공을 따라 날아가요
       drawTop(t);
       if (st === 'aim') aimOverlay(t);
       trail.forEach(([x, y, zz], i) => { cx.fillStyle = `rgba(255,255,255,${i / trail.length * .7})`; cx.beginPath(); cx.arc(SX(x), SY(y) - zz * camK * .55, 2, 0, 7); cx.fill(); });
