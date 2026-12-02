@@ -3887,6 +3887,14 @@ ${[0, 1, 2, 3].map(i => cupG(i, pos(0, i))).join('')}`);
     if (m[0] === 'g') { v3Game = true; openGame({ game: m[1] }); }
     else { v3Game = false; if (gameCur) v3CloseGame(true); enterBuilding(BMAP[m[1]]); }
   });
+  // 작은 지구 화면은 세로 폰에서 통째로 90도 돌아가 있어서, 손가락으로 목록(친구·물건·가방 줄)을 밀면 방향이 어긋나 안 밀려요.
+  // 그래서 버전2의 "돌린 화면" 밀기 처리를 여기서는 항상 켜요 (이 화면 안의 좌표는 이미 가로 기준이라 그대로 써요).
+  ksDown = e => {
+    if (e.button > 0) return;
+    const el = e.target.closest('.dv-row,.mk-grid,.mk-who'); if (!el) return;
+    ks = { el, pid: e.pointerId, sx: e.clientX, sy: e.clientY, l0: el.scrollLeft, t0: el.scrollTop, moved: false };
+  };
+  document.head.insertAdjacentHTML('beforeend', '<style>.dv-row,.mk-grid,.mk-who{touch-action:none!important}</style>');
   // ---------- 연결 ----------
   return {
     mount(el) {
