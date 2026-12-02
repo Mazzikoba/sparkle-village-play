@@ -2291,34 +2291,49 @@ ${[[260, 150], [330, 200], [230, 250], [370, 270]].map(([x, y]) => `<path d="M${
   // 1) 위에서: 떨어질 동그라미를 끌어서 정해요 → 샷!  2) 뒤에서: 큰 공을 아래로 당겨 힘(100% = 동그라미까지), 옆으로 밀면 휘어요
   // 3) 정확도 바: 가운데 초록에서 톡!  4) 공을 따라가요. 그린에서는 위에서 공을 뒤로 당겼다 놓아 퍼팅.
   // 좌표: 미터. x 는 옆(오른쪽 +), y 는 앞(홀 쪽 +). 티는 (0, 0).
+  // 페어웨이 길(점들)을 따라 동그라미를 촘촘히 깔아요 / 나무는 길 양옆에 번갈아 심어요
+  function cgPath(pts, r = 15) {
+    const out = [[0, 0, 12]];
+    for (let i = 0; i < pts.length - 1; i++) { const [a, b] = [pts[i], pts[i + 1]], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(L / 14)); for (let j = i ? 1 : 0; j <= n; j++) out.push([a[0] + (b[0] - a[0]) * j / n, a[1] + (b[1] - a[1]) * j / n, r]); }
+    return out;
+  }
+  function cgTrees(len, kinds, gap = 42, x0 = 31) {
+    const out = []; for (let y = 26, i = 0; y < len - 10; y += gap, i++) { const sd = i % 2 ? 1 : -1; out.push([sd * (x0 + (i * 7) % 6), y, 5 + (i % 3 === 2 ? 1 : 0), kinds[i % kinds.length]]); if (i % 3 === 1) out.push([-sd * (x0 + 3), y + gap * .5, 5, kinds[(i + 1) % kinds.length]]); }
+    return out;
+  }
+  // 9홀: 파3 · 파4 · 파5 가 3개씩 (드라이버 200m · 아이언 150m 기준으로 알맞게)
   const CG_HOLES = [
-    { name: '꽃밭 언덕', par: 3, len: 150, wind: [0, 0], hole: [0, 118], green: [0, 118, 14], slope: [0, 0], sticker: '🌸', bg: 'flower', obs: [[-7, 72, 'mush']],
-      fair: [[0, 0, 12], [0, 20, 15], [0, 40, 16], [0, 60, 16], [0, 80, 16], [0, 100, 15]], sand: [], water: [], bridge: [],
-      trees: [[-30, 40, 5, 'round'], [31, 72, 5, 'round'], [-31, 104, 5, 'pine'], [29, 132, 6, 'round'], [-26, 140, 5, 'pine']],
-      deco: [[-22, 18, 'flower'], [24, 30, 'flower'], [-25, 66, 'flower'], [23, 100, 'flower'], [-18, 128, 'flower']] },
-    { name: '딸기밭 길', par: 3, len: 165, wind: [1.2, 0], hole: [12, 140], green: [12, 140, 13], slope: [.25, 0], sticker: '🍓', bg: 'field', obs: [[5, 82, 'tramp']],
-      fair: [[0, 0, 12], [1, 22, 14], [3, 44, 15], [5, 66, 15], [7, 88, 15], [9, 108, 14]], sand: [[1, 122, 6, 4]], water: [], bridge: [],
-      trees: [[-28, 60, 5, 'round'], [34, 96, 5, 'round'], [-20, 150, 6, 'pine'], [36, 150, 5, 'pine']],
-      deco: [[-22, 30, 'berry'], [-26, 90, 'berry'], [26, 40, 'berry'], [28, 120, 'berry'], [-14, 116, 'berry']] },
-    { name: '퐁당 연못 다리', par: 4, len: 255, wind: [0, -.8], hole: [-6, 230], green: [-6, 230, 14], slope: [0, -.2], sticker: '🦆', bg: 'beach', obs: [[18, 58, 'mill'], [-3, 160, 'tramp']],
-      fair: [[0, 0, 12], [0, 25, 15], [0, 50, 16], [0, 72, 16], [-2, 150, 16], [-3, 175, 16], [-4, 200, 15]], sand: [[8, 214, 6, 4]], water: [[0, 110, 42, 24]], bridge: [[-4, 84, 4, 136]],
-      trees: [[-32, 30, 5, 'pine'], [32, 50, 5, 'round'], [-36, 160, 5, 'round'], [30, 190, 6, 'pine'], [-28, 240, 5, 'pine']],
-      deco: [[-20, 104, 'duck'], [18, 116, 'duck'], [-28, 118, 'lily'], [26, 100, 'lily']] },
-    { name: '사탕 나무 숲', par: 4, len: 275, wind: [-1, .5], hole: [14, 250], green: [14, 250, 14], slope: [-.2, .1], sticker: '🍭', bg: 'flower', obs: [[5, 108, 'mush'], [-15, 192, 'mill']],
-      fair: [[0, 0, 12], [0, 25, 15], [0, 50, 16], [0, 75, 16], [2, 100, 16], [6, 125, 15], [10, 150, 15], [12, 180, 15], [13, 210, 15], [14, 232, 14]], sand: [[1, 236, 6, 4]], water: [],
-      bridge: [], trees: [[-34, 130, 6, 'candy'], [-24, 145, 6, 'candy'], [-14, 158, 5, 'candy'], [-6, 172, 5, 'candy'], [34, 120, 6, 'candy'], [36, 160, 6, 'candy'], [32, 200, 6, 'candy'], [-20, 220, 6, 'candy'], [-28, 60, 5, 'candy'], [30, 50, 5, 'candy']],
-      deco: [[-22, 30, 'candy'], [24, 85, 'candy'], [-30, 190, 'candy']] },
-    { name: '구름 섬', par: 3, len: 175, wind: [.8, 0], hole: [0, 148], green: [0, 148, 16], slope: [0, .15], sticker: '☁️', sky: true, bg: 'field', obs: [[0, 92, 'tramp']],
-      fair: [[0, 0, 12], [0, 18, 13], [0, 34, 12], [0, 152, 20]], sand: [], water: [], bridge: [],
-      trees: [], deco: [[-24, 70, 'rainbow'], [22, 100, 'star'], [-20, 120, 'star']] },
-    { name: '무지개 성', par: 5, len: 405, wind: [.6, -.6], hole: [0, 380], green: [0, 380, 15], slope: [.15, -.15], sticker: '🏰', bg: 'beach', obs: [[14, 150, 'mill'], [-5, 262, 'mush'], [3, 318, 'tramp']],
-      fair: [[0, 0, 12], [0, 25, 15], [0, 50, 16], [0, 75, 16], [-2, 100, 16], [-6, 125, 16], [-9, 150, 16], [-10, 175, 16], [-10, 200, 16], [-8, 225, 16], [-5, 250, 16], [-2, 275, 16], [0, 300, 16], [0, 325, 16], [0, 350, 15]],
-      sand: [[-13, 362, 6, 4], [13, 368, 6, 4]], water: [[22, 200, 14, 30]], bridge: [],
-      trees: [[-34, 60, 5, 'pine'], [30, 90, 5, 'round'], [-36, 180, 6, 'pine'], [34, 280, 5, 'round'], [-30, 300, 5, 'pine']],
-      deco: [[0, 404, 'castle'], [-26, 240, 'flower'], [24, 320, 'flower']] }
+    { name: '꽃밭 언덕', par: 3, len: 175, wind: [0, 0], hole: [0, 140], green: [0, 140, 14], slope: [0, 0], sticker: '🌸', bg: 'flower', obs: [[-7, 78, 'mush']],
+      fair: cgPath([[0, 0], [0, 124]]), sand: [[-15, 128, 5, 3.5]], water: [], bridge: [], trees: cgTrees(175, ['round', 'pine']),
+      deco: [[-22, 18, 'flower'], [24, 34, 'flower'], [-25, 70, 'flower'], [23, 104, 'flower'], [-20, 150, 'flower']] },
+    { name: '딸기밭 길', par: 4, len: 300, wind: [1.2, 0], hole: [14, 270], green: [14, 270, 14], slope: [.25, 0], sticker: '🍓', bg: 'field', obs: [[4, 112, 'tramp']],
+      fair: cgPath([[0, 0], [0, 130], [8, 200], [14, 254]]), sand: [[26, 196, 7, 4], [2, 258, 5, 3.5]], water: [], bridge: [], trees: cgTrees(300, ['round', 'pine', 'round']),
+      deco: [[-22, 30, 'berry'], [-26, 90, 'berry'], [26, 40, 'berry'], [28, 130, 'berry'], [-16, 210, 'berry'], [-24, 250, 'berry']] },
+    { name: '퐁당 연못 다리', par: 4, len: 320, wind: [0, -.8], hole: [-6, 292], green: [-6, 292, 14], slope: [0, -.2], sticker: '🦆', bg: 'beach', obs: [[18, 60, 'mill'], [-3, 205, 'tramp']],
+      fair: [...cgPath([[0, 0], [0, 92]]), ...cgPath([[-2, 176], [-6, 276]]).slice(1)], sand: [[8, 280, 6, 4]], water: [[0, 134, 42, 28]], bridge: [[-4, 104, 4, 166]], trees: cgTrees(320, ['pine', 'round']),
+      deco: [[-20, 128, 'duck'], [18, 140, 'duck'], [-28, 144, 'lily'], [26, 124, 'lily']] },
+    { name: '사탕 나무 숲', par: 5, len: 450, wind: [-1, .5], hole: [14, 420], green: [14, 420, 14], slope: [-.2, .1], sticker: '🍭', bg: 'flower', obs: [[5, 150, 'mush'], [-16, 300, 'mill']],
+      fair: cgPath([[0, 0], [0, 120], [10, 220], [14, 320], [14, 404]]), sand: [[1, 406, 6, 4], [26, 236, 6, 4]], water: [], bridge: [], trees: cgTrees(450, ['candy'], 36, 32),
+      deco: [[-22, 30, 'candy'], [24, 85, 'candy'], [-30, 190, 'candy'], [30, 300, 'candy'], [-20, 380, 'candy']] },
+    { name: '구름 섬', par: 3, len: 185, wind: [.8, 0], hole: [0, 156], green: [0, 156, 16], slope: [0, .15], sticker: '☁️', sky: true, bg: 'field', obs: [[0, 98, 'tramp']],
+      fair: [[0, 0, 12], [0, 18, 13], [0, 34, 12], [0, 160, 20]], sand: [], water: [], bridge: [],
+      trees: [], deco: [[-24, 76, 'rainbow'], [22, 108, 'star'], [-20, 128, 'star']] },
+    { name: '무지개 성', par: 5, len: 470, wind: [.6, -.6], hole: [0, 440], green: [0, 440, 15], slope: [.15, -.15], sticker: '🏰', bg: 'beach', obs: [[14, 160, 'mill'], [-5, 300, 'mush'], [3, 380, 'tramp']],
+      fair: cgPath([[0, 0], [0, 100], [-10, 200], [-8, 280], [0, 350], [0, 424]]), sand: [[-14, 424, 6, 4], [14, 430, 6, 4]], water: [[22, 224, 14, 30]], bridge: [], trees: cgTrees(440, ['pine', 'round']),
+      deco: [[0, 466, 'castle'], [-26, 240, 'flower'], [24, 330, 'flower'], [-24, 120, 'flower']] },
+    { name: '풍차 언덕', par: 4, len: 330, wind: [-.8, 0], hole: [-10, 300], green: [-10, 300, 14], slope: [-.15, 0], sticker: '🌬️', bg: 'field', obs: [[18, 118, 'mill'], [-24, 196, 'mill'], [2, 172, 'tramp']],
+      fair: cgPath([[0, 0], [0, 150], [-6, 230], [-10, 284]]), sand: [[-24, 266, 6, 4], [8, 236, 6, 3.5]], water: [], bridge: [], trees: cgTrees(330, ['round', 'pine']),
+      deco: [[22, 40, 'flower'], [-24, 90, 'flower'], [24, 250, 'flower']] },
+    { name: '조개 해변', par: 3, len: 195, wind: [0, .6], hole: [6, 162], green: [6, 162, 14], slope: [.1, 0], sticker: '🐚', bg: 'beach', obs: [[10, 84, 'mush']],
+      fair: cgPath([[0, 0], [3, 60], [6, 146]]), sand: [[-10, 150, 6, 4], [20, 156, 5, 4], [-2, 104, 8, 4]], water: [[-34, 110, 9, 40]], bridge: [], trees: cgTrees(195, ['pine']),
+      deco: [[-22, 40, 'duck'], [24, 120, 'flower']] },
+    { name: '꿈꾸는 꽃길', par: 5, len: 490, wind: [.5, -.5], hole: [0, 462], green: [0, 462, 15], slope: [.1, .1], sticker: '👑', bg: 'flower', obs: [[-3, 186, 'tramp'], [-22, 250, 'mill'], [4, 384, 'mush']],
+      fair: cgPath([[0, 0], [-6, 120], [6, 240], [-4, 340], [0, 446]]), sand: [[-13, 448, 6, 4], [13, 452, 6, 4]], water: [[20, 300, 12, 20]], bridge: [], trees: cgTrees(470, ['round', 'pine', 'round']),
+      deco: [[-22, 30, 'flower'], [24, 80, 'flower'], [-26, 160, 'flower'], [26, 210, 'flower'], [-24, 300, 'flower'], [24, 380, 'flower'], [0, 488, 'castle']] }
   ];
   // bg: 옆에서 볼 때 뒤 배경 (꽃밭 · 들판 · 노을 바닷가)  obs: 장애물 [x, y, 종류] — tramp 구름 점프대 · mush 통통 버섯(공을 더 보내 줘요) · mill 풍차(맞으면 옆으로 콩)
-  CG_HOLES.forEach(h => { h.green[2] = Math.round(h.green[2] * 1.25); }); // 그린을 25% 넓게: 올리기 쉽고 퍼팅 화면도 넉넉해요
+  CG_HOLES.forEach(h => { h.green[2] = Math.round(h.green[2] * 1.25); });
+  CG_HOLES.forEach(h => { h.trees = h.trees.filter(t => !h.water.some(e => ((t[0] - e[0]) / (e[2] + 5)) ** 2 + ((t[1] - e[1]) / (e[3] + 5)) ** 2 <= 1) && Math.hypot(t[0] - h.green[0], t[1] - h.green[1]) > h.green[2] + 6); }); // 물 · 그린 위 나무는 빼요 // 그린을 25% 넓게: 올리기 쉽고 퍼팅 화면도 넉넉해요
   const CG_CLUBS = {
     driver: { name: '드라이버', icon: '🏌️', max: 200, ang: 16, roll: .32, accT: 1.05 },
     iron: { name: '아이언', icon: '⛳', max: 150, ang: 32, roll: .16, accT: 1.4 },
@@ -2363,20 +2378,20 @@ ${[[260, 150], [330, 200], [230, 250], [370, 270]].map(([x, y]) => `<path d="M${
       const stk = CG_HOLES.map((h, i) => `<span class="cg-stk${S.cg.stk[i] ? '' : ' no'}">${S.cg.stk[i] ? h.sticker : '?'}</span>`).join('');
       const c = gameCard(`<div style="font-size:1.2rem;font-weight:800">☁️ 뭉게구름 골프장</div><div style="margin:6px 0 4px;color:#8A7668">규나가 쳐요! 친구들은 옆에서 응원해요 📣</div>
 <div style="margin-top:8px;font-weight:700;color:#6B3A4A">골프 스티커</div><div class="cg-stks">${stk}</div>`,
-        [['🌸 앞 코스 (1~3홀)', () => { round = 0; total = 0; startHole(0); }], [S.cg.front ? '🏰 뒤 코스 (4~6홀)' : '🔒 뒤 코스 (앞 코스 끝내면)', () => { if (!S.cg.front) { G_.sfx('fail'); gameMsg('앞 코스를 먼저 끝내 봐요! 🌸'); pickCard(); return; } round = 1; total = 0; startHole(3); }, 'sub']]);
+        [['⛳ 9홀 시작 (파 ' + CG_HOLES.reduce((a, h) => a + h.par, 0) + ')', () => { round = 0; total = 0; startHole(0); }]]);
     }
     function holeDone(sunk) {
       st = 'card'; buttons(); const h = H(), d = strokes - h.par;
       const want = !sunk ? 3 : strokes === 1 ? 20 : d <= -2 ? 15 : d === -1 ? 12 : d === 0 ? 8 : 5, give = mgGold(want);
       total += strokes; let got = false;
       if (sunk && d <= 0 && !S.cg.stk[hi]) { S.cg.stk[hi] = 1; got = true; }
-      const last = hi % 3 === 2; if (last && round === 0 && !S.cg.front) S.cg.front = true;
+      const last = hi === CG_HOLES.length - 1, parSum = CG_HOLES.reduce((a, h) => a + h.par, 0);
       persist();
       const title = !sunk ? '괜찮아요! 다음 홀로 가요 😊' : strokes === 1 ? '🌟 홀인원!!' : d <= -2 ? '🦅 이글! 대단해요!' : d === -1 ? '🐦 버디!' : d === 0 ? '⛳ 파! 잘했어요' : `⛳ 들어갔어요! ${strokes}타`;
       if (sunk) { G_.sfx(d <= 0 ? 'jackpot' : 'win'); G_.fireworks(d <= 0); gallery('in'); }
       setTimeout(() => {
         if (!wrap) return;
-        gameCard(`<div style="font-size:1.3rem;font-weight:800">${title}</div><div style="margin-top:4px;color:#8A7668">${hi + 1}번 홀 · ${strokes}타 (기준 ${h.par})</div>${got ? `<div class="cg-new">${h.sticker} 골프 스티커를 받았어요!</div>` : ''}<div style="margin-top:6px;font-weight:700;color:#9A6A2A">${goldText(give, want)}</div>${last ? `<div style="margin-top:6px">🏆 ${round ? '뒤' : '앞'} 코스 끝! 모두 ${total}타${round === 0 ? ' · 뒤 코스가 열렸어요 🏰' : ''}</div>` : ''}`,
+        gameCard(`<div style="font-size:1.3rem;font-weight:800">${title}</div><div style="margin-top:4px;color:#8A7668">${hi + 1}번 홀 · ${strokes}타 (기준 ${h.par})</div>${got ? `<div class="cg-new">${h.sticker} 골프 스티커를 받았어요!</div>` : ''}<div style="margin-top:6px;font-weight:700;color:#9A6A2A">${goldText(give, want)}</div>${last ? `<div style="margin-top:6px">🏆 9홀 끝! 모두 ${total}타 (기준 ${parSum}타${total - parSum ? `, ${total > parSum ? '+' : ''}${total - parSum}` : ''})</div>` : ''}`,
           last ? [['🏠 처음 화면', () => pickCard()]] : [[`다음 ${hi + 2}번 홀 ▶`, () => startHole(hi + 1)]]);
       }, sunk ? 900 : 300);
     }
@@ -2414,7 +2429,7 @@ ${[[260, 150], [330, 200], [230, 250], [370, 270]].map(([x, y]) => `<path d="M${
     }
     function afterStop() {
       chaseCam = false;
-      if (strokes >= 9) return holeDone(false);
+      if (strokes >= H().par + 5) return holeDone(false); // 너무 오래 걸리면 다음 홀로
       autoClub(); defTarget(); st = 'aim'; fitAim(true); buttons();
       if (club === 'putter') say('그린이에요! 공을 뒤로 당겼다 놓아요. 점선 끝을 구멍에 맞춰요 🟢', 2600);
     }
