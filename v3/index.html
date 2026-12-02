@@ -7,7 +7,7 @@
   --font:"Jua","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;color-scheme:light}
 html,body{height:100%}
 body{background:var(--bg);color:var(--ink);font-family:var(--font);background-image:radial-gradient(var(--dot) 2px,transparent 2.5px);background-size:28px 28px}
-.app{height:100%;box-sizing:border-box;display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);grid-template-rows:minmax(0,1fr) auto;gap:10px;
+.app{position:relative;height:100%;box-sizing:border-box;display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);grid-template-rows:minmax(0,1fr) auto;gap:10px;
   padding-block:10px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));max-width:1100px;margin:0 auto}
 .stage{display:flex;align-items:flex-end;justify-content:center;min-height:0;position:relative}
 .stage::after{content:"";position:absolute;bottom:2%;left:50%;width:46%;height:5%;transform:translateX(-50%);border-radius:50%;background:rgba(59,44,63,.12);z-index:0}
@@ -46,16 +46,16 @@ body{background:var(--bg);color:var(--ink);font-family:var(--font);background-im
 .grp.wear{background:var(--wear)}.panel.g-wear{background:var(--wearSoft)}
 .done{position:absolute;left:8px;top:8px;z-index:2;width:58px;height:58px;border-radius:50%;border:3px solid var(--ink);background:#7ed07a;cursor:pointer;display:grid;place-items:center}
 .done::after{content:"";width:14px;height:26px;border:solid #fff;border-width:0 7px 7px 0;transform:translateY(-3px) rotate(45deg)}
-.fin{position:fixed;inset:0;z-index:5;background:rgba(230,242,248,.96);display:none;place-items:center}
-.fin.on{display:grid}.fin canvas{max-height:78vh;max-width:90vw}
+.fin{position:absolute;inset:0;border-radius:inherit;z-index:5;background:rgba(230,242,248,.96);display:none;place-items:center}
+.fin.on{display:grid}.fin canvas{position:absolute;left:5%;top:7%;width:90%;height:86%;object-fit:contain}
 .fin .back{position:absolute;left:16px;top:16px;width:58px;height:58px;border-radius:50%;border:3px solid var(--ink);background:#fff;cursor:pointer;font-size:30px;line-height:1;color:var(--ink)}
 </style>
 <div class="app">
   <div class="stage"><button class="done" id="done" type="button" aria-label="완성"></button><canvas id="view" aria-label="규나"></canvas></div>
   <div class="panel" id="panel"><div class="grid" id="grid"></div><div class="slide" id="slideBox"><input type="range" id="tone" min="-40" max="40" value="0" aria-label="밝기 조절"></div></div>
   <div class="tabs" id="tabs"></div>
+  <div class="fin" id="fin"><button class="back" id="back" type="button" aria-label="다시 꾸미기">&#8592;</button><canvas id="finView" aria-label="완성된 캐릭터"></canvas></div>
 </div>
-<div class="fin" id="fin"><button class="back" id="back" type="button" aria-label="다시 꾸미기">&#8592;</button><canvas id="finView" aria-label="완성된 캐릭터"></canvas></div>
 <script>// 버전3: PNG 그림의 피부색·머리색만 바꿔 칠하기 (그림은 그대로, SVG 그림 없음)
 // 원리: 각 픽셀이 "기준색 × 밝기"에 가까우면 그 칸으로 보고, 새 색 × 같은 밝기로 바꾼다.
 //       그래서 외곽선 옆 흐린 가장자리·진한 부분도 자연스럽게 따라 바뀐다.
