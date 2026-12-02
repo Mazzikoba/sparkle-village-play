@@ -52,7 +52,8 @@ const SFX = (() => {
     jackpot: seq([523, 659, 784, 1046, 1318, 1568], .22, 'triangle', .16, .07),
     fail: [[330, .14, 'sine', .1], [260, .2, 'sine', .1, .12]],
     ding: [[784, .16, 'sine', .14], [659, .28, 'sine', .14, .14]],
-    pet: [[740, .07, 'sine', .13], [988, .11, 'sine', .12, .06]]
+    pet: [[740, .07, 'sine', .13], [988, .11, 'sine', .12, .06]],
+    whoosh: seq([988, 880, 784, 659, 587, 523, 440], .1, 'sine', .11, .07) // 슝~ (미끄럼틀)
   };
   return {
     mute(m) { muted = m; },
@@ -514,9 +515,9 @@ body.dv-r90 #toast{left:auto;right:84px;top:50%;transform:translate(50%,-50%) ro
       svg: () => sv(124, 112, `<rect x="8" y="8" width="5" height="100" fill="#B9A8D8"/><rect x="111" y="8" width="5" height="100" fill="#B9A8D8"/><rect x="4" y="8" width="116" height="5" rx="2" fill="#B9A8D8"/><rect x="2" y="104" width="22" height="6" rx="3" fill="#B9A8D8"/><rect x="100" y="104" width="22" height="6" rx="3" fill="#B9A8D8"/>${['#FF8FB1', '#8EC5FF', '#FFD36E', '#8EE0B5'].map((c, i) => `<path d="M${30 + i * 22} 12v6M${20 + i * 22} 30L${26 + i * 22} 20H${34 + i * 22}L${40 + i * 22} 30L${44 + i * 22} 70H${16 + i * 22}Z" fill="${c}" stroke="#8A7A9A" stroke-width="1.5" stroke-linejoin="round"/>`).join('')}`),
       tap: o => anim(o, 'dv-wiggle') },
     slide: { name: '미끄럼틀', w: 156, h: 124, seats: [{ dx: -42, dy: -86, pose: 'sit' }],
-      artSeats: [{ dx: 29, dy: -100, pose: 'sit' }], artLadder: 50, artSlideX: -74, // 그림 미끄럼틀: 오른쪽 계단으로 올라가서 왼쪽으로 슝
+      artSeats: [{ dx: 29, dy: -100, pose: 'sit' }], artSlideX: -74, // 그림 미끄럼틀: 꼭대기에 앉았다가 왼쪽으로 한 번 슝
       svg: () => sv(156, 124, `<rect x="14" y="34" width="6" height="90" fill="#8EC5FF"/><rect x="40" y="34" width="6" height="90" fill="#8EC5FF"/>${[48, 66, 84, 102].map(y => `<rect x="18" y="${y}" width="24" height="4" fill="#B5DAFF"/>`).join('')}<rect x="10" y="30" width="40" height="8" rx="4" fill="#FF8FB1"/><path d="M46 34Q100 50 150 116L150 124H138Q96 64 46 46Z" fill="#FFD36E" stroke="#F0B43A" stroke-width="2"/>`),
-      onSeat: (c, h) => T.slide._art ? climbSlide(c, h) : setTimeout(() => slideDown(c, h), 350) },
+      onSeat: (c, h) => setTimeout(() => slideDown(c, h), 450) },
     swing: { name: '그네', w: 104, h: 132, seats: [{ dx: 0, dy: -30, pose: 'sit' }],
       svg: () => sv(104, 132, `<path d="M8 130L20 6M96 130L84 6" stroke="#FF8FB1" stroke-width="7" stroke-linecap="round"/><rect x="14" y="2" width="76" height="9" rx="4" fill="#FF7AA2"/><path d="M34 10V96M70 10V96" stroke="#9A7B6B" stroke-width="2.5"/><rect x="26" y="94" width="52" height="9" rx="4" fill="#C9A07A"/>`),
       onSeat: c => { setTimeout(() => { const el = els[c.id]; if (el) { animEl(el, 'dv-sway'); G_.sfx('pet'); } }, 60); } },
@@ -1454,7 +1455,7 @@ ${[['#FFB3D1', '#FFD6E7', 36], ['#4B3D9C', '#6B5BC4', 70], ['#9EE6C4', '#C9F2DE'
     const d = def(o), layer = d ? d.layer : null;
     const s = layer === 'wall' ? 1 : .8 + .4 * clamp((o.y - floorY()) / (1 - floorY()), 0, 1);
     const z = layer === 'rug' ? 4 : layer === 'wall' ? 2 : 10 + Math.round(o.y * 1000) * 4;
-    return { px: o.x * WW, py: o.y * H, s, z, pose: 'stand' };
+    return { px: o.x * WW, py: o.y * H, s, z, pose: o._sl ? 'sit' : 'stand' }; // _sl: 미끄럼틀 타고 내려오는 중(앉은 채로)
   }
   const widthOf = o => isChar(o) ? getDef(o.cid).size : def(o).w;
   const ridesOn = (o, hostId) => { let h = o.on, guard = 0; while (h && guard++ < 400) { if (h === hostId) return true; const x = byId(h); h = x && x.on; } return false; };
@@ -1543,22 +1544,15 @@ ${[['#FFB3D1', '#FFD6E7', 36], ['#4B3D9C', '#6B5BC4', 70], ['#9EE6C4', '#C9F2DE'
     ['', '~'].forEach(k => { if (els[o.id + k]) { els[o.id + k].remove(); delete els[o.id + k]; } });
     persist();
   }
-  // 그림 미끄럼틀: 계단 밑으로 가서 → 계단을 올라 꼭대기에 앉고 → 반대쪽(왼쪽)으로 슝
-  function climbSlide(c, h) {
-    const el = els[c.id]; if (!el) return;
-    const hp = posOf(h), room = cur;
-    c.on = null; c.x = (hp.px + def(h).artLadder * U * hp.s) / WW; c.y = clamp(hp.py / H, floorY() + .04, .98);
-    el.classList.add('slide'); layout(); G_.sfx('pickup');
-    setTimeout(() => { if (cur !== room || !S.chars[c.id] || c.on || !byId(h.id)) return el.classList.remove('slide'); c.on = h.id; c.slot = 0; layout(); G_.sfx('tick'); }, 950);
-    setTimeout(() => { el.classList.remove('slide'); if (cur === room && c.on === h.id) slideDown(c, h); }, 2250);
-  }
   function slideDown(c, h) {
     if (c.on !== h.id || !els[c.id]) return;
-    const hp = posOf(h), el = els[c.id];
+    const hp = posOf(h), el = els[c.id], sp = posOf(c), room = cur;
     const ex = def(h)._art && def(h).artSlideX != null ? def(h).artSlideX : 76;
-    c.on = null; c.x = (hp.px + ex * U * hp.s) / WW; c.y = clamp(hp.py / H + .02, floorY() + .04, .98); c.face = 'happy';
-    el.classList.add('slide'); layout(); G_.sfx('magic');
-    setTimeout(() => { el.classList.remove('slide'); fxAt(c, '🎉'); layout(); persist(); }, 950);
+    c.on = null; c._sl = 1; c.x = (hp.px + ex * U * hp.s) / WW; c.y = clamp(hp.py / H + .02, floorY() + .04, .98); c.face = 'happy';
+    el.classList.add('slide'); layout(); G_.sfx('whoosh');
+    const tx = c.x * WW, ty = c.y * H; // 내려오는 길에 💨 바람
+    [120, 380, 640].forEach((t, i) => setTimeout(() => { if (cur === room) { const k = (i + 1) / 4; fxWorld(sp.px + (tx - sp.px) * k + 18 * U, sp.py + (ty - sp.py) * k - 20 * U, '💨'); } }, t));
+    setTimeout(() => { delete c._sl; el.classList.remove('slide'); if (cur === room) { fxAt(c, '🎉'); layout(); } persist(); }, 950);
   }
 
   // ---------- 끌기 · 화면 밀기 ----------
@@ -2135,17 +2129,40 @@ ${props}
       st = 'wait'; draw(); setBtn('기다려요… 찌가 흔들리면 눌러요', false, false);
       later(() => { ripple(bob); }, 700);
       later(() => {
-        st = 'bite'; hooked = pickFish(); draw(); setBtn('지금 당겨요! 🎣', true); G_.sfx('tick'); ripple(bob); if (hooked.r >= 3) setTimeout(() => ripple(bob), 150); vib([40, 60, 80, 110][hooked.r - 1]);
-        later(() => { if (st !== 'bite') return; st = 'idle'; bob = null; draw(); setBtn('🎣 다시 던지기'); gameMsg('앗, 물고기가 도망갔어요! 다시 던져 봐요 🐟'); G_.sfx('fail'); }, 1600);
+        st = 'bite'; hooked = pickFish(); draw(); setBtn('초록칸에서 톡! 🎣', true); G_.sfx('tick'); ripple(bob); if (hooked.r >= 3) setTimeout(() => ripple(bob), 150); vib([40, 60, 80, 110][hooked.r - 1]);
+        startGauge();
+        later(() => { if (st === 'bite') escape(); }, 8000);
       }, 1300 + Math.random() * 2400);
+    }
+    // 물었을 때 게이지: 바늘이 왔다 갔다, 초록칸에서 누르면 잡아요 (희귀할수록 칸이 좁고 바늘이 빨라요)
+    let gz = null;
+    const needle = () => { const k = ((performance.now() - gz.t0) % gz.per) / gz.per; return .5 - .5 * Math.cos(k * 2 * Math.PI); };
+    function startGauge() {
+      endGauge(); const r = hooked.r;
+      gz = { w: [.3, .22, .15, .1][r - 1], per: [1500, 1200, 950, 750][r - 1], t0: performance.now(), miss: 0 };
+      gz.c = gz.w / 2 + .08 + Math.random() * (1 - gz.w - .16);
+      const g = document.createElement('div'); g.className = 'f-gauge r' + r;
+      g.innerHTML = `<div class="f-gbar"><i class="f-gz" style="left:${(gz.c - gz.w / 2) * 100}%;width:${gz.w * 100}%"></i><i class="f-gc" style="left:${gz.c * 100}%"></i><b class="f-gn"></b></div><span>${'★'.repeat(r)} 바늘이 초록칸에 오면 톡!</span>`;
+      body.appendChild(g); gz.el = g;
+      const tick = () => { if (!gz) return; g.querySelector('.f-gn').style.left = needle() * 100 + '%'; gz.raf = requestAnimationFrame(tick); }; tick();
+    }
+    function endGauge() { if (!gz) return; cancelAnimationFrame(gz.raf); gz.el.remove(); gz = null; }
+    function escape() { endGauge(); st = 'idle'; bob = null; draw(); setBtn('🎣 다시 던지기'); gameMsg('앗, 물고기가 도망갔어요! 다시 던져 봐요 🐟'); G_.sfx('fail'); }
+    function judge() {
+      const d = Math.abs(needle() - gz.c);
+      if (d <= gz.w / 2) { const perfect = d <= gz.w * .12; endGauge(); reel(perfect); return; }
+      gz.miss++; gz.el.classList.remove('bad'); void gz.el.offsetWidth; gz.el.classList.add('bad'); vib(30);
+      if (gz.miss >= 2) { escape(); return; }
+      G_.sfx('tick'); gameMsg('아깝다! 한 번 더 할 수 있어요 💪', 1400);
     }
     const vib = p => { if (S.vib === false) return; try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
     let hooked = null;
     // 잡았을 때 효과: 별이 많을수록 화려하게 (화면 · 진동 · 소리)
-    function catchFx(f) {
+    function catchFx(f, perfect) {
       const r = f.r, lay = document.createElement('div'); lay.className = 'f-fx r' + r; body.appendChild(lay);
       const bits = [8, 14, 24, 40][r - 1], syms = [['💧', '✨'], ['⭐', '✨', '💧'], ['⭐', '🌟', '✨', '💦'], ['🌟', '⭐', '✨', '💖', '🌈', '👑']][r - 1];
       for (let i = 0; i < bits; i++) { const s = document.createElement('span'); s.textContent = syms[i % syms.length]; const a = Math.random() * Math.PI * 2, d = (r * 60 + Math.random() * 90); s.style.setProperty('--dx', Math.cos(a) * d + 'px'); s.style.setProperty('--dy', Math.sin(a) * d - 40 + 'px'); s.style.animationDelay = (Math.random() * (r >= 3 ? .5 : .15)) + 's'; s.style.fontSize = (14 + r * 5 + Math.random() * 8) + 'px'; lay.appendChild(s); }
+      if (perfect) { lay.insertAdjacentHTML('beforeend', '<b class="f-perf">완벽! 🌟</b>'); for (let i = 0; i < 16; i++) { const s = document.createElement('span'); s.textContent = i % 2 ? '⭐' : '🌟'; const a = i / 16 * Math.PI * 2, d = 110 + Math.random() * 40; s.style.setProperty('--dx', Math.cos(a) * d + 'px'); s.style.setProperty('--dy', Math.sin(a) * d + 'px'); s.style.fontSize = '22px'; lay.appendChild(s); } setTimeout(() => tone(FANFARE[2]), r >= 3 ? 900 : 250); }
       if (r >= 2) lay.insertAdjacentHTML('afterbegin', `<div class="f-jump">${fishSVG(f)}</div>`);
       if (r >= 3) lay.insertAdjacentHTML('beforeend', `<b class="f-wow">${r === 4 ? '👑 대박!! 👑' : '와! 희귀한 물고기!'}</b>`);
       if (r === 4) lay.insertAdjacentHTML('beforeend', '<i class="f-flash"></i><svg class="f-rainbow" viewBox="0 0 200 100">' + ['#FF6B6B', '#FFB347', '#FFE45C', '#7BD67B', '#6FB7FF', '#B08CFF'].map((c, i) => `<path d="M${10 + i * 8} 100A${90 - i * 8} ${90 - i * 8} 0 0 1 ${190 - i * 8} 100" stroke="${c}" stroke-width="8" fill="none"/>`).join('') + '</svg>');
@@ -2155,8 +2172,9 @@ ${props}
       if (r === 3) G_.fireworks(false);
       if (r === 4) { G_.fireworks(true); setTimeout(() => G_.fireworks(true), 700); setTimeout(() => clap(), 900); }
     }
-    function reel() {
-      clearAll(); st = 'reel'; setBtn('🎣 영차!', false, true); G_.sfx('magic');
+    let perf = false;
+    function reel(perfect) {
+      perf = !!perfect; clearAll(); st = 'reel'; setBtn('🎣 영차!', false, true); G_.sfx('magic');
       const from = { ...bob }, t0 = performance.now();
       const step = now => { const k = Math.min(1, (now - t0) / 500); bob = { x: from.x + (tip.x + 10 - from.x) * k, y: from.y + (tip.y + 50 - from.y) * k - Math.sin(k * Math.PI) * 40 }; draw(); if (k < 1) raf = requestAnimationFrame(step); else caught(); };
       raf = requestAnimationFrame(step);
@@ -2166,7 +2184,7 @@ ${props}
       S.fish[f.id] = (S.fish[f.id] || 0) + 1;
       const want = f.g + (first ? 3 : 0), give = mgGold(want);
       st = 'show'; bob = null; draw(); setBtn('🎉', false, true);
-      catchFx(f);
+      catchFx(f, perf);
       later(() => { st = 'idle'; setBtn('🎣 다시 던지기'); gameCard(`<div class="f-big">${fishSVG(f)}</div><div style="font-size:1.25rem;font-weight:800">${f.name}</div><div style="color:#E0A800;font-size:1.1rem">${'★'.repeat(f.r)}${'☆'.repeat(4 - f.r)}</div>${first ? '<div class="f-new">📖 새로 찾았어요! 도감에 넣었어요</div>' : `<div style="color:#8A7668">지금까지 ${S.fish[f.id]}마리 잡았어요</div>`}<div style="margin-top:6px;font-weight:700;color:#9A6A2A">${goldText(give, want)}</div>`,
         [['🎣 또 낚기', () => cast()], ['📖 도감', () => dex(), 'sub'], ['✓ 확인', null, 'ok']]); }, [150, 450, 1300, 2100][f.r - 1]);
       updDex(); persist();
@@ -2179,7 +2197,7 @@ ${props}
     function act() {
       if (st === 'idle') cast();
       else if (st === 'wait') { gameMsg('아직이에요! 찌가 쏙쏙 흔들릴 때 눌러요 👀'); G_.sfx('tick'); }
-      else if (st === 'bite') reel();
+      else if (st === 'bite') judge();
     }
     return {
       start(b, wrap) {
@@ -2205,12 +2223,20 @@ ${[[260, 150], [330, 200], [230, 250], [370, 270]].map(([x, y]) => `<path d="M${
         const ex = wrap.querySelector('.g-extra'); ex.innerHTML = '<button class="f-vib"></button><button class="f-dexbtn"></button>'; ex.querySelector('.f-dexbtn').onclick = () => { G_.sfx('pickup'); dex(); }; updDex();
         const vb = ex.querySelector('.f-vib'), vt = () => vb.textContent = S.vib === false ? '📴 진동 끔' : '📳 진동 켬'; vt();
         vb.onclick = () => { S.vib = S.vib === false; vt(); persist(); G_.sfx('tick'); if (S.vib) vib(40); };
-        draw(); gameMsg('🎣 던지기를 누르고, 찌가 흔들리면 톡! 눌러요', 2600);
+        draw(); gameMsg('🎣 던지기 → 물면 바늘이 초록칸에 올 때 톡!', 2600);
       },
-      stop() { clearAll(); st = 'idle'; }
+      stop() { clearAll(); endGauge(); st = 'idle'; }
     };
   })();
   EXTRA_CSS.push(`
+.dv-game .f-gauge{position:absolute;left:50%;top:22%;transform:translateX(-50%);width:min(78%,420px);background:rgba(255,255,255,.92);border-radius:18px;padding:10px 14px 8px;box-shadow:0 4px 0 rgba(0,0,0,.12);z-index:5;text-align:center;font-weight:700;color:#6B3A4A;font-size:.85rem;pointer-events:none}
+.dv-game .f-gbar{position:relative;height:28px;border-radius:14px;background:#FFD6DE;overflow:hidden;margin-bottom:5px;border:3px solid #fff;box-shadow:inset 0 0 0 2px #F3B6C4}
+.dv-game .f-gz{position:absolute;top:0;bottom:0;background:#7BD67B}
+.dv-game .f-gc{position:absolute;top:0;bottom:0;width:3px;margin-left:-1.5px;background:#FFE45C}
+.dv-game .f-gn{position:absolute;top:-4px;bottom:-4px;width:8px;margin-left:-4px;background:#3B2A22;border-radius:4px;box-shadow:0 0 0 2px #fff}
+.dv-game .f-gauge.bad .f-gbar{animation:fBad .35s}
+@keyframes fBad{25%{transform:translateX(-8px);background:#FF8F8F}75%{transform:translateX(8px);background:#FF8F8F}}
+.dv-game .f-perf{position:absolute;left:50%;top:28%;transform:translateX(-50%);font-size:2rem;font-weight:900;color:#FFE45C;-webkit-text-stroke:2px #E08A20;text-shadow:0 3px 0 #C27803;white-space:nowrap;animation:fWow .4s ease-out 5 alternate}
 .dv-game .f-svg{position:absolute;inset:0;width:100%;height:100%;overflow:hidden}
 .f-bobin.bob{animation:fBob 1.2s ease-in-out infinite}
 @keyframes fBob{50%{transform:translateY(3px)}}
@@ -2317,7 +2343,7 @@ ${[[260, 150], [330, 200], [230, 250], [370, 270]].map(([x, y]) => `<path d="M${
 <div class="cg-kids">${kids.map(d => `<button class="cg-kid${d.id === S.cg.who ? ' on' : ''}" data-k="${d.id}">${charSVG({ cid: d.id, face: 'happy' }, 'stand')}<b>${d.name}</b></button>`).join('')}</div>
 <div style="margin-top:8px;font-weight:700;color:#6B3A4A">골프 스티커</div><div class="cg-stks">${stk}</div>`,
         [['🌸 앞 코스 (1~3홀)', () => { round = 0; total = 0; startHole(0); }], [S.cg.front ? '🏰 뒤 코스 (4~6홀)' : '🔒 뒤 코스 (앞 코스 끝내면)', () => { if (!S.cg.front) { G_.sfx('fail'); gameMsg('앞 코스를 먼저 끝내 봐요! 🌸'); pickCard(); return; } round = 1; total = 0; startHole(3); }, 'sub']]);
-      c.querySelectorAll('.cg-kid').forEach(b => b.onclick = ev => { ev.stopPropagation(); S.cg.who = b.dataset.k; persist(); G_.sfx('pet'); c.querySelectorAll('.cg-kid').forEach(x => x.classList.toggle('on', x === b)); });
+      c.querySelectorAll('.cg-kid').forEach(b => b.onclick = ev => { ev.stopPropagation(); S.cg.who = b.dataset.k; persist(); G_.sfx('pet'); buildGallery(); c.querySelectorAll('.cg-kid').forEach(x => x.classList.toggle('on', x === b)); });
     }
     function holeDone(sunk) {
       st = 'card'; buttons(); const h = H(), d = strokes - h.par;
@@ -2327,7 +2353,7 @@ ${[[260, 150], [330, 200], [230, 250], [370, 270]].map(([x, y]) => `<path d="M${
       const last = hi % 3 === 2; if (last && round === 0 && !S.cg.front) S.cg.front = true;
       persist();
       const title = !sunk ? '괜찮아요! 다음 홀로 가요 😊' : strokes === 1 ? '🌟 홀인원!!' : d <= -2 ? '🦅 이글! 대단해요!' : d === -1 ? '🐦 버디!' : d === 0 ? '⛳ 파! 잘했어요' : `⛳ 들어갔어요! ${strokes}타`;
-      if (sunk) { G_.sfx(d <= 0 ? 'jackpot' : 'win'); G_.fireworks(d <= 0); if (d <= 0) cheer(d < 0 ? '최고야! 🎉' : '잘했어! 👏'); }
+      if (sunk) { G_.sfx(d <= 0 ? 'jackpot' : 'win'); G_.fireworks(d <= 0); gallery('in'); }
       setTimeout(() => {
         if (!wrap) return;
         gameCard(`<div style="font-size:1.3rem;font-weight:800">${title}</div><div style="margin-top:4px;color:#8A7668">${hi + 1}번 홀 · ${strokes}타 (기준 ${h.par})</div>${got ? `<div class="cg-new">${h.sticker} 골프 스티커를 받았어요!</div>` : ''}<div style="margin-top:6px;font-weight:700;color:#9A6A2A">${goldText(give, want)}</div>${last ? `<div style="margin-top:6px">🏆 ${round ? '뒤' : '앞'} 코스 끝! 모두 ${total}타${round === 0 ? ' · 뒤 코스가 열렸어요 🏰' : ''}</div>` : ''}`,
@@ -2339,7 +2365,9 @@ ${[[260, 150], [330, 200], [230, 250], [370, 270]].map(([x, y]) => `<path d="M${
       if (club === 'putter') return;
       st = 'shot'; pw = 0; curl = 0; bgCache = null; buttons(); say('큰 공을 아래로 쭉 당겨요! 옆으로 밀면 휘어요', 2200);
     }
-    function startAcc() { st = 'acc'; accT0 = performance.now(); buttons(); G_.sfx('tick'); }
+    function startAcc() { st = 'acc'; accT0 = performance.now(); over = pw > 1.001; buttons(); G_.sfx('tick'); }
+    let over = false; // 100% 넘게(오버파워) 당겼으면 정확도 바늘이 30% 빨라요
+    const accMs = () => CG_CLUBS[club].accT * 1000 / (over ? 1.3 : 1);
     function stopAcc() {
       const e = acc, a = Math.abs(e);
       err = a < .12 ? 0 : a < .3 ? e * .6 : a < .6 ? e * 1.2 : e * 1.8; nice = a < .12;
@@ -2352,15 +2380,15 @@ ${[[260, 150], [330, 200], [230, 250], [370, 270]].map(([x, y]) => `<path d="M${
       dirV = [(tgt[0] - ball[0]) / dd, (tgt[1] - ball[1]) / dd]; nrmV = [dirV[1], -dirV[0]];
       vel = [dirV[0] * v * Math.cos(a), dirV[1] * v * Math.cos(a)]; z = 0; vz = v * Math.sin(a); lat = curl * 4 + err * 4.5;
       prev = [...ball]; strokes++; hitTrees = new Set(); trail = []; st = 'fly'; camK = Math.min(cw, ch) / 70; buttons();
-      if (nice) { say('✨ 나이스 샷! ✨', 1200); tone([[880, .1, 'triangle', .12], [1320, .18, 'sine', .1, .06]]); cheer('나이스 샷!'); }
-      else if (miss) say('앗, 많이 휘었어요!', 1200);
+      if (nice) { tone([[880, .1, 'triangle', .12], [1320, .18, 'sine', .1, .06]]); gallery('nice'); }
+      else if (miss) { say('앗, 많이 휘었어요!', 1200); gallery('miss'); }
     }
     function putt(power, dir) {
       prev = [...ball]; strokes++; const v = power * PMAX; vel = [dir[0] * v, dir[1] * v]; z = 0; vz = 0; trail = []; st = 'roll'; nice = false; G_.sfx('place'); buttons();
     }
     function splash(kind) {
       st = 'wait'; strokes++; G_.sfx('plop'); buttons();
-      say(kind === 'ob' ? '앗, 코스 밖으로 나갔어요! 아까 자리에서 다시 (+1)' : H().sky ? '구름 아래로 퐁! 아까 자리에서 다시 (+1) ☁️' : '퐁당! 물에 빠졌어요 💦 아까 자리에서 다시 (+1)', 2200);
+      gallery('miss'); say(kind === 'ob' ? '앗, 코스 밖으로 나갔어요! 아까 자리에서 다시 (+1)' : H().sky ? '구름 아래로 퐁! 아까 자리에서 다시 (+1) ☁️' : '퐁당! 물에 빠졌어요 💦 아까 자리에서 다시 (+1)', 2200);
       setTimeout(() => { if (!wrap) return; ball = [...prev]; z = 0; afterStop(); }, 1300);
     }
     function afterStop() {
@@ -2555,10 +2583,10 @@ ${[[260, 150], [330, 200], [230, 250], [370, 270]].map(([x, y]) => `<path d="M${
         cx.fillStyle = 'rgba(255,255,255,.75)'; rr(cw * .06, uy - 14, cw * .88, 28, 14); cx.fill();
         cx.font = 'bold 12px sans-serif'; cx.fillStyle = '#7A6A70'; cx.textAlign = 'left'; cx.fillText('↶ 왼쪽으로 휘기', cw * .08, uy + 4); cx.textAlign = 'right'; cx.fillText('오른쪽으로 휘기 ↷', cw * .92, uy + 4);
         if (pull) { cx.strokeStyle = 'rgba(255,255,255,.8)'; cx.lineWidth = 10; cx.lineCap = 'round'; cx.beginPath(); cx.moveTo(ux, uy - ch * .06); cx.lineTo(ux + ox, uy + oy); cx.stroke(); }
-        const g = cx.createRadialGradient(ux + ox - 8, uy + oy - 10, 4, ux + ox, uy + oy, 34); g.addColorStop(0, '#fff'); g.addColorStop(1, pw >= .99 ? '#FFD36E' : '#BFE8FF');
-        cx.fillStyle = g; cx.strokeStyle = pw >= .99 ? '#FFB300' : '#7DB8FF'; cx.lineWidth = 4; cx.beginPath(); cx.arc(ux + ox, uy + oy, 32, 0, 7); cx.fill(); cx.stroke();
+        const g = cx.createRadialGradient(ux + ox - 8, uy + oy - 10, 4, ux + ox, uy + oy, 34); g.addColorStop(0, '#fff'); const red = pw > 1.001 && Math.floor(t / 120) % 2 === 0; g.addColorStop(1, pw > 1.001 ? (red ? '#FF6B6B' : '#FFB3B3') : pw >= .99 ? '#FFD36E' : '#BFE8FF');
+        cx.fillStyle = g; cx.strokeStyle = pw > 1.001 ? '#E0283E' : pw >= .99 ? '#FFB300' : '#7DB8FF'; cx.lineWidth = 4; cx.beginPath(); cx.arc(ux + ox, uy + oy, 32, 0, 7); cx.fill(); cx.stroke();
         cx.fillStyle = '#6B3A4A'; cx.font = 'bold 13px sans-serif'; cx.textAlign = 'center'; cx.fillText(pull ? '' : '⬇ 당겨요', ux, uy + 52);
-        cx.font = 'bold 22px sans-serif'; cx.fillStyle = pw >= .99 ? '#FF9F1C' : '#4A7AB5'; cx.fillText(`힘 ${Math.round(pw * 100)}%`, cw * .72, by - 30);
+        cx.font = 'bold 22px sans-serif'; cx.fillStyle = pw > 1.001 ? (Math.floor(t / 120) % 2 ? '#FF3B5C' : '#B8001F') : pw >= .99 ? '#FF9F1C' : '#4A7AB5'; cx.fillText(`힘 ${Math.round(pw * 100)}%${pw > 1.001 ? ' 🔥' : ''}`, cw * .72, by - 30);
       }
       if (st === 'acc' || st === 'swing') {
         const W_ = cw * .76, x0 = (cw - W_) / 2, y0 = Math.max(116, ch * .23);
@@ -2586,9 +2614,25 @@ ${[[260, 150], [330, 200], [230, 250], [370, 270]].map(([x, y]) => `<path d="M${
       if (msgT > performance.now()) { cx.font = 'bold 14px sans-serif'; const tw = Math.min(cw - 24, cx.measureText(say.t).width + 28); cx.fillStyle = 'rgba(58,40,28,.85)'; rr(cw / 2 - tw / 2, 70, tw, 32, 16); cx.fill(); cx.fillStyle = '#fff'; cx.textAlign = 'center'; cx.fillText(say.t, cw / 2, 91, cw - 36); }
     }
     function say(t, ms = 1800) { say.t = t; msgT = performance.now() + ms; }
-    function cheer(text) { // 다른 친구가 응원해요
-      if (!col) return; const ids = CG_KIDS.filter(id => id !== ((S.cg && S.cg.who) || 'gyuna')), id = rnd(ids), b = document.createElement('div');
-      b.className = 'cg-cheer'; b.innerHTML = `<span>${charSVG({ cid: id, face: 'happy' }, 'stand')}</span><b>${text}</b>`; col.appendChild(b); setTimeout(() => b.remove(), 1700);
+    // 갤러리: 같이 온 친구들이 코스 옆에서 응원해요 (오락실에 나와 있는 친구들, 없으면 기본 친구들)
+    function galleryKids() {
+      const me = (S.cg && S.cg.who) || 'gyuna', here = Object.values(S.chars).filter(c => c.place === cur && c.cid !== me).map(c => c.cid);
+      const ids = [...new Set(here)].slice(0, 4);
+      return ids.length ? ids : CG_KIDS.filter(id => id !== me).slice(0, 3);
+    }
+    function buildGallery() {
+      const g = col.querySelector('.cg-gal'); g.innerHTML = '';
+      galleryKids().forEach((id, i) => { const k = document.createElement('div'); k.className = 'cg-fan ' + (i % 2 ? 'R' : 'L'); k.style.bottom = (215 + Math.floor(i / 2) * 92) + 'px'; k.innerHTML = `<b></b><span>${charSVG({ cid: id, face: 'happy' }, 'stand')}</span>`; g.appendChild(k); });
+    }
+    function gallery(kind) {
+      const g = col && col.querySelector('.cg-gal'); if (!g) return;
+      const lines = { nice: ['나이스샷!', '최고!', '우와~'], miss: ['괜찮아~!', '다시 하면 돼!', '힘내!'], in: ['들어갔다!', '와아!', '대단해!'] }[kind];
+      [...g.children].forEach((k, i) => { setTimeout(() => {
+        k.querySelector('b').textContent = lines[i % lines.length];
+        k.classList.remove('nice', 'miss', 'in'); void k.offsetWidth; k.classList.add(kind);
+        clearTimeout(k._t); k._t = setTimeout(() => k.classList.remove(kind), kind === 'in' ? 2400 : 1600);
+      }, i * 120); });
+      if (kind === 'nice') clap(6); if (kind === 'in') setTimeout(() => clap(12), 300);
     }
     function draw(t) {
       if (!fit()) return; cx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -2606,7 +2650,7 @@ ${[[260, 150], [330, 200], [230, 250], [370, 270]].map(([x, y]) => `<path d="M${
     }
     function loop(t) {
       const dt = 1 / 60 * SPEED;
-      if (st === 'acc') { const T = CG_CLUBS[club].accT * 1000, ph = ((t - accT0) % (T * 2)) / T; acc = ph < 1 ? -1 + ph * 2 : 3 - ph * 2; if (t - accT0 > T * 4) stopAcc(); }
+      if (st === 'acc') { const T = accMs(), ph = ((t - accT0) % (T * 2)) / T; acc = ph < 1 ? -1 + ph * 2 : 3 - ph * 2; if (t - accT0 > T * 4) stopAcc(); }
       if (st === 'fly' || st === 'roll') { step(dt); if (st === 'fly' || st === 'roll') step(dt); }
       draw(t); raf = requestAnimationFrame(loop);
     }
@@ -2629,7 +2673,11 @@ ${[[260, 150], [330, 200], [230, 250], [370, 270]].map(([x, y]) => `<path d="M${
         if (dd > mx) { nx = ball[0] + (nx - ball[0]) / dd * mx; ny = ball[1] + (ny - ball[1]) / dd * mx; }
         if (dd < 5) return; tgt = [nx, ny]; return;
       }
-      if (st === 'shot') { const np = Math.max(0, Math.min(1, (y - drag.sy) / (ch * .2))); if (np >= 1 && pw < 1) { G_.sfx('tick'); } pw = np; curl = Math.max(-1, Math.min(1, (x - drag.sx) / (cw * .3))); }
+      if (st === 'shot') { // 100%에서 한 번 딱 걸리고, 조금 더 당기면 110%까지 (오버파워)
+        const r = Math.max(0, (y - drag.sy) / (ch * .2)), np = r <= 1 ? r : r <= 1.25 ? 1 : Math.min(1.1, 1 + (r - 1.25) * .4);
+        if (np >= 1 && pw < 1) { G_.sfx('tick'); try { navigator.vibrate && S.vib !== false && navigator.vibrate(20); } catch (x) {} }
+        if (np > 1.001 && pw <= 1.001) G_.sfx('pickup');
+        pw = np; curl = Math.max(-1, Math.min(1, (x - drag.sx) / (cw * .3))); }
     }
     function up(e) {
       if (!drag || e.pointerId !== drag.pid) return; const d = drag; drag = null;
@@ -2642,13 +2690,14 @@ ${[[260, 150], [330, 200], [230, 250], [370, 270]].map(([x, y]) => `<path d="M${
       sb.style.display = st === 'aim' && club !== 'putter' ? '' : 'none';
       cb.style.display = st === 'aim' ? '' : 'none'; cb.innerHTML = `<small>클럽</small>${CG_CLUBS[club].icon}<b>${CG_CLUBS[club].name}</b>`;
       bk.style.display = st === 'shot' ? '' : 'none';
+      col.querySelector('.cg-gal').style.display = st === 'pick' ? 'none' : '';
     }
     return {
       portrait: true,
       start(b, w) {
         body = b; wrap = w; lastW = lastH = 0; st = 'pick'; drag = null; bgCache = null;
         body.style.background = '#BFE6FF';
-        body.innerHTML = '<div class="cg-col"><canvas class="cg-cv"></canvas><button class="g-big cg-shot">샷! ⛳</button><button class="cg-club"></button><button class="cg-back">↩ 다시 조준</button></div>';
+        body.innerHTML = '<div class="cg-col"><canvas class="cg-cv"></canvas><button class="g-big cg-shot">샷! ⛳</button><button class="cg-club"></button><button class="cg-back">↩ 다시 조준</button><div class="cg-gal"></div></div>';
         col = body.querySelector('.cg-col'); cv = col.querySelector('canvas'); cx = cv.getContext('2d');
         w.querySelector('.g-extra').innerHTML = '';
         col.querySelector('.cg-shot').onclick = ev => { ev.stopPropagation(); G_.sfx('ding'); toShot(); };
@@ -2658,7 +2707,7 @@ ${[[260, 150], [330, 200], [230, 250], [370, 270]].map(([x, y]) => `<path d="M${
           club = club === 'driver' ? 'iron' : 'driver'; const mx = CG_CLUBS[club].max, dd = D(ball, tgt); if (dd > mx) tgt = [ball[0] + (tgt[0] - ball[0]) / dd * mx, ball[1] + (tgt[1] - ball[1]) / dd * mx]; G_.sfx('tick'); buttons();
         };
         body.addEventListener('pointerdown', down); window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
-        S.cg = S.cg || { who: 'gyuna', front: false, stk: {} }; ball = [0, 0]; tgt = [0, 100]; fit(); pickCard();
+        S.cg = S.cg || { who: 'gyuna', front: false, stk: {} }; ball = [0, 0]; tgt = [0, 100]; fit(); buildGallery(); pickCard();
         window.__dvCloud = () => ({ st, hi, strokes, ball: [...ball], tgt: [...tgt], club, pw, acc, z, hole: [...H().hole] }); // 점검용 (읽기만)
         raf = requestAnimationFrame(loop);
       },
@@ -2679,9 +2728,22 @@ ${[[260, 150], [330, 200], [230, 250], [370, 270]].map(([x, y]) => `<path d="M${
 .dv-game .cg-stk{width:38px;height:38px;border-radius:50%;background:#FFF3C4;border:3px dashed #FFD36E;display:flex;align-items:center;justify-content:center;font-size:1.3rem}
 .dv-game .cg-stk.no{background:#F2EEF0;border-color:#DDD3D8;color:#BBB;font-size:.9rem}
 .dv-game .cg-new{margin-top:6px;background:#FFF0F6;color:#D93B6B;border-radius:12px;padding:5px 10px;font-weight:700}
-.dv-game .cg-cheer{position:absolute;left:10px;bottom:120px;z-index:5;display:flex;align-items:center;gap:4px;background:#fff;border-radius:18px;padding:4px 12px 4px 4px;box-shadow:0 4px 12px rgba(0,0,0,.2);animation:cgCheer 1.7s ease-out forwards;pointer-events:none}
-.dv-game .cg-cheer span svg{width:40px;height:auto}.dv-game .cg-cheer b{color:#D93B6B}
-@keyframes cgCheer{0%{transform:translateX(-120%)}15%,80%{transform:none}100%{transform:translateX(-120%);opacity:0}}
+.dv-game .cg-kid img{width:56px;height:auto}
+.dv-game .cg-gal{position:absolute;inset:0;pointer-events:none;z-index:2}
+.dv-game .cg-fan{position:absolute;width:50px;display:flex;flex-direction:column;align-items:center}
+.dv-game .cg-fan.L{left:4px}.dv-game .cg-fan.R{right:4px}
+.dv-game .cg-fan span{display:block;width:46px;filter:drop-shadow(0 3px 2px rgba(0,0,0,.2))}
+.dv-game .cg-fan span svg,.dv-game .cg-fan span img{width:100%;height:auto;display:block}
+.dv-game .cg-fan b{position:absolute;bottom:100%;white-space:nowrap;background:#fff;color:#D93B6B;font-size:.72rem;border-radius:10px;padding:2px 7px;box-shadow:0 2px 6px rgba(0,0,0,.18);opacity:0;transform:translateY(6px);transition:.2s}
+.dv-game .cg-fan.L b{left:0}.dv-game .cg-fan.R b{right:0}
+.dv-game .cg-fan.nice b,.dv-game .cg-fan.miss b,.dv-game .cg-fan.in b{opacity:1;transform:none}
+.dv-game .cg-fan.miss b{color:#5A8FE0}
+.dv-game .cg-fan.nice span{animation:cgClap .3s ease-in-out 5 alternate}
+.dv-game .cg-fan.miss span{animation:cgNod .4s ease-in-out 3 alternate}
+.dv-game .cg-fan.in span{animation:cgJump .45s ease-out 5}
+@keyframes cgClap{to{transform:scale(1.08,.94) rotate(4deg)}}
+@keyframes cgNod{to{transform:rotate(-6deg)}}
+@keyframes cgJump{40%{transform:translateY(-26px)}70%{transform:translateY(0) scale(1.08,.92)}}
 `);
   // ---------- 미니게임: 콩콩 캐롬 (손가락으로 큰 알을 톡 튕겨서 네 귀퉁이 구멍에 쏙!) ----------
   // 1) 아래 줄에서 큰 알(스트라이커)을 옆으로 밀어 자리를 정해요  2) 화면 아무 데나 누르고 뒤로 당겼다 놓으면 반대쪽으로 슝!
