@@ -2557,8 +2557,9 @@ ${[[260, 150], [330, 200], [230, 250], [370, 270]].map(([x, y]) => `<path d="M${
         if (landFx.k === 'boing') { cx.font = '900 22px sans-serif'; cx.textAlign = 'center'; cx.lineWidth = 4; cx.strokeStyle = '#6B3A4A'; cx.fillStyle = '#FFE45C'; cx.globalAlpha = 1 - u; cx.strokeText('퐁!', x, y - 30 - u * 30); cx.fillText('퐁!', x, y - 30 - u * 30); cx.globalAlpha = 1; }
       }
     }
-    function flag(x, y, k, t) {
-      ell(x, y, 1.5 * k, .95 * k, '#fff'); ell(x, y, 1.2 * k, .7 * k, '#2E3A2E'); const L = Math.max(30, 8 * k), pwd = Math.max(2.5, k * .22); cx.lineCap = 'round'; cx.strokeStyle = '#7A6A70'; cx.lineWidth = pwd + 2; cx.beginPath(); cx.moveTo(x, y); cx.lineTo(x, y - L); cx.stroke(); cx.strokeStyle = '#fff'; cx.lineWidth = pwd; cx.stroke();
+    function flag(x, y, k, t) { flagPole(x, y, k, Math.max(30, 8 * k), t); }
+    function flagPole(x, y, k, L, t, sq = 1) { // sq: 컵을 납작하게 (뒤에서 볼 때)
+      ell(x, y, 1.5 * k, .95 * k * sq, '#fff'); ell(x, y, 1.2 * k, .7 * k * sq, '#2E3A2E'); const pwd = Math.max(2, Math.min(L * .05, k * .22)); cx.lineCap = 'round'; cx.strokeStyle = '#7A6A70'; cx.lineWidth = pwd + 2; cx.beginPath(); cx.moveTo(x, y); cx.lineTo(x, y - L); cx.stroke(); cx.strokeStyle = '#fff'; cx.lineWidth = pwd; cx.stroke();
       const wv = Math.sin(t / 220) * 3; cx.fillStyle = '#FF9FB4'; cx.strokeStyle = '#B85A72'; cx.lineWidth = 1.5; cx.beginPath(); cx.moveTo(x, y - L); cx.quadraticCurveTo(x + L * .3, y - L * .95 + wv, x + L * .5, y - L * .82); cx.lineTo(x, y - L * .66); cx.closePath(); cx.fill(); cx.stroke();
     }
     function drawBall(x, y, zz, k) {
@@ -2621,7 +2622,7 @@ ${[[260, 150], [330, 200], [230, 250], [370, 270]].map(([x, y]) => `<path d="M${
     const PAL = [[[141, 208, 122], [133, 200, 115]], [[108, 195, 95], [98, 184, 86]], [[182, 240, 160], [171, 233, 149]], [[247, 226, 176], [241, 217, 162]], [[94, 200, 232], [85, 190, 223]], [[124, 192, 106], [116, 184, 98]]];
     const PAL_SKY = [[214, 238, 255], [205, 232, 255]];
     function drawGround() {
-      const S_ = 3, hy = HY(), w = Math.ceil(cw / S_), hh = Math.ceil((ch - hy) / S_), F = FOC(), h = H(), skyH = !!h.sky;
+      const S_ = 2, hy = HY(), w = Math.ceil(cw / S_), hh = Math.ceil((ch - hy) / S_), F = FOC(), h = H(), skyH = !!h.sky;
       if (!gC || gC.width !== w || gC.height !== hh) { gC = document.createElement('canvas'); gC.width = w; gC.height = hh; gX = gC.getContext('2d'); gImg = gX.createImageData(w, hh); }
       const px = gImg.data, fogC = skyH ? [240, 248, 255] : [225, 240, 215], u0 = shotU[0], u1 = shotU[1];
       for (let r = 0; r < hh; r++) {
@@ -2659,16 +2660,30 @@ ${[[260, 150], [330, 200], [230, 250], [370, 270]].map(([x, y]) => `<path d="M${
       }
       cx.restore();
     }
+    // 바닥에 납작하게 깔린 것(연못 · 모래 · 그린)은 테두리를 또렷하게 따로 그려요 (땅 그림은 작게 그려 늘려서 가장자리가 뭉개지거든요)
+    function flatPoly(cx_, cy_, rx, ry, lift) {
+      const pts = []; for (let i = 0; i < 40; i++) { const a = i / 40 * Math.PI * 2, [f, l] = rel0([cx_ + Math.cos(a) * rx, cy_ + Math.sin(a) * ry]), q = prj(f, l, 0); if (q) pts.push([q[0], q[1] + (lift || 0) * q[2]]); }
+      if (pts.length < 3) return false; cx.beginPath(); pts.forEach(([x, y], i) => i ? cx.lineTo(x, y) : cx.moveTo(x, y)); cx.closePath(); return true;
+    }
+    function flatShapes() {
+      const h = H(), ln = (c, w) => { cx.strokeStyle = c; cx.lineWidth = w; cx.lineJoin = 'round'; cx.stroke(); };
+      h.water.forEach(([x, y, rx, ry]) => { if (flatPoly(x, y, rx * 1.06, ry * 1.06)) { cx.fillStyle = '#8FD47A'; cx.fill(); } if (flatPoly(x, y, rx, ry)) { cx.fillStyle = '#6FCBEA'; cx.fill(); ln('rgba(255,255,255,.85)', 2); } if (flatPoly(x, y, rx * .7, ry * .6)) { cx.fillStyle = 'rgba(255,255,255,.14)'; cx.fill(); } });
+      h.sand.forEach(([x, y, rx, ry]) => { if (flatPoly(x, y, rx, ry)) { cx.fillStyle = '#F7E2B0'; cx.fill(); ln('#E2C28A', 1.5); } });
+      const [gx, gy, gr] = h.green;
+      if (flatPoly(gx, gy, gr * 1.1, gr * 1.1)) { cx.fillStyle = '#8FD47A'; cx.fill(); }
+      if (flatPoly(gx, gy, gr, gr, .35)) { cx.fillStyle = '#5DA84F'; cx.fill(); } // 도톰한 옆면
+      if (flatPoly(gx, gy, gr, gr)) { cx.fillStyle = '#B4EC98'; cx.fill(); cx.save(); cx.clip(); const g = cx.createLinearGradient(0, HY(), 0, ch); g.addColorStop(0, 'rgba(255,255,255,.25)'); g.addColorStop(1, 'rgba(255,255,255,0)'); cx.fillStyle = g; cx.fillRect(0, 0, cw, ch); cx.restore(); flatPoly(gx, gy, gr, gr); ln('rgba(70,120,55,.6)', 1.5); }
+    }
     function drawBehind(t) {
       const h = H(), [bf, bl] = rel0(ball), zz = st === 'fly' ? z : 0, kh0 = Math.min(ch * .25, cw * .55), k0 = FOC() / 6;
-      skyLayers(cam.l * 6); drawGround();
+      skyLayers(cam.l * 6); drawGround(); flatShapes();
       // 화면을 향한 판들: 멀리 있는 것부터
       const items = [], add = (p, hh, fn) => { const [f, l] = rel0(p), q = prj(f, l, hh || 0); if (!q || q[3] < 2.5 || q[3] > 420 || q[0] < -cw * .6 || q[0] > cw * 1.6) return; items.push([q[3], () => fn(q[0], q[1], q[2])]); };
       if (!h.sky) tufts().forEach(p => add(p, 0, (x, y, k) => pic('p_tuft', x, y, 2.6 * k)));
       h.deco.forEach(d => { if (d[2] === 'flower') add(d, 0, (x, y, k) => pic('p_bush', x, y, 6 * k)); else if (d[2] === 'castle') add(d, 0, (x, y, k) => decoDraw(x, y, 6 * k, 'castle')); else add(d, 0, (x, y, k) => decoDraw(x, y - k, 2.2 * k, d[2])); });
       h.trees.forEach(tr => add(tr, 0, (x, y, k) => tree(x, y, tr[2] * .9 * k, tr[3])));
       (h.obs || []).forEach(o => add(o, 0, (x, y, k) => obsDraw(x, y, k, o[2], t)));
-      add(h.hole, 0, (x, y, k) => { const i = gi('golf/p_flag'), L = Math.min(ch * .3, Math.max(14, 9 * k)); if (i) { const hh = L / .73, w = hh * i.width / i.height; cx.drawImage(i, x - w * .43, y - hh * .77, w, hh); } else flag(x, y, k, t);
+      add(h.hole, 0, (x, y, k) => { const L = Math.min(ch * .3, Math.max(20, 7 * k)); flagPole(x, y, Math.max(1.5, k * .8), L, t, .4);
         const txt = `${Math.round(D(ball, h.hole))}m`, top = y - L * 1.1 - 34; cx.font = 'bold 14px sans-serif'; const w = cx.measureText(txt).width + 40; cx.fillStyle = 'rgba(255,255,255,.93)'; rr(x - w / 2, top, w, 26, 13); cx.fill(); cx.beginPath(); cx.moveTo(x - 6, top + 25); cx.lineTo(x + 6, top + 25); cx.lineTo(x, top + 33); cx.fill();
         cx.textAlign = 'left'; cx.fillText('⛳', x - w / 2 + 8, top + 18); cx.fillStyle = '#4A7A3A'; cx.fillText(txt, x - w / 2 + 28, top + 18); });
       // 친구 (친 자리에 서 있어요: 카메라가 떠나면 작아져요)
