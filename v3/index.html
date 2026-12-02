@@ -298,7 +298,7 @@ $('done').onclick=()=>{save();World.open();};
   if(SAVED)World.open();
 })();
 </script>
-<script>window.WORLD_ART={"beach": "world/beach.png", "cafe": "world/cafe.png", "camping": "world/camping.png", "farm": "world/farm.png", "home": "world/home.png", "playground": "world/playground.png", "school": "world/school.png", "zoo": "world/zoo.png"};</script>
+<script>window.WORLD_ART={"beach": "world/beach.png", "cafe": "world/cafe.png", "camping": "world/camping.png", "farm": "world/farm.png", "home": "world/home.png", "kidscafe": "world/kidscafe.png", "playground": "world/playground.png", "school": "world/school.png"};</script>
 <script>// 버전3 작은 지구: 마을·건물·리액션 목록. 맵을 바꾸고 싶으면 이 파일만 고치면 된다.
 // at = 지구 위 각도(도). 0 = 처음 화면 가운데, 오른쪽(시계 방향)으로 커진다. 360도 돌면 제자리.
 // 건물 그림: art/world/<id>.png 가 있으면 PNG, 없으면 world.js의 임시 SVG(shape)로 그린다.
@@ -306,7 +306,7 @@ window.WORLD = {
   villages: [
     { id: 'base1', at: 0,   ground: '#a9dd8f', name: '마을 1' },   // 집·학교·놀이터·카페
     { id: 'base2', at: 120, ground: '#f2d98b', name: '마을 2' },   // 낚시터·골프장·캐롬장·블록블래스터
-    { id: 'base3', at: 240, ground: '#9fd8c4', name: '마을 3' },   // 캠핑장·바닷가·농장·동물원
+    { id: 'base3', at: 240, ground: '#9fd8c4', name: '마을 3' },   // 캠핑장·바닷가·농장·키즈카페
   ],
   places: [
     { id: 'home',       v: 'base1', at: -27, label: '집',           shape: 'house', wall: '#ffd1e0', roof: '#f58fb8', icon: 'heart' },
@@ -322,7 +322,7 @@ window.WORLD = {
     { id: 'camping',    v: 'base3', at: 213, label: '캠핑장',       shape: 'tent' },
     { id: 'beach',      v: 'base3', at: 231, label: '바닷가',       shape: 'beach' },
     { id: 'farm',       v: 'base3', at: 249, label: '농장',         shape: 'house', wall: '#ff8a7a', roof: '#c2453a', icon: 'barn' },
-    { id: 'zoo',        v: 'base3', at: 267, label: '동물원',       shape: 'gate' },
+    { id: 'kidscafe',   v: 'base3', at: 267, label: '키즈카페',     shape: 'house', wall: '#ffe3f0', roof: '#b08cff', icon: 'blocks' },
   ],
   // 리액션: 표정(꾸미기 부품 이름) + 몸 움직임(CSS 이름). PNG 표정이 생기면 eyes/mouth 이름만 바꾸면 된다.
   reactions: {
