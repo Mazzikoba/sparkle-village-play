@@ -62,23 +62,10 @@ body{background:var(--bg);color:var(--ink);font-family:var(--font);background-im
 .plate.edit #vname{display:none}.plate.edit #vinput{display:block}
 #vedit{width:40px;height:40px;border-radius:50%;border:3px solid var(--ink);background:var(--g,#a9dd8f);cursor:pointer;position:relative}
 #vedit::after{content:"";position:absolute;left:11px;top:7px;width:8px;height:20px;background:#fff;border:2px solid var(--ink);border-radius:2px 2px 0 0;transform:rotate(40deg);transform-origin:bottom}
-.room{position:absolute;inset:0;z-index:2;display:none;background:var(--g);background-image:radial-gradient(rgba(255,255,255,.35) 2px,transparent 2.5px);background-size:28px 28px}
+.room{position:absolute;inset:0;z-index:2;display:none;background:#fff}
 .room.on{display:block}
-#roomBack{position:absolute;left:12px;top:12px;font-size:30px;color:var(--ink)}
-#roomName{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:#fff;border:3px solid var(--ink);border-radius:999px;padding:4px 20px;font-size:24px}
-#roomBld{position:absolute;left:6%;bottom:12%;height:56%;opacity:.9}
-#roomChar{position:absolute;left:38%;bottom:6%;height:78%;transform-origin:50% 100%}
-#reacts{position:absolute;right:12px;top:70px;bottom:12px;display:grid;grid-template-columns:repeat(2,64px);gap:8px;align-content:center}
-.react{width:64px;height:64px;border-radius:50%;border:3px solid var(--ink);background:#fff;padding:0;overflow:hidden;cursor:pointer}
-.react canvas{width:100%;height:100%;display:block}
-/* 리액션 몸 움직임 (places.js의 move 이름 = 여기 mv-이름) */
-.mv-jump{animation:mvJump .7s ease 2}.mv-shake{animation:mvShake .5s ease 3}.mv-tilt{animation:mvTilt 1.2s ease}
-.mv-droop{animation:mvDroop 1.2s ease}.mv-bounce{animation:mvJump .45s ease 3}.mv-pop{animation:mvPop .6s ease 2}
-@keyframes mvJump{40%{transform:translateY(-14%)}}@keyframes mvShake{25%{transform:rotate(-4deg)}75%{transform:rotate(4deg)}}
-@keyframes mvTilt{30%,70%{transform:rotate(-8deg)}}@keyframes mvDroop{30%,70%{transform:translateY(3%) scaleY(.95)}}
-@keyframes mvPop{40%{transform:scale(1.1)}}
-@media (prefers-reduced-motion:reduce){[class^="mv-"]{animation:none}}
-@media (max-height:500px),(orientation:portrait) and (max-width:500px){.rbtn,.jump{width:48px;height:48px}#vname{font-size:19px}.react{width:52px;height:52px}#reacts{grid-template-columns:repeat(2,52px)}}
+#roomFrame{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}
+@media (max-height:500px),(orientation:portrait) and (max-width:500px){.rbtn,.jump{width:48px;height:48px}#vname{font-size:19px}}
 </style>
 <div class="app">
   <div class="stage"><button class="done" id="done" type="button" aria-label="완성"></button><canvas id="view" aria-label="규나"></canvas></div>
@@ -89,8 +76,7 @@ body{background:var(--bg);color:var(--ink);font-family:var(--font);background-im
     <button class="rbtn" id="toDress" type="button" aria-label="꾸미기"><canvas></canvas></button>
     <div id="jumps"></div>
     <div class="plate" id="plate"><span id="vname"></span><input id="vinput" maxlength="10" aria-label="마을 이름"><button id="vedit" type="button" aria-label="이름 바꾸기"></button></div>
-    <div class="room" id="room"><button class="rbtn" id="roomBack" type="button" aria-label="나가기">&#8592;</button><div id="roomName"></div>
-      <img id="roomBld" alt=""><canvas id="roomChar" aria-label="내 캐릭터"></canvas><div id="reacts"></div></div>
+    <div class="room" id="room"></div>
   </div>
 </div>
 <script>// 버전3: PNG 그림의 피부색·머리색만 바꿔 칠하기 (그림은 그대로, SVG 그림 없음)
@@ -534,18 +520,21 @@ window.World = (() => {
   }
   $('toDress').onclick = () => { el.classList.remove('on'); };
 
-  // ---------- 건물 안 (1단계: 들어가기 + 리액션 시험) ----------
+  // ---------- 건물 안 = 버전2 건물 그대로 (rooms.html을 iframe으로, 건물 하나만 열기) ----------
+  // 내 캐릭터를 버전2 규나 그림 크기(서 있음 100:130, 앉음 100:112)에 맞춰 PNG로 넘겨요
+  function pad(src, top, ratio) { const h = src.height * top, w = h * ratio, c = document.createElement('canvas');
+    c.width = Math.round(Math.max(w, src.width)); c.height = Math.round(c.width / ratio);
+    c.getContext('2d').drawImage(src, 0, 0, src.width, h, (c.width - src.width) / 2, c.height - h, src.width, h); return c.toDataURL('image/png'); }
+  let frame = null, want = null;
+  const send = () => { if (want && frame && frame._ok) { frame.contentWindow.postMessage(want, '*'); want = null; } };
   function enter(p) {
-    const v = W0.villages.find(v => v.id === p.v), r = $('room');
-    r.style.setProperty('--g', v.ground); $('roomName').textContent = p.label;
-    $('roomBld').src = img[p.id].src; r.classList.add('on'); react('cheer');
-    const box = $('reacts'); box.innerHTML = '';
-    Object.keys(W0.reactions).forEach(k => { const b = document.createElement('button'); b.type = 'button'; b.className = 'react'; b.setAttribute('aria-label', k);
-      const c = document.createElement('canvas'); b.appendChild(c); draw(c, face(k), sq(crop('head', S)), 90); b.onclick = () => react(k); box.appendChild(b); });
+    const r = $('room'); r.classList.add('on');
+    want = { v3open: p.id, stand: pad(charImg, 1, 100 / 130), sit: pad(charImg, .78, 100 / 112) };
+    if (!frame) { frame = document.createElement('iframe'); frame.id = 'roomFrame'; frame.title = '건물 안';
+      frame.onload = () => { frame._ok = 1; send(); }; frame.src = 'rooms.html'; r.appendChild(frame); }
+    send();
   }
-  const face = k => { const r = W0.reactions[k]; return { ...S, eyes: PARTS.eyes[r.eyes] ? r.eyes : S.eyes, mouth: PARTS.mouth[r.mouth] ? r.mouth : S.mouth }; };
-  function react(k) { const c = $('roomChar'); draw(c, face(k), crop('full', S)); c.className = ''; void c.offsetWidth; c.className = 'mv-' + W0.reactions[k].move; }
-  $('roomBack').onclick = () => $('room').classList.remove('on');
+  addEventListener('message', e => { if (e.data && e.data.v3 === 'close') $('room').classList.remove('on'); });
 
   // ---------- 열기 ----------
   function charSnap() { const c = document.createElement('canvas'); draw(c, S, crop('full', S)); return c; }
