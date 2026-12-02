@@ -2139,18 +2139,21 @@ ${props}
     const needle = () => { const k = ((performance.now() - gz.t0) % gz.per) / gz.per; return .5 - .5 * Math.cos(k * 2 * Math.PI); };
     function startGauge() {
       endGauge(); const r = hooked.r;
-      gz = { w: [.3, .22, .15, .1][r - 1], per: [1500, 1200, 950, 750][r - 1], t0: performance.now(), miss: 0 };
+      const help = loseRow >= 3; // 세 번 연속 놓치면 도와주기: 초록칸이 아주 넓어요
+      gz = { w: help ? .7 : [.4, .32, .25, .19][r - 1], per: help ? 2200 : [1900, 1600, 1350, 1100][r - 1], t0: performance.now(), miss: 0 };
+      if (help) gameMsg('🤝 도와주기! 이번엔 초록칸이 아주 넓어요', 1800);
       gz.c = gz.w / 2 + .08 + Math.random() * (1 - gz.w - .16);
       const g = document.createElement('div'); g.className = 'f-gauge r' + r;
-      g.innerHTML = `<div class="f-gbar"><i class="f-gz" style="left:${(gz.c - gz.w / 2) * 100}%;width:${gz.w * 100}%"></i><i class="f-gc" style="left:${gz.c * 100}%"></i><b class="f-gn"></b></div><span>${'★'.repeat(r)} 바늘이 초록칸에 오면 톡!</span>`;
+      g.innerHTML = `<div class="f-gbar"><i class="f-gz" style="left:${(gz.c - gz.w / 2) * 100}%;width:${gz.w * 100}%"></i><i class="f-gc" style="left:${(gz.c - gz.w * .2) * 100}%;width:${gz.w * 40}%"></i><b class="f-gn"></b></div><span>${'★'.repeat(r)} 바늘이 초록칸에 오면 톡!</span>`;
       body.appendChild(g); gz.el = g;
       const tick = () => { if (!gz) return; g.querySelector('.f-gn').style.left = needle() * 100 + '%'; gz.raf = requestAnimationFrame(tick); }; tick();
     }
     function endGauge() { if (!gz) return; cancelAnimationFrame(gz.raf); gz.el.remove(); gz = null; }
-    function escape() { endGauge(); st = 'idle'; bob = null; draw(); setBtn('🎣 다시 던지기'); gameMsg('앗, 물고기가 도망갔어요! 다시 던져 봐요 🐟'); G_.sfx('fail'); }
+    let loseRow = 0;
+    function escape() { loseRow++; endGauge(); st = 'idle'; bob = null; draw(); setBtn('🎣 다시 던지기'); gameMsg('앗, 물고기가 도망갔어요! 다시 던져 봐요 🐟'); G_.sfx('fail'); }
     function judge() {
       const d = Math.abs(needle() - gz.c);
-      if (d <= gz.w / 2) { const perfect = d <= gz.w * .12; endGauge(); reel(perfect); return; }
+      if (d <= gz.w / 2) { const perfect = d <= gz.w * .2; endGauge(); loseRow = 0; reel(perfect); return; } // 노란 칸 = 황금 낚시
       gz.miss++; gz.el.classList.remove('bad'); void gz.el.offsetWidth; gz.el.classList.add('bad'); vib(30);
       if (gz.miss >= 2) { escape(); return; }
       G_.sfx('tick'); gameMsg('아깝다! 한 번 더 할 수 있어요 💪', 1400);
@@ -2158,15 +2161,16 @@ ${props}
     const vib = p => { if (S.vib === false) return; try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
     let hooked = null;
     // 잡았을 때 효과: 별이 많을수록 화려하게 (화면 · 진동 · 소리)
-    function catchFx(f, perfect) {
+    function catchFx(f, perfect, first) {
       const r = f.r, lay = document.createElement('div'); lay.className = 'f-fx r' + r; body.appendChild(lay);
       const bits = [8, 14, 24, 40][r - 1], syms = [['💧', '✨'], ['⭐', '✨', '💧'], ['⭐', '🌟', '✨', '💦'], ['🌟', '⭐', '✨', '💖', '🌈', '👑']][r - 1];
       for (let i = 0; i < bits; i++) { const s = document.createElement('span'); s.textContent = syms[i % syms.length]; const a = Math.random() * Math.PI * 2, d = (r * 60 + Math.random() * 90); s.style.setProperty('--dx', Math.cos(a) * d + 'px'); s.style.setProperty('--dy', Math.sin(a) * d - 40 + 'px'); s.style.animationDelay = (Math.random() * (r >= 3 ? .5 : .15)) + 's'; s.style.fontSize = (14 + r * 5 + Math.random() * 8) + 'px'; lay.appendChild(s); }
-      if (perfect) { lay.insertAdjacentHTML('beforeend', '<b class="f-perf">완벽! 🌟</b>'); for (let i = 0; i < 16; i++) { const s = document.createElement('span'); s.textContent = i % 2 ? '⭐' : '🌟'; const a = i / 16 * Math.PI * 2, d = 110 + Math.random() * 40; s.style.setProperty('--dx', Math.cos(a) * d + 'px'); s.style.setProperty('--dy', Math.sin(a) * d + 'px'); s.style.fontSize = '22px'; lay.appendChild(s); } setTimeout(() => tone(FANFARE[2]), r >= 3 ? 900 : 250); }
-      if (r >= 2) lay.insertAdjacentHTML('afterbegin', `<div class="f-jump">${fishSVG(f)}</div>`);
+      if (first) lay.insertAdjacentHTML('beforeend', `<div class="f-newf"><b>새 친구! 💕</b>${fishSVG(f)}</div>`);
+      if (perfect) { lay.insertAdjacentHTML('afterbegin', '<i class="f-goldfl"></i>'); lay.insertAdjacentHTML('beforeend', '<b class="f-perf">✨ 황금 낚시! ✨</b>'); for (let i = 0; i < 16; i++) { const s = document.createElement('span'); s.textContent = i % 2 ? '⭐' : '🌟'; const a = i / 16 * Math.PI * 2, d = 110 + Math.random() * 40; s.style.setProperty('--dx', Math.cos(a) * d + 'px'); s.style.setProperty('--dy', Math.sin(a) * d + 'px'); s.style.fontSize = '22px'; lay.appendChild(s); } setTimeout(() => tone(FANFARE[2]), r >= 3 ? 900 : 250); }
+      if (r >= 2 && !first) lay.insertAdjacentHTML('afterbegin', `<div class="f-jump">${fishSVG(f)}</div>`);
       if (r >= 3) lay.insertAdjacentHTML('beforeend', `<b class="f-wow">${r === 4 ? '👑 대박!! 👑' : '와! 희귀한 물고기!'}</b>`);
       if (r === 4) lay.insertAdjacentHTML('beforeend', '<i class="f-flash"></i><svg class="f-rainbow" viewBox="0 0 200 100">' + ['#FF6B6B', '#FFB347', '#FFE45C', '#7BD67B', '#6FB7FF', '#B08CFF'].map((c, i) => `<path d="M${10 + i * 8} 100A${90 - i * 8} ${90 - i * 8} 0 0 1 ${190 - i * 8} 100" stroke="${c}" stroke-width="8" fill="none"/>`).join('') + '</svg>');
-      setTimeout(() => lay.remove(), r === 4 ? 3600 : r === 3 ? 2600 : 1600);
+      setTimeout(() => lay.remove(), r === 4 ? 3600 : r === 3 || first || perfect ? 2600 : 1600);
       vib([[30], [30, 50, 30], [60, 40, 60, 40, 140], [100, 50, 100, 50, 100, 50, 320]][r - 1]);
       tone(FANFARE[r - 1]);
       if (r === 3) G_.fireworks(false);
@@ -2180,13 +2184,15 @@ ${props}
       raf = requestAnimationFrame(step);
     }
     function caught() {
-      const f = hooked || pickFish(), first = !S.fish[f.id]; hooked = null;
+      let f = hooked || pickFish(); hooked = null;
+      if (perf && f.r < 4) { const up = FISH.filter(x => x.r === f.r + 1), tot = up.reduce((a, x) => a + x.w, 0); let k = Math.random() * tot; f = up.find(x => (k -= x.w) < 0) || up[0]; } // 황금 낚시: 한 단계 높은 물고기
+      const first = !S.fish[f.id];
       S.fish[f.id] = (S.fish[f.id] || 0) + 1;
       const want = f.g + (first ? 3 : 0), give = mgGold(want);
       st = 'show'; bob = null; draw(); setBtn('🎉', false, true);
-      catchFx(f, perf);
-      later(() => { st = 'idle'; setBtn('🎣 다시 던지기'); gameCard(`<div class="f-big">${fishSVG(f)}</div><div style="font-size:1.25rem;font-weight:800">${f.name}</div><div style="color:#E0A800;font-size:1.1rem">${'★'.repeat(f.r)}${'☆'.repeat(4 - f.r)}</div>${first ? '<div class="f-new">📖 새로 찾았어요! 도감에 넣었어요</div>' : `<div style="color:#8A7668">지금까지 ${S.fish[f.id]}마리 잡았어요</div>`}<div style="margin-top:6px;font-weight:700;color:#9A6A2A">${goldText(give, want)}</div>`,
-        [['🎣 또 낚기', () => cast()], ['📖 도감', () => dex(), 'sub'], ['✓ 확인', null, 'ok']]); }, [150, 450, 1300, 2100][f.r - 1]);
+      catchFx(f, perf, first);
+      later(() => { st = 'idle'; setBtn('🎣 다시 던지기'); gameCard(`<div class="f-big${first ? ' first' : ''}">${first ? '<b class="f-nb">NEW</b>' : ''}${fishSVG(f)}</div><div style="font-size:1.25rem;font-weight:800">${f.name}</div><div style="color:#E0A800;font-size:1.1rem">${'★'.repeat(f.r)}${'☆'.repeat(4 - f.r)}</div>${perf ? '<div class="f-gold">✨ 황금 낚시! 한 단계 높은 물고기 ✨</div>' : ''}${first ? '<div class="f-new">💕 새 친구! 도감에 넣었어요</div>' : `<div style="color:#8A7668">지금까지 ${S.fish[f.id]}마리 잡았어요</div>`}<div style="margin-top:6px;font-weight:700;color:#9A6A2A">${goldText(give, want)}</div>`,
+        [['🎣 또 낚기', () => cast()], ['📖 도감', () => dex(), 'sub'], ['✓ 확인', null, 'ok']]); }, Math.max([150, 450, 1300, 2100][f.r - 1], first || perf ? 1500 : 0));
       updDex(); persist();
     }
     function dex() {
@@ -2232,11 +2238,19 @@ ${[[260, 150], [330, 200], [230, 250], [370, 270]].map(([x, y]) => `<path d="M${
 .dv-game .f-gauge{position:absolute;left:50%;top:22%;transform:translateX(-50%);width:min(78%,420px);background:rgba(255,255,255,.92);border-radius:18px;padding:10px 14px 8px;box-shadow:0 4px 0 rgba(0,0,0,.12);z-index:5;text-align:center;font-weight:700;color:#6B3A4A;font-size:.85rem;pointer-events:none}
 .dv-game .f-gbar{position:relative;height:28px;border-radius:14px;background:#FFD6DE;overflow:hidden;margin-bottom:5px;border:3px solid #fff;box-shadow:inset 0 0 0 2px #F3B6C4}
 .dv-game .f-gz{position:absolute;top:0;bottom:0;background:#7BD67B}
-.dv-game .f-gc{position:absolute;top:0;bottom:0;width:3px;margin-left:-1.5px;background:#FFE45C}
+.dv-game .f-gc{position:absolute;top:0;bottom:0;background:#FFE45C;box-shadow:inset 0 0 0 2px #FFC800}
 .dv-game .f-gn{position:absolute;top:-4px;bottom:-4px;width:8px;margin-left:-4px;background:#3B2A22;border-radius:4px;box-shadow:0 0 0 2px #fff}
 .dv-game .f-gauge.bad .f-gbar{animation:fBad .35s}
 @keyframes fBad{25%{transform:translateX(-8px);background:#FF8F8F}75%{transform:translateX(8px);background:#FF8F8F}}
-.dv-game .f-perf{position:absolute;left:50%;top:28%;transform:translateX(-50%);font-size:2rem;font-weight:900;color:#FFE45C;-webkit-text-stroke:2px #E08A20;text-shadow:0 3px 0 #C27803;white-space:nowrap;animation:fWow .4s ease-out 5 alternate}
+.dv-game .f-goldfl{position:absolute;inset:0;background:radial-gradient(circle,rgba(255,240,150,.95) 0%,rgba(255,200,0,.55) 40%,rgba(255,200,0,0) 75%);animation:fFlash 1.6s ease-out forwards}
+.dv-game .f-newf{position:absolute;left:50%;top:62%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;animation:fNew 2.4s ease-out forwards}
+.dv-game .f-newf b{font-size:1.7rem;font-weight:900;color:#fff;-webkit-text-stroke:2px #FF5C8D;text-shadow:0 3px 0 #FF5C8D;white-space:nowrap}
+.dv-game .f-newf svg{width:190px;height:auto;filter:drop-shadow(0 0 14px #fff)}
+@keyframes fNew{0%{transform:translate(-50%,-30%) scale(.3);opacity:0}20%{transform:translate(-50%,-50%) scale(1.12);opacity:1}35%,85%{transform:translate(-50%,-50%) scale(1);opacity:1}100%{opacity:0}}
+.dv-game .f-gold{margin-top:6px;background:#FFF6CC;color:#B07800;border-radius:12px;padding:5px 10px;font-weight:800}
+.dv-game .f-big{position:relative;display:inline-block}.dv-game .f-big.first svg{width:190px}
+.dv-game .f-nb{position:absolute;top:2px;right:-6px;background:#FF5C8D;color:#fff;border-radius:10px;padding:1px 7px;font-size:.75rem;transform:rotate(12deg)}
+.dv-game .f-perf{position:absolute;left:50%;top:25%;transform:translateX(-50%);font-size:2rem;font-weight:900;color:#FFE45C;-webkit-text-stroke:2px #E08A20;text-shadow:0 3px 0 #C27803;white-space:nowrap;animation:fWow .4s ease-out 5 alternate}
 .dv-game .f-svg{position:absolute;inset:0;width:100%;height:100%;overflow:hidden}
 .f-bobin.bob{animation:fBob 1.2s ease-in-out infinite}
 @keyframes fBob{50%{transform:translateY(3px)}}
@@ -2674,15 +2688,20 @@ ${[[260, 150], [330, 200], [230, 250], [370, 270]].map(([x, y]) => `<path d="M${
         if (dd < 5) return; tgt = [nx, ny]; return;
       }
       if (st === 'shot') { // 100%에서 한 번 딱 걸리고, 조금 더 당기면 110%까지 (오버파워)
-        const r = Math.max(0, (y - drag.sy) / (ch * .2)), np = r <= 1 ? r : r <= 1.25 ? 1 : Math.min(1.1, 1 + (r - 1.25) * .4);
+        // 화면 아래 남은 자리 안에서 110%까지 닿게: 남은 자리의 62%에서 100%, 74%까지 멈춤, 94%에서 110%
+        const room = Math.max(60, ch - drag.sy - 10), d = Math.max(0, (y - drag.sy) / room), r = d <= .62 ? d / .62 : d <= .74 ? 1 + (d - .62) / .12 * .25 : 1.25 + (d - .74) / .2 * .25, np = r <= 1 ? r : r <= 1.25 ? 1 : Math.min(1.1, 1 + (r - 1.25) * .4);
         if (np >= 1 && pw < 1) { G_.sfx('tick'); try { navigator.vibrate && S.vib !== false && navigator.vibrate(20); } catch (x) {} }
         if (np > 1.001 && pw <= 1.001) G_.sfx('pickup');
-        pw = np; curl = Math.max(-1, Math.min(1, (x - drag.sx) / (cw * .3))); }
+        pw = np; drag.max = Math.max(drag.max || 0, np); curl = Math.max(-1, Math.min(1, (x - drag.sx) / (cw * .3))); }
     }
     function up(e) {
       if (!drag || e.pointerId !== drag.pid) return; const d = drag; drag = null;
       if (d.putt) { if (d.p > .04 && st === 'aim') putt(d.p, d.dir); return; }
-      if (st === 'shot') { if (pw < .08) { pw = 0; curl = 0; say('조금 더 아래로 당겨 봐요 ⬇', 1400); return; } startAcc(); }
+      if (st === 'shot') {
+        const [x, y] = pos(e), back = Math.hypot(x - d.sx, y - d.sy) < 22;
+        if (back && d.max >= .15) { pw = 0; curl = 0; G_.sfx('pickup'); say('샷을 취소했어요. 다시 당겨 봐요 ↩', 1400); return; } // 처음 자리로 되돌리면 취소
+        if (pw < .08) { pw = 0; curl = 0; say('조금 더 아래로 당겨 봐요 ⬇', 1400); return; } startAcc();
+      }
     }
     // ---------- 버튼 ----------
     function buttons() {
