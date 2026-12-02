@@ -3999,45 +3999,84 @@ ${[0, 1, 2, 3, 4, 5].map(i => `<path d="M${6 + i * 23} 22q11.5 12 23 0" fill="${
     gingerCookie: { name: '진저쿠키', w: 30, h: 34, small: true, food: true,
       svg: () => sv(30, 34, `<path d="M15 2a6 6 0 0 1 4 10h7a3 3 0 0 1 0 6h-6l4 11a3 3 0 0 1-6 2l-3-7-3 7a3 3 0 0 1-6-2l4-11H4a3 3 0 0 1 0-6h7A6 6 0 0 1 15 2Z" fill="#C98B5A" ${B4O}/><circle cx="13" cy="7" r="1.2" fill="${INK}"/><circle cx="17" cy="7" r="1.2" fill="${INK}"/><path d="M12 22h6" stroke="#fff" stroke-width="2"/><circle cx="15" cy="16" r="1.5" fill="#FF5C6B"/>`) },
     carolBox: { name: '캐롤 축음기', w: 80, h: 110,
-      svg: o => sv(80, 110, `<rect x="8" y="62" width="64" height="44" rx="6" fill="#B5764E" ${B4O}/><ellipse cx="40" cy="62" rx="30" ry="7" fill="#3B2A22"/><path d="M36 58L44 20" stroke="#E8C34A" stroke-width="5"/><path d="M44 20Q40 0 70 4Q76 26 52 30Z" fill="#E8C34A" ${B4O}/>${o.off ? '' : `<text x="16" y="30" font-size="14">♪</text><text x="62" y="46" font-size="12">♫</text>`}<circle cx="40" cy="86" r="8" fill="${o.off ? '#ccc' : '#5CC46E'}" ${B4O}/>`),
-      key: o => o.off, tap: o => { o.off = !o.off; if (o.off) carolStop(); else carolStart(); G_.toast(o.off ? '🎵 캐롤을 껐어요' : '🎵 캐롤이 나와요'); } },
+      svg: o => sv(80, 110, `<rect x="8" y="62" width="64" height="44" rx="6" fill="#B5764E" ${B4O}/><ellipse cx="40" cy="62" rx="30" ry="7" fill="#3B2A22"/><path d="M36 58L44 20" stroke="#E8C34A" stroke-width="5"/><path d="M44 20Q40 0 70 4Q76 26 52 30Z" fill="#E8C34A" ${B4O}/>${o.off ? '' : `<text x="16" y="30" font-size="14">♪</text><text x="62" y="46" font-size="12">♫</text>`}<circle cx="40" cy="84" r="8" fill="${o.off ? '#ccc' : '#5CC46E'}" ${B4O}/>${[0, 1, 2].map(i => `<circle cx="${28 + i * 12}" cy="99" r="3" fill="${!o.off && (o.song || 0) === i ? '#FFE45C' : '#8A5636'}"/>`).join('')}`),
+      // 누를 때마다 1곡 → 2곡 → 3곡 → 끄기
+      key: o => o.off ? 'x' : (o.song || 0),
+      tap: o => { if (o.off) { o.off = false; o.song = 0; } else if ((o.song || 0) < CAROLS.length - 1) o.song = (o.song || 0) + 1; else o.off = true;
+        carolStop(); if (!o.off) { audio(); carolStart(); } G_.toast(o.off ? '🎵 캐롤을 껐어요' : `🎵 ${CAROLS[o.song].name}`); } },
   });
-  // 캐롤 (옛날부터 내려오는 노래, 「징글벨」 후렴). 카페 안에 있을 때만 작은 종소리로 반복
-  const CAROL = 'E4 1,E4 1,E4 2,E4 1,E4 1,E4 2,E4 1,G4 1,C4 1.5,D4 .5,E4 4,F4 1,F4 1,F4 1.5,F4 .5,F4 1,E4 1,E4 1,E4 .5,E4 .5,E4 1,D4 1,D4 1,E4 1,D4 2,G4 2,E4 1,E4 1,E4 2,E4 1,E4 1,E4 2,E4 1,G4 1,C4 1.5,D4 .5,E4 4,F4 1,F4 1,F4 1.5,F4 .5,F4 1,E4 1,E4 1,E4 .5,E4 .5,G4 1,G4 1,F4 1,D4 1,C4 4,- 4'
-    .split(',').map(s => s.split(' ')).map(([n, b]) => [n, +b]);
-  const NOTE = { C4: 261.6, D4: 293.7, E4: 329.6, F4: 349.2, G4: 392, A4: 440 };
-  let carolT = 0, carolI = 0;
-  const carolHere = () => cur === 'xmascafe' && !document.hidden && (S.rooms.xmascafe || []).some(o => o.t === 'carolBox' && !o.off);
+  // 노래 (모두 옛날부터 내려오는 곡). 음 이름 + 박자. 카페 안에 있을 때만 작은 종소리로 나와요
+  const tune = t => t.split(',').map(x => x.trim().split(' ')).map(([n, b]) => [n, +b]);
+  const hz = n => { const m = /^([A-G])(#?)(\d)$/.exec(n); return m ? 261.63 * 2 ** (({ C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[m[1]] + (m[2] ? 1 : 0) + 12 * (m[3] - 4)) / 12) : 0; };
+  // 썰매 노래 「흰 눈 사이로 썰매를 타고」 (징글벨 후렴)
+  const JINGLE = { name: '흰 눈 사이로', beat: 260, n: tune('E4 1,E4 1,E4 2,E4 1,E4 1,E4 2,E4 1,G4 1,C4 1.5,D4 .5,E4 4,F4 1,F4 1,F4 1.5,F4 .5,F4 1,E4 1,E4 1,E4 .5,E4 .5,E4 1,D4 1,D4 1,E4 1,D4 2,G4 2,E4 1,E4 1,E4 2,E4 1,E4 1,E4 2,E4 1,G4 1,C4 1.5,D4 .5,E4 4,F4 1,F4 1,F4 1.5,F4 .5,F4 1,E4 1,E4 1,E4 .5,E4 .5,G4 1,G4 1,F4 1,D4 1,C4 4') };
+  const JDUR = JINGLE.n.reduce((a, [, b]) => a + b, 0) * JINGLE.beat;
+  // 축음기 캐롤 3곡
+  const CAROLS = [
+    { name: '고요한 밤', beat: 360, n: tune('G4 1.5,A4 .5,G4 1,E4 3,G4 1.5,A4 .5,G4 1,E4 3,D5 2,D5 1,B4 3,C5 2,C5 1,G4 3,A4 2,A4 1,C5 1.5,B4 .5,A4 1,G4 1.5,A4 .5,G4 1,E4 3,A4 2,A4 1,C5 1.5,B4 .5,A4 1,G4 1.5,A4 .5,G4 1,E4 3,D5 2,D5 1,F5 1.5,D5 .5,B4 1,C5 3,E5 3,C5 1,G4 1,E4 1,G4 1.5,F4 .5,D4 1,C4 6,- 3') },
+    { name: '우리 모두 다 같이 메리 크리스마스', beat: 300, n: tune('G4 1,C5 1,C5 .5,D5 .5,C5 .5,B4 .5,A4 1,A4 1,A4 1,D5 1,D5 .5,E5 .5,D5 .5,C5 .5,B4 1,G4 1,G4 1,E5 1,E5 .5,F5 .5,E5 .5,D5 .5,C5 1,A4 1,G4 .5,G4 .5,A4 1,D5 1,B4 1,C5 2,- 3') },
+    { name: '소나무야', beat: 330, n: tune('G4 1,C5 .75,C5 .25,C5 1.5,D5 .5,E5 .75,E5 .25,E5 1.5,E5 .5,D5 .5,E5 .5,F5 1,B4 1,D5 1,C5 2,G5 .5,G5 .5,E5 .5,A5 1.5,G5 .5,G5 .5,F5 .5,F5 1.5,F5 .5,F5 .5,D5 .5,G5 1.5,F5 .5,F5 .5,E5 .5,E5 1,G4 1,C5 .75,C5 .25,C5 1.5,D5 .5,E5 .75,E5 .25,E5 1.5,E5 .5,D5 .5,E5 .5,F5 1,B4 1,D5 1,C5 2,- 3') },
+  ];
+  let mT = 0, mI = 0, mSong = null, sledding = false;
+  const carolBoxOn = () => cur === 'xmascafe' && !document.hidden && (S.rooms.xmascafe || []).find(o => o.t === 'carolBox' && !o.off);
+  const carolHere = () => !!carolBoxOn();
   function bell(f, dur) {
     const a = audio(); if (!a) return; const t = a.currentTime;
     [[1, .12], [2, .03]].forEach(([m, v]) => { const o = a.createOscillator(), g = a.createGain(); o.type = 'sine'; o.frequency.value = f * m;
       g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .01); g.gain.exponentialRampToValueAtTime(.001, t + Math.max(.35, dur));
       o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + Math.max(.4, dur + .05)); });
   }
-  function carolNext() {
-    carolT = 0; if (!carolHere()) return;
-    const [n, b] = CAROL[carolI]; carolI = (carolI + 1) % CAROL.length;
-    if (NOTE[n]) bell(NOTE[n], b * .24);
-    carolT = setTimeout(carolNext, b * 260);
+  function playNext() {
+    mT = 0; if (!mSong) return;
+    const ok = mSong === JINGLE ? sledding && cur === 'xmascafe' && !document.hidden : !sledding && carolHere(); if (!ok) return;
+    if (mI >= mSong.n.length) { if (mSong === JINGLE) return; mI = 0; }
+    const [n, b] = mSong.n[mI++], f = hz(n);
+    if (f) bell(f, b * mSong.beat / 1000 * .9);
+    mT = setTimeout(playNext, b * mSong.beat);
   }
-  function carolStart() { if (!carolT) { carolI = 0; carolNext(); } }
-  function carolStop() { clearTimeout(carolT); carolT = 0; }
+  // 축음기에서 고른 캐롤을 처음부터 (이미 그 곡이 나오고 있으면 그대로). 썰매가 달리는 동안은 쉬어요
+  function carolStart() {
+    const box = carolBoxOn(); if (!box || sledding) return;
+    const s = CAROLS[(box.song || 0) % CAROLS.length]; if (mT && mSong === s) return;
+    clearTimeout(mT); mSong = s; mI = 0; playNext();
+  }
+  function carolStop() { clearTimeout(mT); mT = 0; }
+  // 썰매가 달리면: 캐롤은 잠깐 멈추고 「흰 눈 사이로」 한 번 → 끝나면 캐롤 다시
+  function sledSong() {
+    sledding = true; clearTimeout(mT); audio(); mSong = JINGLE; mI = 0; playNext();
+    setTimeout(() => { sledding = false; if (mSong === JINGLE) carolStop(); carolStart(); }, JDUR + 200);
+  }
   addEventListener('v3close', carolStop);
   document.addEventListener('visibilitychange', () => { if (document.hidden) carolStop(); else if (carolHere()) carolStart(); });
-  addEventListener('pointerdown', () => { if (carolHere()) { audio(); carolStart(); } }, true);   // 소리는 처음 누를 때부터 켜질 수 있어요
-  // 루돌프 썰매: 친구 2명을 태우고 썰매(루돌프)를 누르면 눈길을 달려요
+  addEventListener('pointerdown', () => { if (!sledding && carolHere()) { audio(); carolStart(); } }, true);   // 소리는 처음 누를 때부터 켜질 수 있어요
+  // 루돌프 썰매: 친구 2명을 태우고 썰매(루돌프)를 누르면 오른쪽으로 쭉 달려가 → 뒤돌아 왼쪽으로 돌아와 → 다시 원래 방향 (노래 한 번 길이)
+  const SLX = 245, SLD = 230;   // 썰매 가운데, 달려가는 거리
+  let sledO = null;
+  const flipKids = f => { if (sledO) ridersOf(sledO).forEach(c => { const ki = els[c.id] && els[c.id].firstChild; if (ki) ki.querySelectorAll('.dv-art,:scope>svg').forEach(x => { x.style.transform = f ? 'scaleX(-1)' : ''; }); }); };
   ride('sleigh', '루돌프 썰매', 420, 170, [[150, 112], [196, 112]],
-    { dur: 5, music: .5, face: 'happy', frame: (t, q, u) => { const x = 90 * Math.sin(2 * Math.PI * u), y = -10 * Math.abs(Math.sin(6 * Math.PI * u));
-      q('.slg').forEach(g => g.setAttribute('transform', `translate(${x} ${y})`)); q('.leg').forEach(l => l.setAttribute('transform', `rotate(${t ? 14 * Math.sin(t * 16) : 0} 29 74)`));
-      return [[150 + x, 112 + y], [196 + x, 112 + y]]; } },
-    `<g class="slg"><path d="M96 150H236Q254 150 254 134" stroke="#E8C34A" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M110 150v-14M220 150v-14" stroke="#E8C34A" stroke-width="5"/>
+    { dur: JDUR / 1000, face: 'happy', frame: (t, q, u) => {
+      let x = 0, sx = 1;
+      if (t) {
+        if (u < .44) x = SLD * ease(u / .44);
+        else if (u < .5) { x = SLD; sx = Math.cos(Math.PI * (u - .44) / .06); }
+        else if (u < .94) { x = SLD * (1 - ease((u - .5) / .44)); sx = -1; }
+        else sx = -Math.cos(Math.PI * (u - .94) / .06);
+      }
+      const y = t ? -8 * Math.abs(Math.sin(12 * Math.PI * u)) : 0;
+      q('.slg').forEach(g => g.setAttribute('transform', `translate(${x} ${y}) translate(${SLX} 0) scale(${sx} 1) translate(${-SLX} 0)`));
+      q('.leg').forEach(l => l.setAttribute('transform', `rotate(${t ? 14 * Math.sin(t * 16) : 0} 29 74)`));
+      flipKids(t && sx < 0);
+      return [150, 196].map(bx => [SLX + sx * (bx - SLX) + x, 112 + y]); } },
+    `<g class="slg slgHit"><path d="M96 150H236Q254 150 254 134" stroke="#E8C34A" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M110 150v-14M220 150v-14" stroke="#E8C34A" stroke-width="5"/>
 <path d="M100 74Q98 136 112 138H226Q240 138 238 106L230 92H130Q124 74 100 74Z" fill="#E0414F" ${B4O}/><path d="M112 126H226" stroke="#FFE45C" stroke-width="5"/>${star(120, 100, 7, '#FFE45C')}
 <path d="M238 100L292 112" stroke="#9A6B4F" stroke-width="3"/>
 <g transform="translate(300 60)"><path class="leg" d="M14 74V102M44 74V102" stroke="#9A6B4F" stroke-width="7" stroke-linecap="round"/><ellipse cx="30" cy="62" rx="30" ry="18" fill="#B5764E" ${B4O}/>
 <path d="M50 52Q56 22 70 18Q86 22 82 38Q74 48 62 56Z" fill="#B5764E" ${B4O}/><path d="M66 18Q58 0 50 -2M66 18Q72 0 82 -4M60 6l-8-2M76 6l6-6" stroke="#8A5636" stroke-width="4" fill="none" stroke-linecap="round"/>
 <circle cx="74" cy="28" r="2.5" fill="${INK}"/><circle cx="86" cy="36" r="6" fill="#FF3B4D" ${B4O}/><path d="M48 58Q60 64 70 52" stroke="#E0414F" stroke-width="5" fill="none"/><circle cx="58" cy="62" r="4" fill="#FFE45C" ${B4O}/></g></g>
 <path d="M20 160Q210 150 400 160" stroke="#fff" stroke-width="8" fill="none" stroke-linecap="round" opacity=".8"/>`);
-  T.sleigh.tap = o => { rideGo(o); setTimeout(() => fx(o, '🔔'), 300); };
+  T.sleigh.tap = o => { if (els[o.id] && els[o.id]._run) return; sledO = o; sledSong(); rideGo(o); setTimeout(() => fx(o, '🔔'), 300); };
+  // 썰매는 그림(썰매·루돌프) 위만 눌려요. 빈 네모 칸을 눌러도 안 눌리게
+  document.head.insertAdjacentHTML('beforeend', '<style>.dv-obj:has(.slgHit){pointer-events:none}.dv-obj .slgHit{pointer-events:visiblePainted}</style>');
 
   // ---------- 2. 눈놀이 광장 ----------
   // 눈덩이: 누를 때마다 데굴데굴 커져요(3단계). 친구에게 끌어다 놓으면 눈싸움 「퍽!」. 만들기 자리에 놓으면 작품이 한 단계 자라요
@@ -4188,7 +4227,7 @@ ${[30, 430].map(x => `<rect x="${x - 4}" y="70" width="8" height="54" fill="#FF5
   load = () => { b4Load(); if (!S.b4) { S.b4 = 1; b4Defaults(); persist(); } };   // 한 번만 (그 뒤로는 아이가 옮긴 대로)
   Object.assign(V3_MAP, { xmascafe: ['b', 'xmascafe'], snowyard: ['b', 'snowyard'], rink: ['b', 'rink'], onsen: ['b', 'onsen'] });
   // 카페에 들어오면 캐롤 시작
-  addEventListener('message', e => { if ((e.data || {}).v3open === 'xmascafe') setTimeout(() => { if (carolHere()) carolStart(); }, 400); });
+  addEventListener('message', e => { if ((e.data || {}).v3open === 'xmascafe') setTimeout(carolStart, 400); });
   // ---------- 연결 ----------
   return {
     mount(el) {
