@@ -2191,8 +2191,8 @@ ${props}
       const want = f.g + (first ? 3 : 0), give = mgGold(want);
       st = 'show'; bob = null; draw(); setBtn('🎉', false, true);
       catchFx(f, perf, first);
-      later(() => { st = 'idle'; setBtn('🎣 다시 던지기'); gameCard(`<div class="f-big${first ? ' first' : ''}">${first ? '<b class="f-nb">NEW</b>' : ''}${fishSVG(f)}</div><div style="font-size:1.25rem;font-weight:800">${f.name}</div><div style="color:#E0A800;font-size:1.1rem">${'★'.repeat(f.r)}${'☆'.repeat(4 - f.r)}</div>${perf ? '<div class="f-gold">✨ 황금 낚시! 한 단계 높은 물고기 ✨</div>' : ''}${first ? '<div class="f-new">💕 새 친구! 도감에 넣었어요</div>' : `<div style="color:#8A7668">지금까지 ${S.fish[f.id]}마리 잡았어요</div>`}<div style="margin-top:6px;font-weight:700;color:#9A6A2A">${goldText(give, want)}</div>`,
-        [['🎣 또 낚기', () => cast()], ['📖 도감', () => dex(), 'sub'], ['✓ 확인', null, 'ok']]); }, Math.max([150, 450, 1300, 2100][f.r - 1], first || perf ? 1500 : 0));
+      later(() => { st = 'idle'; setBtn('🎣 다시 던지기'); body.querySelectorAll('.f-fx').forEach(x => x.remove()); gameCard(`<div class="f-big${first ? ' first' : ''}">${first ? '<b class="f-nb">NEW</b>' : ''}${fishSVG(f)}</div><div style="font-size:1.25rem;font-weight:800">${f.name}</div><div style="color:#E0A800;font-size:1.1rem">${'★'.repeat(f.r)}${'☆'.repeat(4 - f.r)}</div>${perf ? '<div class="f-gold">✨ 황금 낚시! 한 단계 높은 물고기 ✨</div>' : ''}${first ? '<div class="f-new">💕 새 친구! 도감에 넣었어요</div>' : `<div style="color:#8A7668">지금까지 ${S.fish[f.id]}마리 잡았어요</div>`}<div style="margin-top:6px;font-weight:700;color:#9A6A2A">${goldText(give, want)}</div>`,
+        [['🎣 또 낚기', () => cast()], ['📖 도감', () => dex(), 'sub'], ['✓ 확인', null, 'ok']]); }, Math.max([150, 450, 1300, 2100][f.r - 1], first || perf ? 2500 : 0));
       updDex(); persist();
     }
     function dex() {
