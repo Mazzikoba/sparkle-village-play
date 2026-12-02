@@ -20,6 +20,8 @@ body{background:var(--bg);color:var(--ink);font-family:var(--font);background-im
 .cell{aspect-ratio:1;border-radius:50%;border:4px solid var(--card);background:var(--card);padding:0;overflow:hidden;cursor:pointer;position:relative}
 .cell canvas{width:100%;height:100%;display:block}
 .cell .dot{position:absolute;right:6%;bottom:6%;width:22%;height:22%;border-radius:50%;border:3px solid var(--ink)}
+.cell.sw{border-width:6px}.cell.sw.on::after{content:"";position:absolute;left:30%;top:22%;width:22%;height:40%;border:solid #fff;border-width:0 7px 7px 0;transform:rotate(45deg);filter:drop-shadow(0 0 2px rgba(0,0,0,.35))}
+.drop{display:block;width:44%;height:44%;margin:30% auto 0;border-radius:50% 0 50% 50%;transform:rotate(-45deg);border:3px solid var(--ink)}
 .cell.on{border-color:var(--pick);box-shadow:0 0 0 3px var(--pick)}
 .slide{background:var(--card);border-radius:999px;padding:10px 18px;border:3px solid var(--ink)}
 #tone{width:100%;-webkit-appearance:none;appearance:none;height:16px;border-radius:999px;background:var(--trk,#ddd);outline:none;margin:0}
@@ -145,8 +147,8 @@ const HAIRS=['#714b42','#2c2220','#a66b3c','#e8c36c','#f3e6cf','#f58fb0','#ff6f7
 // 탭 목록: 종류(kind)마다 한 탭. color 탭은 색 고르기 + 밝기 막대
 const TABS=[
   {id:'skin',g:'body',type:'color',list:SKINS,crop:'head'},
-  {id:'face',g:'face',type:'part',crop:'head'},
-  {id:'hair',g:'hair',type:'part',crop:'bust'},
+  {id:'face',g:'face',type:'part',crop:'head',only:'face'},
+  {id:'hair',g:'hair',type:'part',crop:'bust',icon:'hair'},
   {id:'hairc',g:'hair',type:'color',list:HAIRS,crop:'bust'},
 ];
 const LABEL={skin:'피부색',face:'얼굴형',hair:'머리 모양',hairc:'머리색'};
@@ -158,20 +160,22 @@ const imgs={};const cache={};
 
 function shade(hex,v){const [r,g,b]=Recolor.hex(hex),a=v/100;const f=c=>Math.round(a<0?c*(1+a):c+(255-c)*a);return '#'+[f(r),f(g),f(b)].map(x=>Math.max(0,Math.min(255,x)).toString(16).padStart(2,'0')).join('');}
 // 층을 순서대로 겹친 원본(색 바꾸기 전) — 고른 부품 조합마다 한 번만 만들고 기억
-function base(s){
-  const key=s.face+'|'+s.hair;if(cache[key])return cache[key];
+// only: 'face'(맨얼굴+눈입만) / 'hair'(머리만) / 없음(전체) — 탭 그림을 역할별로 다르게 보여 주려고
+function base(s,only){
+  const key=s.face+'|'+s.hair+'|'+(only||'');if(cache[key])return cache[key];
   const c=document.createElement('canvas');c.width=CW;c.height=CH;const x=c.getContext('2d');
   // 층 순서: 뒷머리 → 몸 → 얼굴형 → 눈·입·볼 → 앞머리
   const h=s.hair!=='none'&&PARTS.hair[s.hair];
-  const layers=[h&&h.back,PARTS.body.kid,PARTS.face[s.face],PARTS.feat.basic,h&&h.front].filter(Boolean);
+  const layers=(only==='face'?[PARTS.face[s.face],PARTS.feat.basic]:only==='hair'?[h&&h.back,h&&h.front]
+    :[h&&h.back,PARTS.body.kid,PARTS.face[s.face],PARTS.feat.basic,h&&h.front]).filter(Boolean);
   layers.forEach(p=>x.drawImage(imgs[p.file],p.x,p.y));
   const data=x.getImageData(0,0,CW,CH);
   return cache[key]={data,info:Recolor.analyze(data,[PARTS.skinRef,PARTS.hairRef],{tol:20})};
 }
-function render(s){const b=base(s);return Recolor.paint(b.data,b.info,[shade(s.skin,s.tone.skin),shade(s.hairc,s.tone.hairc)]);}
+function render(s,only){const b=base(s,only);return Recolor.paint(b.data,b.info,[shade(s.skin,s.tone.skin),shade(s.hairc,s.tone.hairc)]);}
 const tmp=document.createElement('canvas');tmp.width=CW;tmp.height=CH;
-function draw(cv,s,crop,size){
-  tmp.getContext('2d').putImageData(render(s),0,0);
+function draw(cv,s,crop,size,only){
+  tmp.getContext('2d').putImageData(render(s,only),0,0);
   const [x,y,w,h]=crop;cv.width=size||Math.round(w);cv.height=size||Math.round(h);
   const c=cv.getContext('2d');c.clearRect(0,0,cv.width,cv.height);c.drawImage(tmp,x,y,w,h,0,0,cv.width,cv.height);
 }
@@ -181,7 +185,9 @@ function drawTabs(){
   TABS.forEach(t=>{(groups[t.g]=groups[t.g]||[]).push(t);});
   Object.entries(groups).forEach(([g,ts])=>{const d=document.createElement('div');d.className='grp '+g;
     ts.forEach(t=>{const b=document.createElement('button');b.type='button';b.className='tab'+(t.id===cur?' on':'');b.setAttribute('aria-label',LABEL[t.id]);
-      const cv=document.createElement('canvas');b.appendChild(cv);draw(cv,S,CROP[t.crop],120);
+      // 탭 그림: 색 탭 = 지금 색 물방울, 얼굴형 탭 = 맨얼굴만, 머리 탭 = 머리만
+      if(t.type==='color'){const d=document.createElement('span');d.className='drop';d.style.background=shade(S[t.id],S.tone[t.id]);b.appendChild(d);}
+      else{const cv=document.createElement('canvas');b.appendChild(cv);draw(cv,S,CROP[t.crop],120,t.only||t.icon);}
       b.onclick=()=>{cur=t.id;drawTabs();drawPanel();};d.appendChild(b);});
     box.appendChild(d);});
 }
@@ -191,8 +197,9 @@ function drawPanel(){
   const opts=t.type==='color'?t.list:[...(t.none?['none']:[]),...Object.keys(PARTS[t.id])];
   opts.forEach(o=>{const b=document.createElement('button');b.type='button';b.className='cell'+(S[t.id]===o?' on':'');b.setAttribute('aria-label',o);
     const s={...S,tone:{...S.tone},[t.id]:o};if(t.type==='color'&&S[t.id]!==o)s.tone[t.id]=0;
-    const cv=document.createElement('canvas');b.appendChild(cv);draw(cv,s,CROP[t.crop],180);
-    if(t.type==='color'){const d=document.createElement('span');d.className='dot';d.style.background=o;b.appendChild(d);}
+    // 색 칸 = 색 동그라미만, 부품 칸 = 그 부품을 입힌 모습
+    if(t.type==='color'){b.classList.add('sw');b.style.background=o;}
+    else{const cv=document.createElement('canvas');b.appendChild(cv);draw(cv,s,CROP[t.crop],180,t.only);}
     b.onclick=()=>{if(t.type==='color'&&S[t.id]!==o)S.tone[t.id]=0;S[t.id]=o;all(true);};g.appendChild(b);});
   const sb=$('slideBox');sb.hidden=t.type!=='color';
   if(t.type==='color'){const el=$('tone'),c=S[t.id];el.value=S.tone[t.id];el.style.setProperty('--trk',`linear-gradient(90deg,${shade(c,-40)},${c},${shade(c,40)})`);}
