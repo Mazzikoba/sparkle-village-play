@@ -18,7 +18,7 @@ body{background:var(--bg);color:var(--ink);font-family:var(--font);background-im
 .panel.g-body{background:var(--bodySoft)}.panel.g-hair{background:var(--hairSoft)}
 .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 .cell{aspect-ratio:1;border-radius:50%;border:4px solid var(--card);background:var(--card);padding:0;overflow:hidden;cursor:pointer;position:relative}
-.cell canvas{width:100%;height:100%;display:block}
+.cell canvas,.cell svg{width:100%;height:100%;display:block}
 .cell .dot{position:absolute;right:6%;bottom:6%;width:22%;height:22%;border-radius:50%;border:3px solid var(--ink)}
 .cell.sw{border-width:6px}.cell.sw.on::after{content:"";position:absolute;left:30%;top:22%;width:22%;height:40%;border:solid #fff;border-width:0 7px 7px 0;transform:rotate(45deg);filter:drop-shadow(0 0 2px rgba(0,0,0,.35))}
 .drop{display:block;width:44%;height:44%;margin:30% auto 0;border-radius:50% 0 50% 50%;transform:rotate(-45deg);border:3px solid var(--ink)}
@@ -259,6 +259,8 @@ function drawTabs(){
       b.onclick=()=>{cur=t.id;drawTabs();drawPanel();};d.appendChild(b);});
     box.appendChild(d);});
 }
+// 되돌리기(벗기) 칸 그림: 주황 동그라미 + 둥근 화살표
+const UNDO='<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="40" fill="#f2a58a"/><path d="M36 38A20 20 0 1 1 33 63" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round"/><path d="M26 28L40 30L33 43Z" fill="#fff" stroke="#fff" stroke-width="5" stroke-linejoin="round"/></svg>';
 function drawPanel(){
   const t=TABS.find(x=>x.id===cur);$('panel').className='panel g-'+t.g;
   const g=$('grid');g.innerHTML='';
@@ -267,6 +269,7 @@ function drawPanel(){
     if(t.id==='body')s.outfit=fixOutfit(s);
     // 색 칸 = 색 동그라미만, 부품 칸 = 그 부품을 입힌 모습 (칸마다 그 몸이 꽉 차게, 늘리지 않음)
     if(t.type==='color'){b.classList.add('sw');b.style.background=o;}
+    else if(o==='none'){b.classList.add('undo');b.innerHTML=UNDO;}  // 없음 칸 = 되돌리기 동그라미
     else{const cv=document.createElement('canvas');b.appendChild(cv);draw(cv,s,sq(crop(t.crop,s)),180,t.show);}
     b.onclick=()=>{if(t.type==='set'){applySet(S,o);save();all(true);return;}if(t.type==='color'&&S[t.id]!==o)S.tone[t.id]=0;S[t.id]=o;if(t.id==='body')S.outfit=fixOutfit(S);save();all(true);};g.appendChild(b);});
   const sb=$('slideBox');sb.hidden=t.type!=='color';
@@ -295,7 +298,7 @@ $('done').onclick=()=>{save();World.open();};
   if(SAVED)World.open();
 })();
 </script>
-<script>window.WORLD_ART={};</script>
+<script>window.WORLD_ART={"beach": "world/beach.png", "blocks": "world/blocks.png", "cafe": "world/cafe.png", "camping": "world/camping.png", "carom": "world/carom.png", "deco_base1_1": "world/deco_base1_1.png", "deco_base1_2": "world/deco_base1_2.png", "deco_base1_3": "world/deco_base1_3.png", "deco_base1_4": "world/deco_base1_4.png", "deco_base2_1": "world/deco_base2_1.png", "deco_base2_2": "world/deco_base2_2.png", "deco_base2_3": "world/deco_base2_3.png", "deco_base2_4": "world/deco_base2_4.png", "deco_base3_1": "world/deco_base3_1.png", "deco_base3_2": "world/deco_base3_2.png", "deco_base3_3": "world/deco_base3_3.png", "deco_base3_4": "world/deco_base3_4.png", "farm": "world/farm.png", "fishing": "world/fishing.png", "golf": "world/golf.png", "home": "world/home.png", "kidscafe": "world/kidscafe.png", "playground": "world/playground.png", "school": "world/school.png", "sky": "world/sky.png"};</script>
 <script>// 버전3 작은 지구: 마을·건물·리액션 목록. 맵을 바꾸고 싶으면 이 파일만 고치면 된다.
 // at = 지구 위 각도(도). 0 = 처음 화면 가운데, 오른쪽(시계 방향)으로 커진다. 360도 돌면 제자리.
 // 건물 그림: art/world/<id>.png 가 있으면 PNG, 없으면 world.js의 임시 SVG(shape)로 그린다.
@@ -303,7 +306,7 @@ window.WORLD = {
   villages: [
     { id: 'base1', at: 0,   ground: '#a9dd8f', name: '마을 1' },   // 집·학교·놀이터·카페
     { id: 'base2', at: 120, ground: '#f2d98b', name: '마을 2' },   // 낚시터·골프장·캐롬장·블록블래스터
-    { id: 'base3', at: 240, ground: '#9fd8c4', name: '마을 3' },   // 캠핑장·바닷가·농장·동물원
+    { id: 'base3', at: 240, ground: '#9fd8c4', name: '마을 3' },   // 캠핑장·바닷가·농장·키즈카페
   ],
   places: [
     { id: 'home',       v: 'base1', at: -27, label: '집',           shape: 'house', wall: '#ffd1e0', roof: '#f58fb8', icon: 'heart' },
@@ -319,7 +322,7 @@ window.WORLD = {
     { id: 'camping',    v: 'base3', at: 213, label: '캠핑장',       shape: 'tent' },
     { id: 'beach',      v: 'base3', at: 231, label: '바닷가',       shape: 'beach' },
     { id: 'farm',       v: 'base3', at: 249, label: '농장',         shape: 'house', wall: '#ff8a7a', roof: '#c2453a', icon: 'barn' },
-    { id: 'zoo',        v: 'base3', at: 267, label: '동물원',       shape: 'gate' },
+    { id: 'kidscafe',   v: 'base3', at: 267, label: '키즈카페',     shape: 'house', wall: '#ffe3f0', roof: '#b08cff', icon: 'blocks' },
   ],
   // 리액션: 표정(꾸미기 부품 이름) + 몸 움직임(CSS 이름). PNG 표정이 생기면 eyes/mouth 이름만 바꾸면 된다.
   reactions: {
@@ -388,9 +391,15 @@ window.World = (() => {
   const svgURI = p => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -10 200 210" width="400" height="420"><g stroke="${INK}" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">${SHAPE[p.shape](p)}</g></svg>`);
   const img = {};
-  const ready = Promise.all(W0.places.map(p => new Promise(ok => {
-    const im = new Image(); im.onload = im.onerror = () => ok(); im.src = ART[p.id] || svgURI(p); img[p.id] = im;
-  })));
+  const load = src => new Promise(ok => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => ok(null); im.src = src; });
+  // 장식 PNG: WORLD_ART['deco_<마을id>_1~4'] (있는 마을만), 하늘 PNG: WORLD_ART.sky (없으면 코드로 그린 하늘)
+  const decoImg = {}; let skyImg = null;
+  const ready = Promise.all([
+    ...W0.places.map(p => load(ART[p.id] || svgURI(p)).then(im => { img[p.id] = im || new Image(); })),
+    ...W0.villages.map(v => Promise.all([1, 2, 3, 4].filter(i => ART[`deco_${v.id}_${i}`]).map(i => load(ART[`deco_${v.id}_${i}`])))
+      .then(l => { l = l.filter(Boolean); if (l.length) decoImg[v.id] = l; })),
+    ART.sky ? load(ART.sky).then(im => { skyImg = im; }) : 0,
+  ]);
 
   // ---------- 나무·꽃 (한 번만 정해 두는 장식) ----------
   let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -421,8 +430,12 @@ window.World = (() => {
   function mix(a, b) { const h = x => parseInt(x.slice(1), 16), A = h(a), B = h(b);
     return '#' + [16, 8, 0].map(s => (((A >> s & 255) + (B >> s & 255)) >> 1).toString(16).padStart(2, '0')).join(''); }
 
+  const villageAt = a => W0.villages.reduce((b, v) => Math.abs(wrap(a - v.at)) < Math.abs(wrap(a - b.at)) ? v : b);
   function drawDeco(d) {
     const u = H * .045 * d.s;
+    const pics = d.r < .2 && decoImg[villageAt(d.a).id];       // 뒤쪽 줄: 그 마을 장식 그림이 있으면 그림으로
+    if (pics) { const im = pics[Math.floor(d.s * 97) % pics.length], h = u * 2.6, w = h * im.width / im.height;
+      at(d.a, R - H * d.r, () => ctx.drawImage(im, -w / 2, -h * .97, w, h)); return; }
     at(d.a, R - H * d.r, () => {
       ctx.lineWidth = 3; ctx.strokeStyle = INK;
       if (d.k === 'tree') { ctx.fillStyle = '#b07a4f'; ctx.fillRect(-u * .18, -u * 1.1, u * .36, u * 1.1); ctx.strokeRect(-u * .18, -u * 1.1, u * .36, u * 1.1);
@@ -436,12 +449,14 @@ window.World = (() => {
   let charImg = null, walk = 0, hits = [];
   function render() {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const sky = ctx.createLinearGradient(0, 0, 0, H * .6); sky.addColorStop(0, '#8fd3f5'); sky.addColorStop(1, '#dff3fb');
+    if (skyImg) { const k = Math.max(W / skyImg.width, H * .75 / skyImg.height);   // 하늘 그림: 화면 위쪽을 꽉 채움
+      ctx.fillStyle = '#e3f3fc'; ctx.fillRect(0, 0, W, H); ctx.drawImage(skyImg, (W - skyImg.width * k) / 2, 0, skyImg.width * k, skyImg.height * k); }
+    else { const sky = ctx.createLinearGradient(0, 0, 0, H * .6); sky.addColorStop(0, '#8fd3f5'); sky.addColorStop(1, '#dff3fb');
     ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = '#fff6b0'; ctx.beginPath(); ctx.arc(W * .82, H * .16, H * .07, 0, 7); ctx.fill();
     ctx.fillStyle = 'rgba(255,255,255,.85)';                                   // 구름: 지구보다 천천히 따라 돎
     for (let i = 0; i < 6; i++) { const x = ((i * 0.37 - st.theta / 400) % 1 + 1) % 1 * (W + 200) - 100, y = H * (.08 + (i % 3) * .07);
-      ctx.beginPath(); ctx.ellipse(x, y, H * .08, H * .03, 0, 0, 7); ctx.ellipse(x + H * .05, y - H * .02, H * .05, H * .03, 0, 0, 7); ctx.fill(); }
+      ctx.beginPath(); ctx.ellipse(x, y, H * .08, H * .03, 0, 0, 7); ctx.ellipse(x + H * .05, y - H * .02, H * .05, H * .03, 0, 0, 7); ctx.fill(); } }
     // 지구: 마을마다 땅 색, 사이는 부드럽게 섞임
     const vs = W0.villages, start = (-st.theta - 90 - 60) * RAD;
     let g; try { g = ctx.createConicGradient(start, cx, cy); } catch (e) {}
@@ -455,7 +470,7 @@ window.World = (() => {
     // 건물: 가운데에 가까운 것을 나중에(앞에) 그림
     hits = [];
     W0.places.map(p => [p, Math.abs(wrap(p.at - st.theta))]).sort((a, b) => b[1] - a[1]).forEach(([p]) => {
-      const h = H * .3, w = h * 200 / 210;
+      const im = img[p.id], k = Math.min(H * .3 * .95 / im.width, H * .3 / im.height), w = im.width * k, h = im.height * k;  // PNG·SVG 모두 비율 그대로 칸에 맞춤
       at(p.at, bld, ph => { ctx.drawImage(img[p.id], -w / 2, -h, w, h);
         const m = ctx.getTransform(); hits.push({ p, x: (m.e + m.c * (-h / 2)) / dpr, y: (m.f + m.d * (-h / 2)) / dpr, r: h * .45 }); });
     });

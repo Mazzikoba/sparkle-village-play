@@ -3865,7 +3865,15 @@ ${[0, 1, 2, 3].map(i => cupG(i, pos(0, i))).join('')}`);
   // 작은 지구 건물 id → 버전2 건물(b) 또는 버전2 게임(g)
   const V3_MAP = { home: ['b', 'home'], school: ['b', 'school'], playground: ['b', 'park'], cafe: ['b', 'bakery'],
     fishing: ['g', 'fishing'], golf: ['g', 'cloudgolf'], carom: ['g', 'carrom'], blocks: ['g', 'puzzle'],
-    camping: ['b', 'camp'], beach: ['b', 'beach'], farm: ['b', 'farm'], zoo: ['b', 'pet'] };
+    camping: ['b', 'camp'], beach: ['b', 'beach'], farm: ['b', 'farm'], kidscafe: ['b', 'craft'] };
+  // 버전3에서는 꼬물 만들기 공방 = 키즈카페 (버전2 이름은 그대로)
+  BMAP.craft.name = '키즈카페'; BMAP.craft.icon = '🧸';
+  // 블록 모양 추가: 동그란 링 (버전3에만)
+  const v3Brick = brickSVG;
+  brickSVG = (sh, c, gw) => sh !== 'ring' ? v3Brick(sh, c, gw) : sv(44, 40,
+    `<path d="M22 3A18 18 0 1 1 21.9 3ZM22 13A8 8 0 1 0 22.1 13Z" fill="${c}" fill-rule="evenodd" stroke="${darker(c)}" stroke-width="2"/><path d="M11 14A13 13 0 0 1 18 8" stroke="#fff" stroke-width="4" stroke-linecap="round" fill="none" opacity=".5"/>`);
+  SHAPES.push(['ring', '동그란 링', 1]);
+  T.bk_ring = { name: '동그란 링 블록', w: 31, h: 28, small: true, brick: 1, key: o => o.c || 0, svg: o => brickSVG('ring', BCOL[(o.c || 0) % BCOL.length], 1) };
   let v3Game = false;
   const v3Close = () => { if (cur) S.cams[cur] = cam; flush(); try { parent.postMessage({ v3: 'close' }, '*'); } catch (e) {} };
   const v3CloseGame = closeGame;
@@ -3879,6 +3887,14 @@ ${[0, 1, 2, 3].map(i => cupG(i, pos(0, i))).join('')}`);
     if (m[0] === 'g') { v3Game = true; openGame({ game: m[1] }); }
     else { v3Game = false; if (gameCur) v3CloseGame(true); enterBuilding(BMAP[m[1]]); }
   });
+  // 작은 지구 화면은 세로 폰에서 통째로 90도 돌아가 있어서, 손가락으로 목록(친구·물건·가방 줄)을 밀면 방향이 어긋나 안 밀려요.
+  // 그래서 버전2의 "돌린 화면" 밀기 처리를 여기서는 항상 켜요 (이 화면 안의 좌표는 이미 가로 기준이라 그대로 써요).
+  ksDown = e => {
+    if (e.button > 0) return;
+    const el = e.target.closest('.dv-row,.mk-grid,.mk-who'); if (!el) return;
+    ks = { el, pid: e.pointerId, sx: e.clientX, sy: e.clientY, l0: el.scrollLeft, t0: el.scrollTop, moved: false };
+  };
+  document.head.insertAdjacentHTML('beforeend', '<style>.dv-row,.mk-grid,.mk-who{touch-action:none!important}</style>');
   // ---------- 연결 ----------
   return {
     mount(el) {
