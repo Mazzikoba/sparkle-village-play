@@ -307,18 +307,20 @@ $('done').onclick=()=>{save();World.open();};
 (async()=>{
   await Promise.all(Object.entries(IMG).map(async([k,src])=>{const im=new Image();im.src=src;await im.decode();imgs[k]=im;}));
   all(false);
-  if(SAVED)World.open();
+  const go=()=>window.World?World.open():setTimeout(go,30);   // 지구 화면 코드가 아직 안 읽혔으면 잠깐 기다려요
+  if(SAVED)go();
 })();
 </script>
 <script>window.WORLD_ART={"beach": "world/beach.png", "blocks": "world/blocks.png", "cafe": "world/cafe.png", "camping": "world/camping.png", "carom": "world/carom.png", "deco_base1_1": "world/deco_base1_1.png", "deco_base1_2": "world/deco_base1_2.png", "deco_base1_3": "world/deco_base1_3.png", "deco_base1_4": "world/deco_base1_4.png", "deco_base2_1": "world/deco_base2_1.png", "deco_base2_2": "world/deco_base2_2.png", "deco_base2_3": "world/deco_base2_3.png", "deco_base2_4": "world/deco_base2_4.png", "deco_base3_1": "world/deco_base3_1.png", "deco_base3_2": "world/deco_base3_2.png", "deco_base3_3": "world/deco_base3_3.png", "deco_base3_4": "world/deco_base3_4.png", "farm": "world/farm.png", "fishing": "world/fishing.png", "golf": "world/golf.png", "home": "world/home.png", "kidscafe": "world/kidscafe.png", "playground": "world/playground.png", "school": "world/school.png", "sky": "world/sky.png"};</script>
 <script>// 버전3 작은 지구: 마을·건물·리액션 목록. 맵을 바꾸고 싶으면 이 파일만 고치면 된다.
-// at = 지구 위 각도(도). 0 = 처음 화면 가운데, 오른쪽(시계 방향)으로 커진다. 360도 돌면 제자리.
+// 마을 4개 = 90도 간격. at = 지구 위 각도(도). 0 = 처음 화면 가운데, 오른쪽(시계 방향)으로 커진다. 360도 돌면 제자리.
 // 건물 그림: art/world/<id>.png 가 있으면 PNG, 없으면 world.js의 임시 SVG(shape)로 그린다.
 window.WORLD = {
   villages: [
     { id: 'base1', at: 0,   ground: '#a9dd8f', name: '마을 1' },   // 집·학교·놀이터·카페
-    { id: 'base2', at: 120, ground: '#f2d98b', name: '마을 2' },   // 낚시터·골프장·캐롬장·블록블래스터
-    { id: 'base3', at: 240, ground: '#9fd8c4', name: '마을 3' },   // 캠핑장·바닷가·농장·키즈카페
+    { id: 'base2', at: 90,  ground: '#f2d98b', name: '마을 2' },   // 낚시터·골프장·캐롬장·블록블래스터
+    { id: 'base3', at: 180, ground: '#9fd8c4', name: '마을 3' },   // 캠핑장·바닷가·농장·키즈카페
+    { id: 'base4', at: 270, ground: '#f3f8fc', name: '눈 마을', snow: true },   // 크리스마스 카페·눈놀이 광장·스케이트장·온천
   ],
   places: [
     { id: 'home',       v: 'base1', at: -27, label: '집',           shape: 'house', wall: '#ffd1e0', roof: '#f58fb8', icon: 'heart' },
@@ -326,15 +328,20 @@ window.WORLD = {
     { id: 'playground', v: 'base1', at: 9,   label: '놀이터',       shape: 'slide' },
     { id: 'cafe',       v: 'base1', at: 27,  label: '카페',         shape: 'house', wall: '#ffe0c2', roof: '#c98a5a', icon: 'cup', roofType: 'awning' },
 
-    { id: 'fishing',    v: 'base2', at: 93,  label: '낚시터',       shape: 'pond' },
-    { id: 'golf',       v: 'base2', at: 111, label: '골프장',       shape: 'green' },
-    { id: 'carom',      v: 'base2', at: 129, label: '캐롬장',       shape: 'house', wall: '#d8ccff', roof: '#8f6fe0', icon: 'disc', roofType: 'flat' },
-    { id: 'blocks',     v: 'base2', at: 147, label: '블록블래스터', shape: 'house', wall: '#c9f0ea', roof: '#4fb8d8', icon: 'blocks', roofType: 'flat' },
+    { id: 'fishing',    v: 'base2', at: 63,  label: '낚시터',       shape: 'pond' },
+    { id: 'golf',       v: 'base2', at: 81,  label: '골프장',       shape: 'green' },
+    { id: 'carom',      v: 'base2', at: 99,  label: '캐롬장',       shape: 'house', wall: '#d8ccff', roof: '#8f6fe0', icon: 'disc', roofType: 'flat' },
+    { id: 'blocks',     v: 'base2', at: 117, label: '블록블래스터', shape: 'house', wall: '#c9f0ea', roof: '#4fb8d8', icon: 'blocks', roofType: 'flat' },
 
-    { id: 'camping',    v: 'base3', at: 213, label: '캠핑장',       shape: 'tent' },
-    { id: 'beach',      v: 'base3', at: 231, label: '바닷가',       shape: 'beach' },
-    { id: 'farm',       v: 'base3', at: 249, label: '농장',         shape: 'house', wall: '#ff8a7a', roof: '#c2453a', icon: 'barn' },
-    { id: 'kidscafe',   v: 'base3', at: 267, label: '키즈카페',     shape: 'house', wall: '#ffe3f0', roof: '#b08cff', icon: 'blocks' },
+    { id: 'camping',    v: 'base3', at: 153, label: '캠핑장',       shape: 'tent' },
+    { id: 'beach',      v: 'base3', at: 171, label: '바닷가',       shape: 'beach' },
+    { id: 'farm',       v: 'base3', at: 189, label: '농장',         shape: 'house', wall: '#ff8a7a', roof: '#c2453a', icon: 'barn' },
+    { id: 'kidscafe',   v: 'base3', at: 207, label: '키즈카페',     shape: 'house', wall: '#ffe3f0', roof: '#b08cff', icon: 'blocks' },
+
+    { id: 'xmascafe',   v: 'base4', at: 243, label: '크리스마스 카페', shape: 'house', wall: '#ffe9d6', roof: '#e0414f', icon: 'xtree', snowRoof: true },
+    { id: 'snowyard',   v: 'base4', at: 261, label: '눈놀이 광장',     shape: 'snowman' },
+    { id: 'rink',       v: 'base4', at: 279, label: '스케이트장',      shape: 'rink' },
+    { id: 'onsen',      v: 'base4', at: 297, label: '온천',            shape: 'onsen' },
   ],
   // 리액션: 표정(꾸미기 부품 이름) + 몸 움직임(CSS 이름). PNG 표정이 생기면 eyes/mouth 이름만 바꾸면 된다.
   reactions: {
@@ -377,6 +384,7 @@ window.World = (() => {
     disc: '<circle r="12" fill="#ff8f6b"/><circle r="5" fill="#fff"/>',
     blocks: '<rect x="-13" y="-1" width="12" height="12" fill="#ff6f9c"/><rect x="1" y="-1" width="12" height="12" fill="#ffd23f"/><rect x="-6" y="-13" width="12" height="12" fill="#5fb8f0"/>',
     barn: '<path d="M-10 -10 L10 10 M10 -10 L-10 10" stroke="#c2453a" stroke-width="5"/>',
+    xtree: '<path d="M0 -15 L-11 2 H-5 L-13 13 H13 L5 2 H11Z" fill="#3fa463" stroke-width="2.5"/><circle cy="-15" r="3" fill="#ffe45c" stroke="none"/>',
   };
   const shadow = '<ellipse cx="100" cy="190" rx="92" ry="11" fill="rgba(59,44,63,.14)" stroke="none"/>';
   const SHAPE = {
@@ -387,7 +395,8 @@ window.World = (() => {
         flat: `<rect x="22" y="72" width="156" height="24" rx="10" fill="${p.roof}"/>`,
       }[p.roofType] || `<path d="M16 98 L100 28 L184 98Z" fill="${p.roof}"/>`;
       const sy = p.roofType === 'tower' ? 34 : p.roofType ? 54 : 70;
-      return `${shadow}<rect x="32" y="90" width="136" height="98" rx="10" fill="${p.wall}"/>${roof}
+      const snow = p.snowRoof ? `<path d="M22 92 Q40 80 58 90 Q76 78 100 88 Q124 78 142 90 Q160 80 178 92 L170 98 Q100 86 30 98Z" fill="#fff"/><path d="M100 30 L82 46 Q92 52 100 44 Q108 52 118 46Z" fill="#fff"/>` : '';
+      return `${shadow}<rect x="32" y="90" width="136" height="98" rx="10" fill="${p.wall}"/>${roof}${snow}
         <rect x="44" y="110" width="30" height="26" rx="6" fill="#bfe4ff"/><rect x="126" y="110" width="30" height="26" rx="6" fill="#bfe4ff"/>
         <rect x="84" y="138" width="32" height="50" rx="9" fill="#fff"/><circle cx="100" cy="${sy}" r="19" fill="#fff"/>
         <g transform="translate(100 ${sy})">${ICON[p.icon] || ''}</g>`;
@@ -404,6 +413,18 @@ window.World = (() => {
       <path d="M160 188 l12 -24 l12 24Z" fill="#ff8f3f"/><path d="M164 176 l8 -10 l8 10" fill="#ffd23f"/>`,
     beach: () => `<ellipse cx="100" cy="176" rx="96" ry="18" fill="#f8e3a8"/><path d="M30 186 q20 -10 40 0 q20 10 40 0 q20 -10 40 0 q20 10 40 0" fill="none" stroke="#6fc7ee" stroke-width="6"/>
       <path d="M100 176 V64" fill="none" stroke-width="5"/><path d="M30 80 Q100 10 170 80Z" fill="#ff6f9c"/><path d="M76 80 Q100 20 124 80Z" fill="#fff"/><circle cx="150" cy="166" r="14" fill="#5fb8f0"/><path d="M136 166 h28" fill="none" stroke="#fff" stroke-width="4"/>`,
+    // 눈 마을 임시 그림 (PNG가 오면 바뀜)
+    snowman: () => `${shadow}<ellipse cx="100" cy="182" rx="94" ry="14" fill="#fff"/><circle cx="72" cy="150" r="34" fill="#fff"/><circle cx="72" cy="98" r="24" fill="#fff"/><circle cx="72" cy="60" r="18" fill="#fff"/>
+      <circle cx="66" cy="56" r="2.5" fill="${INK}" stroke="none"/><circle cx="78" cy="56" r="2.5" fill="${INK}" stroke="none"/><path d="M72 62 l12 4 -12 2Z" fill="#ff8a3d" stroke-width="2"/><path d="M56 74 Q72 82 88 74" stroke="#ff5c6b" stroke-width="7" fill="none"/>
+      <path d="M58 44 h28 l-4 -18 h-20Z" fill="#3b2c3f"/><path d="M48 96 L28 82 M96 96 L116 82" fill="none" stroke="#9a6b4f" stroke-width="5"/>
+      <path d="M120 186 Q118 132 154 128 Q190 132 190 186Z" fill="#fff"/><path d="M142 186 V160 Q154 148 166 160 V186Z" fill="#9cc3e6"/><path d="M126 158 H186 M122 172 H190" fill="none" stroke="#c8ddf0" stroke-width="3"/>`,
+    rink: () => `${shadow}<ellipse cx="100" cy="166" rx="94" ry="24" fill="#cdebfa"/><ellipse cx="100" cy="164" rx="76" ry="15" fill="#f0fbff" stroke="none"/>
+      <path d="M20 150 V120 M180 150 V120" fill="none" stroke="#ff5c6b" stroke-width="6"/><path d="M20 120 Q100 96 180 120" fill="none" stroke="#ff5c6b" stroke-width="4" stroke-dasharray="10 8"/>
+      <path d="M70 150 q-2 -40 10 -50 l10 4 q-4 20 4 40Z" fill="#fff"/><path d="M64 152 h34" fill="none" stroke="#6fb7ff" stroke-width="5"/><path d="M110 150 q-2 -40 10 -50 l10 4 q-4 20 4 40Z" fill="#ffd6e3"/><path d="M104 152 h34" fill="none" stroke="#6fb7ff" stroke-width="5"/>
+      <circle cx="100" cy="56" r="16" fill="#fff"/><path d="M100 40 V72 M86 48 L114 64 M86 64 L114 48" fill="none" stroke="#8fd3e8" stroke-width="3"/>`,
+    onsen: () => `${shadow}${[[30, 150], [62, 132], [100, 126], [138, 132], [170, 150]].map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="28" ry="18" fill="#b8b0a8"/><path d="M${x - 20} ${y - 8} Q${x} ${y - 22} ${x + 20} ${y - 8}" fill="#fff" stroke="none"/>`).join('')}
+      <ellipse cx="100" cy="168" rx="90" ry="24" fill="#8fd3e8"/>${[70, 100, 130].map(x => `<path d="M${x} 140 q-8 -12 0 -24 t0 -24" fill="none" stroke="#fff" stroke-width="6" opacity=".9"/>`).join('')}
+      <circle cx="100" cy="46" r="18" fill="#fff"/><path d="M92 50 q-5 -7 0 -14 M100 50 q-5 -7 0 -14 M108 50 q-5 -7 0 -14" fill="none" stroke="#ff5c6b" stroke-width="3"/><path d="M88 54 h24" fill="none" stroke="#ff5c6b" stroke-width="4"/>`,
     gate: () => `${shadow}<rect x="26" y="80" width="30" height="108" rx="6" fill="#c98a5a"/><rect x="144" y="80" width="30" height="108" rx="6" fill="#c98a5a"/>
       <path d="M20 96 Q100 10 180 96 L180 74 Q100 -10 20 74Z" fill="#7fd36a"/><circle cx="100" cy="46" r="18" fill="#fff"/><circle cx="100" cy="50" r="7" fill="#c98a5a"/>
       ${[-9, -3, 3, 9].map((x, i) => `<circle cx="${100 + x * 1.3}" cy="${38 + (i % 3 ? -4 : 0)}" r="3.5" fill="#c98a5a" stroke="none"/>`).join('')}
@@ -457,8 +478,14 @@ window.World = (() => {
     const pics = d.r < .2 && decoImg[villageAt(d.a).id];       // 뒤쪽 줄: 그 마을 장식 그림이 있으면 그림으로
     if (pics) { const im = pics[Math.floor(d.s * 97) % pics.length], h = u * 2.6, w = h * im.width / im.height;
       at(d.a, R - H * d.r, () => ctx.drawImage(im, -w / 2, -h * .97, w, h)); return; }
+    const snowy = villageAt(d.a).snow;
     at(d.a, R - H * d.r, () => {
       ctx.lineWidth = 3; ctx.strokeStyle = INK;
+      if (snowy) { if (d.k === 'tree') { ctx.fillStyle = '#b07a4f'; ctx.fillRect(-u * .15, -u * .7, u * .3, u * .7); ctx.strokeRect(-u * .15, -u * .7, u * .3, u * .7);   // 눈 덮인 뾰족 나무
+          ctx.fillStyle = '#4fa56e'; ctx.beginPath(); ctx.moveTo(0, -u * 2.9); ctx.lineTo(-u * .95, -u * .7); ctx.lineTo(u * .95, -u * .7); ctx.closePath(); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(0, -u * 2.9); ctx.lineTo(-u * .42, -u * 1.9); ctx.quadraticCurveTo(0, -u * 1.65, u * .42, -u * 1.9); ctx.closePath(); ctx.fill(); }
+        else { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(0, -u * .2, u * .55 * (d.k === 'bush' ? 1.3 : .8), u * .3, 0, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+        return; }
       if (d.k === 'tree') { ctx.fillStyle = '#b07a4f'; ctx.fillRect(-u * .18, -u * 1.1, u * .36, u * 1.1); ctx.strokeRect(-u * .18, -u * 1.1, u * .36, u * 1.1);
         ctx.fillStyle = '#5fbf6a'; ctx.beginPath(); ctx.arc(0, -u * 1.7, u * .9, 0, 7); ctx.fill(); ctx.stroke(); }
       else if (d.k === 'bush') { ctx.fillStyle = '#6cc979'; ctx.beginPath(); ctx.arc(-u * .4, -u * .4, u * .5, Math.PI, 0); ctx.arc(u * .4, -u * .4, u * .5, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke(); }
@@ -479,10 +506,10 @@ window.World = (() => {
     for (let i = 0; i < 6; i++) { const x = ((i * 0.37 - st.theta / 400) % 1 + 1) % 1 * (W + 200) - 100, y = H * (.08 + (i % 3) * .07);
       ctx.beginPath(); ctx.ellipse(x, y, H * .08, H * .03, 0, 0, 7); ctx.ellipse(x + H * .05, y - H * .02, H * .05, H * .03, 0, 0, 7); ctx.fill(); } }
     // 지구: 마을마다 땅 색, 사이는 부드럽게 섞임
-    const vs = W0.villages, start = (-st.theta - 90 - 60) * RAD;
+    const vs = W0.villages, start = (-st.theta - 90 - 45) * RAD;   // 마을 4개(90도 간격): 가운데 ±35도는 그 마을 색
     let g; try { g = ctx.createConicGradient(start, cx, cy); } catch (e) {}
     if (g) { const e = mix(vs[vs.length - 1].ground, vs[0].ground); g.addColorStop(0, e); g.addColorStop(1, e);
-      vs.forEach(v => { g.addColorStop((v.at + 20) / 360, v.ground); g.addColorStop((v.at + 100) / 360, v.ground); }); }
+      vs.forEach(v => { g.addColorStop((v.at + 10) / 360, v.ground); g.addColorStop((v.at + 80) / 360, v.ground); }); }
     ctx.fillStyle = g || vs[0].ground; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = H * .025;
     ctx.beginPath(); ctx.arc(cx, cy, R + H * .01, 0, 7); ctx.stroke(); ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.fill();
     ctx.strokeStyle = 'rgba(59,44,63,.25)'; ctx.lineWidth = 3; ctx.stroke();
@@ -502,6 +529,19 @@ window.World = (() => {
       ctx.fillStyle = 'rgba(59,44,63,.14)'; ctx.beginPath(); ctx.ellipse(cx, cy - path + H * .01, ch * .22, ch * .04, 0, 0, 7); ctx.fill();
       ctx.drawImage(charImg, cx - cw / 2, cy - path - ch + H * .02 - bob, cw, ch); }
     deco.filter(d => d.r >= .44).forEach(drawDeco);
+    snowfall();
+  }
+  // 눈 마을 근처에서는 눈송이가 천천히 내려요 (가까울수록 많이)
+  const flakes = Array.from({ length: 70 }, (_, i) => ({ x: (i * 0.618) % 1, y: (i * 0.37) % 1, r: .5 + (i % 5) * .25, v: .25 + (i % 7) * .06 }));
+  let snowAmt = 0, lastT = 0;
+  function snowfall() {
+    const sv = W0.villages.filter(v => v.snow), near = sv.length ? Math.min(...sv.map(v => Math.abs(wrap(v.at - st.theta)))) : 999;
+    snowAmt = Math.max(0, Math.min(1, (60 - near) / 30)); if (!snowAmt) return;
+    const now = performance.now(), dt = Math.min(50, now - (lastT || now)) / 1000; lastT = now;
+    ctx.fillStyle = '#fff'; ctx.strokeStyle = 'rgba(120,160,200,.35)'; ctx.lineWidth = 1;
+    flakes.slice(0, Math.round(flakes.length * snowAmt)).forEach((f, i) => {
+      f.y += f.v * dt * .35; f.x += Math.sin(now / 900 + i) * dt * .01 - (vel || 0) * .0008; if (f.y > 1) { f.y -= 1.05; } f.x = (f.x % 1 + 1) % 1;
+      ctx.beginPath(); ctx.arc(f.x * W, f.y * H, H * .006 * f.r, 0, 7); ctx.fill(); ctx.stroke(); });
   }
 
   // ---------- 움직임: 밀기·관성·마을 가운데로 살짝 멈춤 ----------
@@ -516,7 +556,7 @@ window.World = (() => {
     }
     st.theta = ((st.theta % 360) + 360) % 360;
     render(); plate();
-    if (drag || target != null || vel) kick();
+    if (drag || target != null || vel || (snowAmt && el.classList.contains('on') && !$('room').classList.contains('on'))) kick();
   };
   const kick = () => { if (!raf) raf = requestAnimationFrame(loop); };
   function snap() { const v = nearest(); const d = wrap(v.at - st.theta); if (Math.abs(d) > .05) { target = v.at; kick(); } }
@@ -590,7 +630,7 @@ window.World = (() => {
   const pickOutfit = cur => { const l = Object.keys(PARTS.outfit.kid).filter(o => o !== cur); return l[Math.floor(Math.random() * l.length)] || cur; };
   addEventListener('message', e => {
     const d = e.data || {};
-    if (d.v3 === 'close') $('room').classList.remove('on');
+    if (d.v3 === 'close') { $('room').classList.remove('on'); kick(); }
     // 옷가게 탈의실: 꾸미기에 있는 옷 중 하나를 골라 입고(저장), 새 그림을 건물 안으로 돌려보내요
     if (d.v3 === 'dress' && FR[d.id]) {          // 친구: 옷만 바꿔 저장하고 새 그림을 보내요
       wear[d.id] = pickOutfit(frCfg(d.id).outfit); try { localStorage.setItem('v3friends', JSON.stringify(wear)); } catch (er) {}

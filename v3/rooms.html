@@ -3875,7 +3875,7 @@ ${[0, 1, 2, 3].map(i => cupG(i, pos(0, i))).join('')}`);
   SHAPES.push(['ring', '동그란 링', 1]);
   T.bk_ring = { name: '동그란 링 블록', w: 31, h: 28, small: true, brick: 1, key: o => o.c || 0, svg: o => brickSVG('ring', BCOL[(o.c || 0) % BCOL.length], 1) };
   let v3Game = false;
-  const v3Close = () => { if (cur) S.cams[cur] = cam; flush(); try { parent.postMessage({ v3: 'close' }, '*'); } catch (e) {} };
+  const v3Close = () => { if (cur) S.cams[cur] = cam; flush(); dispatchEvent(new Event('v3close')); try { parent.postMessage({ v3: 'close' }, '*'); } catch (e) {} };
   const v3CloseGame = closeGame;
   closeGame = quiet => { v3CloseGame(quiet); if (!quiet && v3Game) { v3Game = false; v3Close(); } };
   // 내 캐릭터 그림 넣기. 규나는 늘 꾸미기 모습 그대로 보이게, 버전2에서 바뀐 옷·장식은 원래대로 돌려요
@@ -3938,6 +3938,257 @@ ${[0, 1, 2, 3].map(i => cupG(i, pos(0, i))).join('')}`);
   };
   // 꾸미기 캐릭터 그림은 긴 머리가 안 잘리게 옆으로 1.5배 넓게 와요 → 1.5배 넓혀 그려서 키는 원래대로
   document.head.insertAdjacentHTML('beforeend', '<style>.dv-art[src^="data:image/png"]{width:150%;max-width:none;margin-left:-25%}</style>');
+  // ---------- 버전3 Base 4 「눈 마을」 (build_rooms.py가 v2hook.js 뒤에 끼워 넣음) ----------
+  // 건물 4채: 크리스마스 카페 · 눈놀이 광장 · 스케이트장 · 따뜻한 온천. 모두 버전2 방·물건 방식 그대로 (끌어다 놓기·누르기).
+  // 물건 그림은 지금은 SVG. 나중에 VILLAGE_ART['thing/<이름>'] PNG가 생기면 useThingArt로 바꿔 끼우면 돼요.
+  const B4O = `stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"`;
+  const SNOWG = 'radial-gradient(circle,#fff 3px,transparent 4px) 0 0/34px 30px,radial-gradient(circle,#E3EEF8 2px,transparent 3px) 17px 15px/34px 30px,#F4F9FD';
+  const SNOWSKY = 'radial-gradient(circle,#fff 2px,transparent 3px) 0 0/46px 52px,radial-gradient(circle,rgba(255,255,255,.8) 1.5px,transparent 2.5px) 23px 26px/46px 52px,linear-gradient(#A9D4F5,#E6F4FF)';
+  BUILDINGS.push(
+    { id: 'xmascafe', zone: 'town', name: '크리스마스 카페', icon: '🎄', desc: '트리 꾸미기 · 캐롤 · 루돌프 썰매', rooms: ['xmascafe'], shop: ['xmasTree', 'ornBox', 'carolBox', 'sleigh', 'fireplace', 'cocoaBar', 'table', 'chair'] },
+    { id: 'snowyard', zone: 'town', name: '눈놀이 광장', icon: '⛄', desc: '눈사람 · 눈오리 · 이글루 · 눈 성 · 눈싸움', rooms: ['snowyard'], shop: ['snowPile', 'snowman', 'igloo', 'snowCastle', 'duckMaker', 'snowFort', 'snowTree'] },
+    { id: 'rink', zone: 'town', name: '스케이트장', icon: '⛸️', desc: '얼음 위에서 미끄러지고 빙글 점프', rooms: ['rink'], shop: ['iceRink', 'bench', 'snowTree', 'cocoaBar'] },
+    { id: 'onsen', zone: 'town', name: '따뜻한 온천', icon: '♨️', desc: '김이 나는 온천에서 몸 녹이기', rooms: ['onsen'], shop: ['onsenPool', 'onsenMonkey', 'rubberDuck', 'milkBox', 'snowRock', 'snowTree'] });
+  BUILDINGS.slice(-4).forEach(b => { BMAP[b.id] = b; });
+  Object.assign(ROOMS, {
+    xmascafe: R('크리스마스 카페', 1300, .44, [{ to: .5, wall: 'repeating-linear-gradient(90deg,#FFF1E0 0 34px,#FFE4CC 34px 68px)', ground: 'repeating-linear-gradient(90deg,#C98B5A 0 46px,#B97C4D 46px 49px)' },
+      { to: 1, wall: 'radial-gradient(circle,rgba(255,255,255,.7) 3px,transparent 4px) 0 0/30px 30px,#D9F0E3', ground: 'conic-gradient(#fff 25%,#F7D2D2 0 50%,#fff 0 75%,#F7D2D2 0) 0 0/44px 44px', post: 1 }]),
+    snowyard: R('눈놀이 광장', 1600, .5, [{ to: 1, wall: SNOWSKY, ground: SNOWG }]),
+    rink: R('스케이트장', 1400, .46, [{ to: 1, wall: SNOWSKY, ground: 'repeating-linear-gradient(160deg,rgba(255,255,255,.55) 0 3px,transparent 3px 46px),#CDEBFA' }]),
+    onsen: R('따뜻한 온천', 1300, .46, [{ to: 1, wall: 'radial-gradient(circle,#fff 2px,transparent 3px) 0 0/40px 46px,linear-gradient(#B9CDEF,#F2E6F7)', ground: 'radial-gradient(circle,#D9D2CA 5px,transparent 6px) 0 0/36px 36px,#EEE9E3' }]),
+  });
+
+  // ---------- 1. 크리스마스 카페 ----------
+  const ORN = ['#FF5C6B', '#FFD24D', '#6FB7FF', '#B08CFF', '#5CC46E'];
+  const treeTops = [[-34, -62], [30, -66], [-46, -96], [0, -104], [42, -100], [-22, -138], [24, -142], [0, -176]].map(([dx, dy]) => ({ dx, dy }));
+  const star = (x, y, r, c) => `<path transform="translate(${x} ${y}) scale(${r / 10})" d="M0-10l3 6.5 7 .8-5.2 4.7 1.4 7L0 5.5-6.2 9l1.4-7-5.2-4.7 7-.8Z" fill="${c}" ${B4O}/>`;
+  Object.assign(T, {
+    xmasTree: { name: '크리스마스 트리', w: 150, h: 230, tops: treeTops,
+      svg: o => sv(150, 230, `<rect x="62" y="196" width="26" height="26" fill="#9A6B4F" ${B4O}/><path d="M40 214h70l-6 14H46Z" fill="#FF5C6B" ${B4O}/>
+<path d="M75 20L18 96H46L8 152H40L2 204H148L110 152H142L104 96H132Z" fill="#3FA463" ${B4O}/>
+<path d="M30 92Q75 112 122 88M20 148Q75 170 130 144M12 198Q75 216 140 196" stroke="#fff" stroke-width="3" fill="none" stroke-dasharray="1 9" stroke-linecap="round" opacity=".9"/>
+${o.lit ? [[40, 100], [92, 104], [60, 154], [110, 150], [30, 196], [80, 200], [122, 196]].map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="5" fill="${ORN[i % 5]}" stroke="#fff" stroke-width="2"/>`).join('') : ''}
+${star(75, 18, 15, o.lit ? '#FFE45C' : '#F2D27A')}`),
+      key: o => o.lit, tap: o => { o.lit = !o.lit; fx(o, o.lit ? '✨' : '🎄'); G_.sfx(o.lit ? 'magic' : 'tick'); if (o.lit) G_.toast('🎄 반짝반짝 불이 켜졌어요! 장식 상자를 눌러서 장식을 달아요'); } },
+    ornBox: { name: '트리 장식 상자', w: 90, h: 66,
+      svg: () => sv(90, 66, `<rect x="6" y="22" width="78" height="42" rx="6" fill="#FF5C6B" ${B4O}/><rect x="40" y="22" width="10" height="42" fill="#FFE45C"/><path d="M2 14h86v12H2Z" fill="#FF8590" ${B4O}/>
+<circle cx="24" cy="12" r="8" fill="#6FB7FF" ${B4O}/>${star(64, 10, 9, '#FFE45C')}<circle cx="44" cy="8" r="7" fill="#B08CFF" ${B4O}/>`),
+      tap: o => { anim(o, 'dv-wiggle'); spawnNear(o, rnd(['ornBall', 'ornBall', 'ornStar', 'ornCandy', 'ornBell', 'ornSock'])); } },
+    ornBall: { name: '반짝 공 장식', w: 26, h: 30, small: true, key: o => o.c || 0,
+      svg: o => { const c = ORN[(o.c || 0) % 5]; return sv(26, 30, `<rect x="9" y="1" width="8" height="6" rx="2" fill="#E8C34A" ${B4O}/><circle cx="13" cy="17" r="11" fill="${c}" ${B4O}/><path d="M6 14q3-5 8-6" stroke="#fff" stroke-width="2.5" fill="none" stroke-linecap="round" opacity=".7"/>`); },
+      tap: o => { o.c = ((o.c || 0) + 1) % 5; G_.sfx('tick'); } },
+    ornStar: { name: '별 장식', w: 30, h: 30, small: true, svg: () => sv(30, 30, star(15, 16, 13, '#FFE45C')), tap: o => fx(o, '⭐') },
+    ornCandy: { name: '사탕 지팡이', w: 22, h: 36, small: true,
+      svg: () => sv(22, 36, `<path d="M8 34V12Q8 3 14 3Q20 3 20 10" stroke="${INK}" stroke-width="8.5" fill="none" stroke-linecap="round"/><path d="M8 34V12Q8 3 14 3Q20 3 20 10" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M8 32v-4M8 24v-4M8 16l2-5M15 4l4 3" stroke="#FF5C6B" stroke-width="4.5"/>`) },
+    ornBell: { name: '방울 장식', w: 28, h: 30, small: true,
+      svg: () => sv(28, 30, `<path d="M4 24Q4 6 14 6Q24 6 24 24Z" fill="#FFD24D" ${B4O}/><circle cx="14" cy="26" r="3.5" fill="#E8A33A" ${B4O}/><path d="M8 6Q14 0 20 6" stroke="#FF5C6B" stroke-width="3" fill="none"/>`), tap: o => { fx(o, '🔔'); G_.sfx('ding'); } },
+    ornSock: { name: '양말 장식', w: 26, h: 34, small: true,
+      svg: () => sv(26, 34, `<path d="M6 4h12v16l6 6q2 6-6 6H8Q2 32 4 24Z" fill="#FF5C6B" ${B4O}/><rect x="4" y="2" width="16" height="7" rx="3" fill="#fff" ${B4O}/>`) },
+    fireplace: { name: '벽난로', w: 150, h: 130, tops: [{ dx: -40, dy: -124 }, { dx: 0, dy: -124 }, { dx: 40, dy: -124 }],
+      svg: o => sv(150, 130, `<rect x="4" y="8" width="142" height="18" rx="4" fill="#E9DCCB" ${B4O}/><rect x="12" y="26" width="126" height="102" fill="#D9715A" ${B4O}/>
+${[0, 1, 2].map(r => [0, 1, 2, 3].map(c => `<rect x="${14 + c * 31 + (r % 2) * 14}" y="${30 + r * 24}" width="28" height="20" rx="2" fill="#E8866C"/>`).join('')).join('')}
+<path d="M38 128V82Q75 50 112 82V128Z" fill="#3B2A22"/>${o.off ? '' : `<path class="b4fire" d="M60 126Q50 104 66 92Q66 106 74 102Q70 86 84 76Q84 96 94 104Q100 116 90 126Z" fill="#FF8A3D"/><path d="M68 126Q64 112 74 106Q76 116 82 114Q88 120 84 126Z" fill="#FFE45C"/>`}<rect x="44" y="118" width="62" height="8" rx="3" fill="#9A6B4F"/>
+${[30, 75, 120].map((x, i) => `<path d="M${x - 8} 26h16v16l5 5q1 6-5 6H${x - 6}q-6 0-4-8Z" fill="${['#FF5C6B', '#5CC46E', '#6FB7FF'][i]}" ${B4O}/><rect x="${x - 9}" y="24" width="18" height="6" rx="2" fill="#fff"/>`).join('')}`),
+      key: o => o.off, tap: o => { o.off = !o.off; G_.sfx(o.off ? 'tick' : 'whoosh'); if (!o.off) fx(o, '🔥'); } },
+    cocoaBar: { name: '코코아 가게', w: 150, h: 96, tops: [{ dx: -45, dy: -86 }, { dx: 0, dy: -86 }, { dx: 45, dy: -86 }],
+      svg: () => sv(150, 96, `<rect x="6" y="14" width="138" height="80" rx="10" fill="#9A6B4F" ${B4O}/><rect x="2" y="8" width="146" height="14" rx="6" fill="#FFF1E0" ${B4O}/>
+${[0, 1, 2, 3, 4, 5].map(i => `<path d="M${6 + i * 23} 22q11.5 12 23 0" fill="${i % 2 ? '#fff' : '#FF5C6B'}" ${B4O}/>`).join('')}<rect x="26" y="50" width="98" height="30" rx="8" fill="#FFF1E0" ${B4O}/><text x="75" y="71" font-size="15" text-anchor="middle">☕ 🍪</text>`),
+      tap: o => { anim(o, 'dv-wiggle'); spawnNear(o, rnd(['cocoa', 'cocoa', 'gingerCookie'])); } },
+    cocoa: { name: '따뜻한 코코아', w: 30, h: 34, small: true, food: true,
+      svg: () => sv(30, 34, `<path d="M9 8q-3-4 0-7M16 8q-3-4 0-7" stroke="#C9C2BD" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M3 12h20v12q0 8-10 8T3 24Z" fill="#fff" ${B4O}/><path d="M23 15q6 0 6 5t-6 5" stroke="${INK}" stroke-width="2.5" fill="none"/><ellipse cx="13" cy="12.5" rx="9" ry="2.5" fill="#8A5636"/><circle cx="10" cy="11" r="2.5" fill="#fff"/><circle cx="15" cy="11.5" r="2.5" fill="#FFD6E3"/>`) },
+    gingerCookie: { name: '진저쿠키', w: 30, h: 34, small: true, food: true,
+      svg: () => sv(30, 34, `<path d="M15 2a6 6 0 0 1 4 10h7a3 3 0 0 1 0 6h-6l4 11a3 3 0 0 1-6 2l-3-7-3 7a3 3 0 0 1-6-2l4-11H4a3 3 0 0 1 0-6h7A6 6 0 0 1 15 2Z" fill="#C98B5A" ${B4O}/><circle cx="13" cy="7" r="1.2" fill="${INK}"/><circle cx="17" cy="7" r="1.2" fill="${INK}"/><path d="M12 22h6" stroke="#fff" stroke-width="2"/><circle cx="15" cy="16" r="1.5" fill="#FF5C6B"/>`) },
+    carolBox: { name: '캐롤 축음기', w: 80, h: 110,
+      svg: o => sv(80, 110, `<rect x="8" y="62" width="64" height="44" rx="6" fill="#B5764E" ${B4O}/><ellipse cx="40" cy="62" rx="30" ry="7" fill="#3B2A22"/><path d="M36 58L44 20" stroke="#E8C34A" stroke-width="5"/><path d="M44 20Q40 0 70 4Q76 26 52 30Z" fill="#E8C34A" ${B4O}/>${o.off ? '' : `<text x="16" y="30" font-size="14">♪</text><text x="62" y="46" font-size="12">♫</text>`}<circle cx="40" cy="86" r="8" fill="${o.off ? '#ccc' : '#5CC46E'}" ${B4O}/>`),
+      key: o => o.off, tap: o => { o.off = !o.off; if (o.off) carolStop(); else carolStart(); G_.toast(o.off ? '🎵 캐롤을 껐어요' : '🎵 캐롤이 나와요'); } },
+  });
+  // 캐롤 (옛날부터 내려오는 노래, 「징글벨」 후렴). 카페 안에 있을 때만 작은 종소리로 반복
+  const CAROL = 'E4 1,E4 1,E4 2,E4 1,E4 1,E4 2,E4 1,G4 1,C4 1.5,D4 .5,E4 4,F4 1,F4 1,F4 1.5,F4 .5,F4 1,E4 1,E4 1,E4 .5,E4 .5,E4 1,D4 1,D4 1,E4 1,D4 2,G4 2,E4 1,E4 1,E4 2,E4 1,E4 1,E4 2,E4 1,G4 1,C4 1.5,D4 .5,E4 4,F4 1,F4 1,F4 1.5,F4 .5,F4 1,E4 1,E4 1,E4 .5,E4 .5,G4 1,G4 1,F4 1,D4 1,C4 4,- 4'
+    .split(',').map(s => s.split(' ')).map(([n, b]) => [n, +b]);
+  const NOTE = { C4: 261.6, D4: 293.7, E4: 329.6, F4: 349.2, G4: 392, A4: 440 };
+  let carolT = 0, carolI = 0;
+  const carolHere = () => cur === 'xmascafe' && !document.hidden && (S.rooms.xmascafe || []).some(o => o.t === 'carolBox' && !o.off);
+  function bell(f, dur) {
+    const a = audio(); if (!a) return; const t = a.currentTime;
+    [[1, .12], [2, .03]].forEach(([m, v]) => { const o = a.createOscillator(), g = a.createGain(); o.type = 'sine'; o.frequency.value = f * m;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .01); g.gain.exponentialRampToValueAtTime(.001, t + Math.max(.35, dur));
+      o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + Math.max(.4, dur + .05)); });
+  }
+  function carolNext() {
+    carolT = 0; if (!carolHere()) return;
+    const [n, b] = CAROL[carolI]; carolI = (carolI + 1) % CAROL.length;
+    if (NOTE[n]) bell(NOTE[n], b * .24);
+    carolT = setTimeout(carolNext, b * 260);
+  }
+  function carolStart() { if (!carolT) { carolI = 0; carolNext(); } }
+  function carolStop() { clearTimeout(carolT); carolT = 0; }
+  addEventListener('v3close', carolStop);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) carolStop(); else if (carolHere()) carolStart(); });
+  addEventListener('pointerdown', () => { if (carolHere()) { audio(); carolStart(); } }, true);   // 소리는 처음 누를 때부터 켜질 수 있어요
+  // 루돌프 썰매: 친구 2명을 태우고 썰매(루돌프)를 누르면 눈길을 달려요
+  ride('sleigh', '루돌프 썰매', 420, 170, [[150, 112], [196, 112]],
+    { dur: 5, music: .5, face: 'happy', frame: (t, q, u) => { const x = 90 * Math.sin(2 * Math.PI * u), y = -10 * Math.abs(Math.sin(6 * Math.PI * u));
+      q('.slg').forEach(g => g.setAttribute('transform', `translate(${x} ${y})`)); q('.leg').forEach(l => l.setAttribute('transform', `rotate(${t ? 14 * Math.sin(t * 16) : 0} 29 74)`));
+      return [[150 + x, 112 + y], [196 + x, 112 + y]]; } },
+    `<g class="slg"><path d="M96 150H236Q254 150 254 134" stroke="#E8C34A" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M110 150v-14M220 150v-14" stroke="#E8C34A" stroke-width="5"/>
+<path d="M100 74Q98 136 112 138H226Q240 138 238 106L230 92H130Q124 74 100 74Z" fill="#E0414F" ${B4O}/><path d="M112 126H226" stroke="#FFE45C" stroke-width="5"/>${star(120, 100, 7, '#FFE45C')}
+<path d="M238 100L292 112" stroke="#9A6B4F" stroke-width="3"/>
+<g transform="translate(300 60)"><path class="leg" d="M14 74V102M44 74V102" stroke="#9A6B4F" stroke-width="7" stroke-linecap="round"/><ellipse cx="30" cy="62" rx="30" ry="18" fill="#B5764E" ${B4O}/>
+<path d="M50 52Q56 22 70 18Q86 22 82 38Q74 48 62 56Z" fill="#B5764E" ${B4O}/><path d="M66 18Q58 0 50 -2M66 18Q72 0 82 -4M60 6l-8-2M76 6l6-6" stroke="#8A5636" stroke-width="4" fill="none" stroke-linecap="round"/>
+<circle cx="74" cy="28" r="2.5" fill="${INK}"/><circle cx="86" cy="36" r="6" fill="#FF3B4D" ${B4O}/><path d="M48 58Q60 64 70 52" stroke="#E0414F" stroke-width="5" fill="none"/><circle cx="58" cy="62" r="4" fill="#FFE45C" ${B4O}/></g></g>
+<path d="M20 160Q210 150 400 160" stroke="#fff" stroke-width="8" fill="none" stroke-linecap="round" opacity=".8"/>`);
+  T.sleigh.tap = o => { rideGo(o); setTimeout(() => fx(o, '🔔'), 300); };
+
+  // ---------- 2. 눈놀이 광장 ----------
+  // 눈덩이: 누를 때마다 데굴데굴 커져요(3단계). 친구에게 끌어다 놓으면 눈싸움 「퍽!」. 만들기 자리에 놓으면 작품이 한 단계 자라요
+  const SNOWC = '#FBFDFF';
+  Object.assign(T, {
+    snowPile: { name: '눈 더미', w: 120, h: 60,
+      svg: () => sv(120, 60, `<path d="M4 58Q10 20 40 22Q52 6 72 16Q100 10 116 58Z" fill="${SNOWC}" ${B4O}/><path d="M30 40q8-6 16 0M70 34q8-6 16 0" stroke="#C8DDF0" stroke-width="3" fill="none" stroke-linecap="round"/>`),
+      tap: o => { anim(o, 'dv-wiggle'); spawnNear(o, 'snowball'); G_.toast('⚪ 눈덩이! 눌러서 굴리면 커지고, 친구에게 던지면 눈싸움이에요'); } },
+    snowball: { name: '눈덩이', w: 30, h: 30, small: true, food: true, key: o => o.sz || 0,
+      svg: o => { const r = [7, 10, 13][o.sz || 0]; return sv(30, 30, `<circle cx="15" cy="${29 - r}" r="${r}" fill="${SNOWC}" ${B4O}/><path d="M${15 - r * .5} ${27 - r * 1.2}q${r * .4}-${r * .3} ${r * .8}-${r * .2}" stroke="#C8DDF0" stroke-width="2" fill="none"/>`); },
+      tap: o => { if ((o.sz || 0) < 2) { o.sz = (o.sz || 0) + 1; G_.sfx('plop'); fx(o, '❄️'); } else { anim(o, 'dv-wiggle'); G_.toast('⚪ 아주 큰 눈덩이! 눈사람·이글루 자리에 놓아 봐요'); } } },
+    snowDuck: { name: '눈오리', w: 34, h: 26, small: true,
+      svg: () => sv(34, 26, `<path d="M4 18Q2 8 12 9Q12 2 19 2Q26 2 25 10L32 12L25 15Q30 24 16 24H9Q4 24 4 18Z" fill="${SNOWC}" ${B4O}/><circle cx="20" cy="7" r="1.6" fill="${INK}"/>`), tap: o => { fx(o, '🦆'); G_.sfx('pet'); } },
+    duckMaker: { name: '눈오리 집게', w: 70, h: 50,
+      svg: () => sv(70, 50, `<path d="M8 40L40 24M8 30L40 22" stroke="#FFB347" stroke-width="5" stroke-linecap="round"/><path d="M38 14Q40 4 50 4Q60 4 60 12L68 14L60 18Q64 30 50 30H42Q36 30 38 22Z" fill="#FFD24D" ${B4O}/><circle cx="52" cy="10" r="2" fill="${INK}"/>`),
+      tap: o => { anim(o, 'dv-wiggle'); spawnNear(o, 'snowDuck'); fx(o, '🦆'); } },
+    snowTree: { name: '눈 덮인 나무', w: 90, h: 140,
+      svg: () => sv(90, 140, `<rect x="38" y="112" width="14" height="26" fill="#9A6B4F" ${B4O}/><path d="M45 6L10 62H26L4 114H86L64 62H80Z" fill="#4FA56E" ${B4O}/><path d="M45 6L30 30Q40 34 45 28Q52 34 60 30ZM24 62Q36 70 45 62Q56 70 66 62L58 50Q45 56 32 50ZM10 108Q28 116 45 108Q62 116 80 108L72 94Q45 102 18 94Z" fill="#fff"/>`),
+      tap: o => { anim(o, 'dv-wiggle'); fx(o, '❄️'); } },
+  });
+  // 만들기 자리 4가지: 누르거나(또는 눈덩이를 놓으면) 한 단계씩 자라서 완성. 완성 후 한 번 더 누르면 처음부터 다시
+  const BUILD = {
+    snowman: ['눈사람', 110, 150, ['⛄', '눈사람이 완성됐어요!'], st => {
+      const b = st >= 1 ? `<circle cx="55" cy="118" r="30" fill="${SNOWC}" ${B4O}/>` : '', m = st >= 2 ? `<circle cx="55" cy="72" r="22" fill="${SNOWC}" ${B4O}/>` : '';
+      const h = st >= 3 ? `<circle cx="55" cy="38" r="17" fill="${SNOWC}" ${B4O}/><circle cx="49" cy="35" r="2.5" fill="${INK}"/><circle cx="61" cy="35" r="2.5" fill="${INK}"/><path d="M55 40l12 4-12 2Z" fill="#FF8A3D"/><path d="M38 52Q55 60 72 52" stroke="#FF5C6B" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M42 24h26l-4-16H46Z" fill="#3B2A22"/><circle cx="55" cy="68" r="2.5" fill="${INK}"/><circle cx="55" cy="80" r="2.5" fill="${INK}"/><path d="M34 70L14 58M76 70L96 58" stroke="#9A6B4F" stroke-width="4" stroke-linecap="round"/>` : '';
+      return b + m + h; }],
+    igloo: ['이글루', 160, 110, ['🏠', '이글루가 완성됐어요!'], st => {
+      const rows = Math.min(3, st);
+      let s = '';
+      if (rows >= 1) s += `<path d="M10 106V84H150V106Z" fill="${SNOWC}" ${B4O}/>`;
+      if (rows >= 2) s += `<path d="M18 84Q22 58 40 50H120Q138 58 142 84Z" fill="${SNOWC}" ${B4O}/>`;
+      if (rows >= 3) s += `<path d="M40 50Q80 2 120 50Z" fill="${SNOWC}" ${B4O}/><path d="M60 106V82Q80 62 100 82V106Z" fill="#5A7FA8" ${B4O}/>`;
+      s += [[84, 10, 150], [50, 18, 142], rows >= 3 ? [26, 40, 120] : null].slice(0, rows).filter(Boolean).map(([y, a, b]) => Array.from({ length: 5 }, (_, i) => `<path d="M${a + (b - a) * (i + .5) / 5} ${y}v${rows >= 3 && y === 26 ? 0 : 20}" stroke="#C8DDF0" stroke-width="2"/>`).join('')).join('');
+      return s; }],
+    snowCastle: ['눈 성', 170, 150, ['🏰', '눈 성이 완성됐어요!'], st => {
+      let s = '';
+      if (st >= 1) s += `<rect x="20" y="96" width="130" height="50" fill="${SNOWC}" ${B4O}/><path d="M72 146V118Q85 104 98 118V146Z" fill="#9CC3E6" ${B4O}/>`;
+      if (st >= 2) s += [20, 120].map(x => `<rect x="${x}" y="50" width="30" height="96" fill="${SNOWC}" ${B4O}/>${[0, 1, 2].map(i => `<rect x="${x + i * 11 - 1}" y="40" width="9" height="12" fill="${SNOWC}" ${B4O}/>`).join('')}`).join('');
+      if (st >= 3) s += `<rect x="66" y="40" width="38" height="58" fill="${SNOWC}" ${B4O}/><path d="M60 42L85 10L110 42Z" fill="#9CC3E6" ${B4O}/><path d="M85 10V-4" stroke="${INK}" stroke-width="2.5"/><path d="M85-4l16 5-16 5Z" fill="#FF5C6B" ${B4O}/>`;
+      return s; }],
+  };
+  Object.entries(BUILD).forEach(([id, [name, w, h, [done, msg], draw]]) => {
+    const grow = (o, by) => { const st = o.st || 0;
+      if (st >= 3) { if (by === 'tap') { o.st = 0; G_.sfx('whoosh'); fx(o, '💨'); G_.toast(`${name}${(name.charCodeAt(name.length - 1) - 0xAC00) % 28 ? '을' : '를'} 허물었어요. 다시 만들어 봐요!`); } else { anim(o, 'dv-wiggle'); } return; }
+      o.st = st + 1; G_.sfx(o.st === 3 ? 'win' : 'plop'); fx(o, o.st === 3 ? done : '❄️'); if (o.st === 3) G_.toast(`${done} ${msg}`); };
+    T[id] = { name, w, h, key: o => o.st || 0,
+      svg: o => sv(w, h, `<ellipse cx="${w / 2}" cy="${h - 6}" rx="${w / 2 - 4}" ry="6" fill="#E3EEF8"/>${(o.st || 0) ? '' : `<path d="M${w / 2 - 34} ${h - 4}Q${w / 2} ${h - 40} ${w / 2 + 34} ${h - 4}Z" fill="${SNOWC}" ${B4O}/><text x="${w / 2}" y="${h - 12}" font-size="16" text-anchor="middle">${done}</text>`}${(o.st || 0) ? draw(o.st || 0) : ''}`),
+      tap: o => grow(o, 'tap'), accept: x => x.t === 'snowball', onAccept: (o, x) => { removeObj(x); grow(o, 'ball'); } };
+  });
+  // 눈싸움 진지: 친구 2명을 양쪽에 세우고 누르면 눈덩이가 휙휙 오가요
+  ride('snowFort', '눈싸움 진지', 400, 150, [[70, 118], [330, 118]],
+    { dur: 4.5, face: 'happy', bump: true, frame: (t, q, u) => {
+      q('.sb').forEach((b, i) => { const k = ((t * .9 + i * .5) % 1), dir = i % 2 ? -1 : 1, x = dir > 0 ? 90 + 220 * k : 310 - 220 * k, y = 70 - 60 * Math.sin(Math.PI * k);
+        b.setAttribute('transform', `translate(${x} ${y})`); b.setAttribute('opacity', t ? 1 : 0); });
+      const hit = t ? [Math.sin(t * 7) * 3, Math.cos(t * 7) * 3] : [0, 0];
+      return { 0: [70 + hit[0], 118, hit[1] * 2], 1: [330 - hit[0], 118, -hit[1] * 2], bump: t > .5 && Math.sin(t * 6.3) > .97 }; } },
+    `<path d="M10 148Q8 112 30 108H112Q130 112 128 148Z" fill="${SNOWC}" ${B4O}/><path d="M272 148Q270 112 290 108H372Q392 112 390 148Z" fill="${SNOWC}" ${B4O}/>
+${[30, 64, 98, 292, 326, 360].map(x => `<path d="M${x - 12} 128h24" stroke="#C8DDF0" stroke-width="2"/>`).join('')}
+${[0, 1, 2, 3].map(i => `<circle class="sb" r="8" fill="${SNOWC}" ${B4O} opacity="0"/>`).join('')}<path d="M200 140V60" stroke="#9A6B4F" stroke-width="4"/><path d="M200 60l30 10-30 10Z" fill="#6FB7FF" ${B4O}/>`);
+  T.snowFort.seats.forEach(s => { s.pose = 'stand'; });
+  // 눈덩이를 친구에게 놓으면: 먹는 대신 「퍽!」 눈싸움
+  const b4Eat = eat;
+  eat = (c, food) => {
+    if (food.t !== 'snowball') return b4Eat(c, food);
+    removeObj(food); c.face = 'wow'; layout(); animEl(els[c.id], 'dv-bounce'); fxAt(c, '💥'); G_.sfx('plop');
+    setTimeout(() => { c.face = 'happy'; layout(); fxAt(c, '😆'); persist(); }, 700);
+  };
+
+  // ---------- 3. 스케이트장 ----------
+  // 얼음판에 친구를 세우면 미끄러지고, 얼음판을 누르면 다 같이 빙글빙글 돌다가 점프!
+  ride('iceRink', '얼음판', 460, 150, [[120, 120], [230, 126], [340, 120]],
+    { dur: 7, music: .4, face: 'happy', frame: (t, q, u) => {
+      const e = u < .75 ? u / .75 : 1, jump = u > .75 ? Math.sin((u - .75) / .25 * Math.PI) : 0;
+      return [0, 1, 2].map(i => { const a = 2 * Math.PI * (e * 2 + i / 3);
+        return [230 + 150 * Math.cos(a), 118 + 14 * Math.sin(a) - 60 * jump, t ? 12 * Math.sin(t * 5 + i) + (u > .75 ? 20 * Math.sin((u - .75) / .25 * Math.PI * 4) : 0) : 0, 1]; }); } },   // 미끄러지며 살랑살랑 → 마지막에 점프하며 흔들흔들
+    `<ellipse cx="230" cy="122" rx="226" ry="28" fill="#E4F6FF" ${B4O}/><ellipse cx="230" cy="120" rx="200" ry="18" fill="#F4FCFF"/><path d="M90 118q60-8 120 0M250 126q60 8 110 0" stroke="#B9E3F7" stroke-width="3" fill="none" stroke-linecap="round"/>
+${[30, 430].map(x => `<rect x="${x - 4}" y="70" width="8" height="54" fill="#FF5C6B" ${B4O}/><circle cx="${x}" cy="66" r="7" fill="#FFE45C" ${B4O}/>`).join('')}<path d="M30 92Q230 76 430 92" stroke="#FF5C6B" stroke-width="4" fill="none" stroke-dasharray="10 8"/>`);
+  T.iceRink.seats.forEach(s => { s.pose = 'stand'; });
+  T.iceRink.onSeat = (c, o) => { fx(o, '⛸️'); G_.sfx('whoosh'); animEl(els[c.id], 'dv-bounce'); };
+  T.iceRink.tap = o => { rideGo(o); if (!ridersOf(o).length) G_.toast('⛸️ 친구를 얼음판에 세운 다음 눌러 봐요!'); };
+
+  // ---------- 4. 따뜻한 온천 ----------
+  // 친구를 온천에 앉히면 머리에 수건이 얹히고 볼이 빨개져요. 누르면 보글보글 김이 올라와요. 원숭이·고무 오리도 같이 넣어요
+  const ON_SEATS = [[-104, -14], [-36, -10], [36, -10], [104, -14]];   // 물속에 앉아서 몸 아래쪽은 앞물(over)에 가려져요
+  Object.assign(T, {
+    onsenPool: { name: '온천탕', w: 340, h: 110, seats: ON_SEATS.map(([dx, dy]) => ({ dx, dy, pose: 'sit' })),
+      tops: [{ dx: -150, dy: -28 }, { dx: 150, dy: -28 }, { dx: 0, dy: -44 }],
+      svg: () => sv(340, 110, `${[[20, 70], [60, 52], [110, 46], [170, 44], [230, 46], [280, 52], [320, 70]].map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="${30}" ry="18" fill="#B8B0A8" ${B4O}/><path d="M${x - 22} ${y - 10}Q${x} ${y - 24} ${x + 22} ${y - 10}" fill="#fff" stroke="none"/>`).join('')}
+<ellipse cx="170" cy="74" rx="156" ry="30" fill="#8FD3E8" ${B4O}/>${[[90, 44], [170, 30], [250, 44]].map(([x, y], i) => `<path class="b4steam" style="animation-delay:${i * .6}s" d="M${x} ${y}q-8-10 0-20t0-20" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round" opacity=".8"/>`).join('')}`),
+      over: o => onsenOver(o),
+      onSeat: (c, o) => { c.face = 'happy'; fx(o, '♨️'); G_.sfx('plop'); G_.toast('♨️ 아~ 따뜻해! 볼이 발그레해졌어요'); },
+      tap: o => { anim(o, 'dv-bounce'); fx(o, '♨️'); G_.sfx('plop'); ridersOf(o).forEach((c, i) => setTimeout(() => { fxAt(c, ['💖', '😊', '🫧', '✨'][i % 4]); animEl(els[c.id], 'dv-bounce'); }, 150 * i)); } },
+    onsenMonkey: { name: '온천 원숭이', w: 46, h: 46, small: true,
+      svg: () => sv(46, 46, `<circle cx="23" cy="24" r="18" fill="#B5876A" ${B4O}/><circle cx="7" cy="24" r="6" fill="#F2A7A0" ${B4O}/><circle cx="39" cy="24" r="6" fill="#F2A7A0" ${B4O}/><ellipse cx="23" cy="28" rx="12" ry="11" fill="#F2A7A0"/><circle cx="18" cy="24" r="2" fill="${INK}"/><circle cx="28" cy="24" r="2" fill="${INK}"/><path d="M19 32q4 3 8 0" stroke="${INK}" stroke-width="2" fill="none"/><path d="M10 10Q23 0 36 10L32 14H14Z" fill="#fff" ${B4O}/>`),
+      tap: o => { anim(o, 'dv-wiggle'); fx(o, '♨️'); G_.sfx('pet'); } },
+    rubberDuck: { name: '고무 오리', w: 34, h: 28, small: true,
+      svg: () => sv(34, 28, `<path d="M4 20Q2 10 12 11Q12 3 19 3Q27 3 26 11L33 13L26 16Q31 26 16 26H9Q4 26 4 20Z" fill="#FFD24D" ${B4O}/><circle cx="21" cy="8" r="1.6" fill="${INK}"/>`), tap: o => { fx(o, '🐤'); G_.sfx('pet'); } },
+    milkBox: { name: '목욕 후 우유', w: 70, h: 100,
+      svg: () => sv(70, 100, `<rect x="4" y="4" width="62" height="94" rx="8" fill="#DDF3FF" ${B4O}/><rect x="12" y="14" width="46" height="60" rx="4" fill="#fff" ${B4O}/>${[22, 35, 48].map(x => `<rect x="${x - 4}" y="30" width="9" height="16" rx="2" fill="#FFF7E6" ${B4O}/>`).join('')}<text x="35" y="90" font-size="11" text-anchor="middle" fill="#5A8FE0" font-weight="700">우유</text>`),
+      tap: o => { anim(o, 'dv-wiggle'); spawnNear(o, 'milk'); } },
+    snowRock: { name: '눈 덮인 바위', w: 110, h: 60,
+      svg: () => sv(110, 60, `<path d="M4 58Q2 26 30 18Q52 4 78 16Q106 24 106 58Z" fill="#A9A19A" ${B4O}/><path d="M14 30Q30 12 52 12Q76 6 98 28Q78 22 60 28Q40 20 14 30Z" fill="#fff"/>`), tap: o => anim(o, 'dv-wiggle') },
+  });
+  // 수건·볼: 온천에 앉은 친구 머리 위에 그려요 (친구 그림 크기 = 키 72의 앉은 그림 높이로 계산)
+  function onsenOver(o) {
+    const occ = ridersOf(o), list = T.onsenPool.seats;
+    const towels = occ.map(c => { const s = list[c.slot], d = getDef(c.cid) || { size: 72 }, hh = d.size * 1.12, x = 170 + s.dx, top = 110 + s.dy - hh;
+      return `<path d="M${x - 15} ${top + hh * .1}Q${x} ${top - hh * .04} ${x + 15} ${top + hh * .1}L${x + 12} ${top + hh * .17}Q${x} ${top + hh * .08} ${x - 12} ${top + hh * .17}Z" fill="#fff" ${B4O}/><path d="M${x - 6} ${top + hh * .07}h12" stroke="#8FD3E8" stroke-width="2.5"/>
+<ellipse cx="${x - d.size * .2}" cy="${top + hh * .6}" rx="6" ry="3.5" fill="#FF7E95" opacity=".55"/><ellipse cx="${x + d.size * .2}" cy="${top + hh * .6}" rx="6" ry="3.5" fill="#FF7E95" opacity=".55"/>`; }).join('');
+    return `<svg viewBox="0 0 340 110" xmlns="http://www.w3.org/2000/svg" style="overflow:visible">${towels}<path d="M14 74Q40 62 170 62Q300 62 326 74Q326 104 170 104Q14 104 14 74Z" fill="#8FD3E8" opacity=".93"/><path d="M14 74Q14 104 170 104Q326 104 326 74" fill="none" ${B4O}/><path d="M40 70q20-6 40 0M140 66q20-6 40 0M240 70q20-6 40 0M90 88q20-6 40 0M200 90q20-6 40 0" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" opacity=".8"/></svg>`;
+  }
+  // 앉은 친구가 바뀌면 온천 앞물·수건을 다시 그려요
+  const b4Layout = layout;
+  layout = () => { b4Layout(); if (cur !== 'onsen') return;
+    (S.rooms.onsen || []).filter(o => o.t === 'onsenPool').forEach(o => { const ov = els[o.id + '~']; if (!ov) return;
+      const k = ridersOf(o).map(c => c.cid + c.slot).join(); if (ov._k !== k) { ov._k = k; ov.firstChild.innerHTML = onsenOver(o); } }); };
+  document.head.insertAdjacentHTML('beforeend', `<style>.b4steam{animation:b4St 2.4s ease-in-out infinite}@keyframes b4St{0%{transform:translateY(6px);opacity:0}40%{opacity:.85}100%{transform:translateY(-14px);opacity:0}}
+.b4fire{transform-origin:75px 126px;animation:b4Fi .5s ease-in-out infinite alternate}@keyframes b4Fi{to{transform:scale(1.06,.92)}}</style>`);
+
+  // ---------- 처음 놓을 물건 (새 저장·예전 저장 모두, 방이 비어 있을 때 한 번) ----------
+  function b4Defaults() {
+    const add = (r, t, xu, y, extra = {}) => { const o = { id: 'o' + (++S.n), t, x: xu / ROOMS[r].w0, y, ...extra }; (S.rooms[r] = S.rooms[r] || []).push(o); return o.id; };
+    const ride = (r, t, host, slot, extra = {}) => add(r, t, 0, 0, { on: host, slot, ...extra });
+    const C = (cid, r, xu, y, extra = {}) => { const d = CHAR_DEFS.find(c => c.id === cid), k = 'o' + (++S.n);
+      S.chars[k] = { id: k, cid, place: r, x: xu / ROOMS[r].w0, y, face: 'normal', outfit: d.outfit, bottom: d.bottom, acc: d.acc, hair: d.hair, ...extra }; };
+    if (!(S.rooms.xmascafe || []).length) {
+      add('xmascafe', 'window', 300, .26); add('xmascafe', 'fireplace', 160, .64); const tr = add('xmascafe', 'xmasTree', 420, .66, { lit: true }); ride('xmascafe', 'ornBall', tr, 0); ride('xmascafe', 'ornStar', tr, 5); ride('xmascafe', 'ornBall', tr, 3, { c: 2 });
+      add('xmascafe', 'ornBox', 540, .9); add('xmascafe', 'carolBox', 620, .64); add('xmascafe', 'sleigh', 860, .9);
+      const cb = add('xmascafe', 'cocoaBar', 1060, .6); ride('xmascafe', 'cocoa', cb, 1); const tb = add('xmascafe', 'table', 1180, .9); const ch = add('xmascafe', 'chair', 1110, .92); add('xmascafe', 'chair', 1250, .93);
+      C('serin', 'xmascafe', 0, 0, { on: ch, slot: 0 });
+    }
+    if (!(S.rooms.snowyard || []).length) {
+      add('snowyard', 'snowTree', 70, .58); add('snowyard', 'snowPile', 220, .9); add('snowyard', 'snowman', 400, .78); add('snowyard', 'duckMaker', 540, .93);
+      add('snowyard', 'igloo', 700, .74); add('snowyard', 'snowFort', 1000, .9); add('snowyard', 'snowCastle', 1300, .76); add('snowyard', 'snowTree', 1500, .6); add('snowyard', 'snowball', 300, .95, { sz: 1 });
+      C('ria', 'snowyard', 480, .86);
+    }
+    if (!(S.rooms.rink || []).length) {
+      add('rink', 'snowTree', 80, .56); add('rink', 'bench', 230, .9); const rk = add('rink', 'iceRink', 650, .86); add('rink', 'cocoaBar', 1080, .6); add('rink', 'snowTree', 1300, .56);
+      C('rayul', 'rink', 0, 0, { on: rk, slot: 1 });
+    }
+    if (!(S.rooms.onsen || []).length) {
+      add('onsen', 'snowTree', 60, .56); add('onsen', 'snowRock', 190, .62); const op = add('onsen', 'onsenPool', 600, .84); ride('onsen', 'onsenMonkey', op, 0); ride('onsen', 'rubberDuck', op, 2);
+      add('onsen', 'milkBox', 950, .62); add('onsen', 'snowRock', 1100, .64); add('onsen', 'snowTree', 1240, .56);
+      C('deunhae', 'onsen', 0, 0, { on: op, slot: 1 });
+    }
+  }
+  const b4Load = load;
+  load = () => { b4Load(); if (!S.b4) { S.b4 = 1; b4Defaults(); persist(); } };   // 한 번만 (그 뒤로는 아이가 옮긴 대로)
+  Object.assign(V3_MAP, { xmascafe: ['b', 'xmascafe'], snowyard: ['b', 'snowyard'], rink: ['b', 'rink'], onsen: ['b', 'onsen'] });
+  // 카페에 들어오면 캐롤 시작
+  addEventListener('message', e => { if ((e.data || {}).v3open === 'xmascafe') setTimeout(() => { if (carolHere()) carolStart(); }, 400); });
   // ---------- 연결 ----------
   return {
     mount(el) {
