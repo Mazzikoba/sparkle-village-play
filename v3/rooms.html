@@ -4016,7 +4016,8 @@ ${[0, 1, 2, 3].map(i => cupG(i, pos(0, i))).join('')}`);
       setTimeout(() => { if (num) num.textContent = (i > idx ? '▲ ' : '▼ ') + (i + 1); }, 750);
       setTimeout(() => {   // 도착: 그 층으로 (문은 닫힌 채)
         const target = curB.rooms[i];
-        rs.forEach(c => { allHere().forEach(x => { if (x.on === c.id) x.on = null; }); c.place = target; });
+        rs.forEach(c => { allHere().forEach(x => { if (x.on === c.id) x.on = null; });
+          dropTwin(target, c); c.place = target; });   // 그 층에 같은 친구가 있으면 그 친구는 빠지고 타고 온 친구가 나와요
         S.cams[cur] = cam; persist(); enterBuilding(curB, i, { elev: true });
         setTimeout(() => {
           EV.open = true; layout(); G_.sfx('ding');   // 띵, 문 열림
@@ -4035,6 +4036,23 @@ ${[0, 1, 2, 3].map(i => cupG(i, pos(0, i))).join('')}`);
   document.head.insertAdjacentHTML('beforeend', '<style>.dv-obj.v3in{transition:opacity .3s .3s}.dv-obj.v3in.v3hid{opacity:0;pointer-events:none;transition:opacity .25s}' +
     '.dv-elev .num.v3go{animation:v3blink .5s steps(2) infinite}@keyframes v3blink{50%{color:#fff}}' +
     '.dv-elev.v3shake{animation:v3shake .18s linear 8}@keyframes v3shake{25%{transform:translateY(-1.5px)}75%{transform:translateY(1.5px)}}</style>');
+
+  // ---------- 한 방에 같은 친구는 한 명만 (2026-12-03) ----------
+  // 방마다 친구가 따로 있어서 엘리베이터로 옮기면 같은 친구가 둘이 될 수 있었어요(옷도 둘이 같이 바뀜)
+  function dropTwin(place, keep) {
+    Object.values(S.chars).filter(x => x !== keep && x.place === place && x.cid === keep.cid).forEach(x => {
+      Object.values(S.chars).forEach(y => { if (y.on === x.id) y.on = null; });
+      (S.rooms[place] || []).forEach(y => { if (y.on === x.id) y.on = null; });
+      delete S.chars[x.id];
+    });
+  }
+  const v3Scene = renderScene;
+  renderScene = () => {   // 방에 들어갈 때 이미 둘이 된 친구 정리: 앉아 있는 쪽(없으면 먼저 온 쪽)만 남겨요
+    if (cur) { const seen = {}; let n = 0;
+      charsHere().slice().sort((a, b) => (b.on ? 1 : 0) - (a.on ? 1 : 0)).forEach(c => { if (seen[c.cid]) { dropTwin(cur, seen[c.cid]); n++; } else seen[c.cid] = c; });
+      if (n) persist(); }
+    v3Scene();
+  };
   // ---------- 버전3 Base 4 「눈 마을」 (build_rooms.py가 v2hook.js 뒤에 끼워 넣음) ----------
   // 건물 4채: 크리스마스 카페 · 눈놀이 광장 · 스케이트장 · 따뜻한 온천. 모두 버전2 방·물건 방식 그대로 (끌어다 놓기·누르기).
   // 물건 그림은 지금은 SVG. 나중에 VILLAGE_ART['thing/<이름>'] PNG가 생기면 useThingArt로 바꿔 끼우면 돼요.
