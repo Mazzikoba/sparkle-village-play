@@ -438,7 +438,7 @@ var GEO = [0, 1, 2, 3, 4].map(fingerGeo);
 //   피부는 #FED8C5(254,216,197)로, 손톱 5개는 순수 초록 #00FF00으로 평평하게 칠하기.
 // 불러오면: 초록 덩어리 5개를 찾아 손톱 자리(중심·각도·크기)를 자동으로 재고, 초록은 맨 손톱색으로 바꾸고,
 //   피부색은 손님마다 바꿔 칠해서 손님별로 한 장씩만 기억해요. 실패하면 코드 손을 그대로 써요.
-var HAND_PNG = null;   // 예: 'art/nail/hand.png'
+var HAND_PNG = 'art/nail/hand.png?v=20261204c';
 var HANDART = { ok: false, skins: {} };
 (function loadHandArt() {
   var src = qs.hand || HAND_PNG; if (!src) return;
@@ -474,13 +474,15 @@ function prepHandArt(im) {
     if (ux * (cx - wx) + uy * (cy - wy) < 0) { ux = -ux; uy = -uy; }   // 손목 반대쪽(손끝)으로
     var mn = 1e9, mxx = -1e9, wn = 1e9, wm = -1e9;
     B.px.forEach(function (q) { var dx = q % iw - cx, dy = ((q / iw) | 0) - cy, a = dx * ux + dy * uy, b = -dx * uy + dy * ux; if (a < mn) mn = a; if (a > mxx) mxx = a; if (b < wn) wn = b; if (b > wm) wm = b; });
-    var nw = (wm - wn + 1) * s * 1.06, nh = nw * NR, a = Math.atan2(ux, -uy), hx = ox + cx * s, hy = oy + cy * s;
+    var nw = (wm - wn + 1) * s * 1.08, nh = Math.max(nw * 1.1, (mxx - mn + 1) * s * 1.05), a = Math.atan2(ux, -uy), hx = ox + cx * s, hy = oy + cy * s;
     var ctr = { x: hx + ux * ((mxx + mn) / 2) * s, y: hy + uy * ((mxx + mn) / 2) * s };
     return { cx: ctr.x, cy: ctr.y, a: a, dx: ux, dy: uy, w: nw / 0.78, nw: nw, nh: nh, bx: ctr.x - ux * nh * 2, by: ctr.y - uy * nh * 2, tx: ctr.x + ux * nh / 2, ty: ctr.y + uy * nh / 2, ang: Math.atan2(cy - wy, cx - wx) };
   });
   geo.sort(function (a, b) { return a.ang - b.ang; });   // 왼쪽(엄지)부터
   // 초록 → 맨 손톱색, 손목 폭 재기
   blobs.forEach(function (B) { B.px.forEach(function (q) { px[q * 4] = 249; px[q * 4 + 1] = 225; px[q * 4 + 2] = 220; }); });
+  for (i = 0; i < n; i++) { var o4 = i * 4, gr = px[o4 + 1] - Math.max(px[o4], px[o4 + 2]); if (px[o4 + 3] < 8 || gr < 24) continue;   // 손톱 가장자리에 남은 초록 번짐
+    if (px[o4] + px[o4 + 1] + px[o4 + 2] < 420) { px[o4] = 59; px[o4 + 1] = 42; px[o4 + 2] = 34; } else { px[o4] = 249; px[o4 + 1] = 225; px[o4 + 2] = 220; } }
   var w0 = iw, w1 = 0; for (j = Math.floor(ih * 0.97); j < ih; j++) for (i = 0; i < iw; i++) if (px[(j * iw + i) * 4 + 3] > 128) { if (i < w0) w0 = i; if (i > w1) w1 = i; }
   x.putImageData(d, 0, 0);
   var hist = {}, best = null, bn = 0;   // 피부 기준색 = 가장 많은 밝은 살색 (그림 피부가 #FED8C5가 아니어도 돼요)
