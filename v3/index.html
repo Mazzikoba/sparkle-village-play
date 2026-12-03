@@ -84,8 +84,6 @@ body{background:var(--bg);color:var(--ink);font-family:var(--font);background-im
 .room.snow{z-index:3;background:#dfeefa}
 #snowFrame{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}
 .room.nail{z-index:3;background:#fff4f8}
-/* 네일 작업대는 화면을 돌리지 않아요: 바깥(.app)은 세로 폰에서 90도 돌지만, 네일은 body 바로 아래로 옮겨 세로 배치를 그대로 써요 */
-body>.room.nail{position:fixed;inset:0;z-index:50}
 #nailFrame{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}
 .qbtn{position:absolute;left:12px;bottom:14px;width:44px;height:44px;font-size:22px;line-height:1;background:#fff;opacity:.85;overflow:visible}
 .qbtn::before{content:"⚙"}
@@ -937,7 +935,7 @@ window.World = (() => {
     c.getContext('2d').drawImage(src, 0, 0, src.width, h, (c.width - src.width) / 2, c.height - h, src.width, h); return c.toDataURL('image/png'); }
   let frame = null, want = null;
   // 건물 안·네일 파일 주소에 버전을 붙여요: 휴대폰 브라우저가 예전 rooms.html을 기억하고 있어도 새 파일을 받아요 (새 건물이 빈 하늘색 화면으로 보이던 문제)
-  const V3_BUILD = '20261204a';
+  const V3_BUILD = '20261204b';
   let lastOpen = null;
   const send = () => { if (want && frame && frame._ok) { if (want.v3open) lastOpen = want; frame.contentWindow.postMessage(want, '*'); want = null; } };
   // ---------- 눈놀이 광장 = 마음대로눈싸움 (따로 있는 게임을 그대로 빌려 보여 줘요. 눈싸움 파일은 고치지 않아요) ----------
@@ -1056,8 +1054,8 @@ window.World = (() => {
 
   // 네일 작업대: 따로 만든 화면(nail.html)을 위에 얹어요. 나가면 iframe을 지워서 메모리를 돌려줘요
   function openNail(mode) {
-    const n = $('nail'); if (n.parentNode !== document.body) document.body.appendChild(n);   // 돌아간 화면 밖으로 (세로 폰에서 손이 옆으로 눕지 않게)
-    n.classList.add('on'); let f = n.querySelector('iframe');
+    // 다른 화면처럼 늘 가로: 세로 폰에서도 바깥(.app)과 같이 90도 돌아 가로 배치로 보여요
+    const n = $('nail'); n.classList.add('on'); let f = n.querySelector('iframe');
     const src = 'nail.html?v=' + V3_BUILD + '&q=' + ((window.V3Q || {}).level || 'mid') + (mode === 'gallery' ? '&gallery=1' : '');
     if (!f) { f = document.createElement('iframe'); f.id = 'nailFrame'; f.title = '네일 작업대'; n.appendChild(f); }
     f.src = src; setTimeout(() => { try { f.focus(); } catch (e) {} }, 300);
