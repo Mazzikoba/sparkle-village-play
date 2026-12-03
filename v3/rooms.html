@@ -4266,10 +4266,10 @@ ${[0, 1, 2, 3].map(i => `<circle class="sb" r="8" fill="${SNOWC}" ${B4O} opacity
 
   // ---------- 3. 스케이트장 ----------
   // 얼음판에 친구를 세우면 미끄러지고, 얼음판을 누르면 다 같이 빙글빙글 돌다가 점프!
-  ride('iceRink', '얼음판', 460, 150, [[120, 120], [230, 126], [340, 120]],
+  ride('iceRink', '얼음판', 460, 150, [[62, 118], [146, 126], [230, 120], [314, 126], [398, 118]],   // 5명까지
     { dur: 7, music: .4, face: 'happy', frame: (t, q, u) => {
       const e = u < .75 ? u / .75 : 1, jump = u > .75 ? Math.sin((u - .75) / .25 * Math.PI) : 0;
-      return [0, 1, 2].map(i => { const a = 2 * Math.PI * (e * 2 + i / 3);
+      return [0, 1, 2, 3, 4].map(i => { const a = 2 * Math.PI * (e * 2 + i / 5);
         return [230 + 150 * Math.cos(a), 118 + 14 * Math.sin(a) - 60 * jump, t ? 12 * Math.sin(t * 5 + i) + (u > .75 ? 20 * Math.sin((u - .75) / .25 * Math.PI * 4) : 0) : 0, 1]; }); } },   // 미끄러지며 살랑살랑 → 마지막에 점프하며 흔들흔들
     `<ellipse class="rkHit" cx="230" cy="122" rx="226" ry="28" fill="#E4F6FF" ${B4O}/><ellipse cx="230" cy="120" rx="200" ry="18" fill="#F4FCFF"/><path d="M90 118q60-8 120 0M250 126q60 8 110 0" stroke="#B9E3F7" stroke-width="3" fill="none" stroke-linecap="round"/>
 ${[30, 430].map(x => `<rect x="${x - 4}" y="70" width="8" height="54" fill="#FF5C6B" ${B4O}/><circle cx="${x}" cy="66" r="7" fill="#FFE45C" ${B4O}/>`).join('')}<path d="M30 92Q230 76 430 92" stroke="#FF5C6B" stroke-width="4" fill="none" stroke-dasharray="10 8"/>`);
