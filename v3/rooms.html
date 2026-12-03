@@ -4128,43 +4128,94 @@ ${[0, 1, 2, 3, 4, 5].map(i => `<path d="M${6 + i * 23} 22q11.5 12 23 0" fill="${
   const tune = t => t.split(',').map(x => x.trim().split(' ')).map(([n, b]) => [n, +b]);
   const hz = n => { const m = /^([A-G])(#?)(\d)$/.exec(n); return m ? 261.63 * 2 ** (({ C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[m[1]] + (m[2] ? 1 : 0) + 12 * (m[3] - 4)) / 12) : 0; };
   // 썰매 노래 「흰 눈 사이로 썰매를 타고」 (징글벨 후렴)
-  const JINGLE = { name: '흰 눈 사이로', beat: 260, n: tune('E4 1,E4 1,E4 2,E4 1,E4 1,E4 2,E4 1,G4 1,C4 1.5,D4 .5,E4 4,F4 1,F4 1,F4 1.5,F4 .5,F4 1,E4 1,E4 1,E4 .5,E4 .5,E4 1,D4 1,D4 1,E4 1,D4 2,G4 2,E4 1,E4 1,E4 2,E4 1,E4 1,E4 2,E4 1,G4 1,C4 1.5,D4 .5,E4 4,F4 1,F4 1,F4 1.5,F4 .5,F4 1,E4 1,E4 1,E4 .5,E4 .5,G4 1,G4 1,F4 1,D4 1,C4 4') };
-  const JDUR = JINGLE.n.reduce((a, [, b]) => a + b, 0) * JINGLE.beat;
+  const JINGLE = { name: '흰 눈 사이로', beat: 260, style: 'sleigh', meter: 4, pick: 0, up: 12, human: 1, n: tune('E4 1,E4 1,E4 2,E4 1,E4 1,E4 2,E4 1,G4 1,C4 1.5,D4 .5,E4 4,F4 1,F4 1,F4 1.5,F4 .5,F4 1,E4 1,E4 1,E4 .5,E4 .5,E4 1,D4 1,D4 1,E4 1,D4 2,G4 2,E4 1,E4 1,E4 2,E4 1,E4 1,E4 2,E4 1,G4 1,C4 1.5,D4 .5,E4 4,F4 1,F4 1,F4 1.5,F4 .5,F4 1,E4 1,E4 1,E4 .5,E4 .5,G4 1,G4 1,F4 1,D4 1,C4 4') };
+  const JDUR = JINGLE.n.reduce((a, [, b]) => a + b, 0) * JINGLE.beat * 1.134;   // 새 음악 속도(5% 느리게 포함)
   // 축음기 캐롤 3곡
   const CAROLS = [
-    { name: '고요한 밤', beat: 360, n: tune('G4 1.5,A4 .5,G4 1,E4 3,G4 1.5,A4 .5,G4 1,E4 3,D5 2,D5 1,B4 3,C5 2,C5 1,G4 3,A4 2,A4 1,C5 1.5,B4 .5,A4 1,G4 1.5,A4 .5,G4 1,E4 3,A4 2,A4 1,C5 1.5,B4 .5,A4 1,G4 1.5,A4 .5,G4 1,E4 3,D5 2,D5 1,F5 1.5,D5 .5,B4 1,C5 3,E5 3,C5 1,G4 1,E4 1,G4 1.5,F4 .5,D4 1,C4 6,- 3') },
-    { name: '우리 모두 다 같이 메리 크리스마스', beat: 300, n: tune('G4 1,C5 1,C5 .5,D5 .5,C5 .5,B4 .5,A4 1,A4 1,A4 1,D5 1,D5 .5,E5 .5,D5 .5,C5 .5,B4 1,G4 1,G4 1,E5 1,E5 .5,F5 .5,E5 .5,D5 .5,C5 1,A4 1,G4 .5,G4 .5,A4 1,D5 1,B4 1,C5 2,- 3') },
-    { name: '소나무야', beat: 330, n: tune('G4 1,C5 .75,C5 .25,C5 1.5,D5 .5,E5 .75,E5 .25,E5 1.5,E5 .5,D5 .5,E5 .5,F5 1,B4 1,D5 1,C5 2,G5 .5,G5 .5,E5 .5,A5 1.5,G5 .5,G5 .5,F5 .5,F5 1.5,F5 .5,F5 .5,D5 .5,G5 1.5,F5 .5,F5 .5,E5 .5,E5 1,G4 1,C5 .75,C5 .25,C5 1.5,D5 .5,E5 .75,E5 .25,E5 1.5,E5 .5,D5 .5,E5 .5,F5 1,B4 1,D5 1,C5 2,- 3') },
+    { name: '고요한 밤', beat: 360, style: 'lull', meter: 3, pick: 0, n: tune('G4 1.5,A4 .5,G4 1,E4 3,G4 1.5,A4 .5,G4 1,E4 3,D5 2,D5 1,B4 3,C5 2,C5 1,G4 3,A4 2,A4 1,C5 1.5,B4 .5,A4 1,G4 1.5,A4 .5,G4 1,E4 3,A4 2,A4 1,C5 1.5,B4 .5,A4 1,G4 1.5,A4 .5,G4 1,E4 3,D5 2,D5 1,F5 1.5,D5 .5,B4 1,C5 3,E5 3,C5 1,G4 1,E4 1,G4 1.5,F4 .5,D4 1,C4 6,- 3') },
+    { name: '우리 모두 다 같이 메리 크리스마스', beat: 300, style: 'waltz', meter: 3, pick: 1, n: tune('G4 1,C5 1,C5 .5,D5 .5,C5 .5,B4 .5,A4 1,A4 1,A4 1,D5 1,D5 .5,E5 .5,D5 .5,C5 .5,B4 1,G4 1,G4 1,E5 1,E5 .5,F5 .5,E5 .5,D5 .5,C5 1,A4 1,G4 .5,G4 .5,A4 1,D5 1,B4 1,C5 2,- 3') },
+    { name: '소나무야', beat: 330, style: 'lull', meter: 3, pick: 1, n: tune('G4 1,C5 .75,C5 .25,C5 1.5,D5 .5,E5 .75,E5 .25,E5 1.5,E5 .5,D5 .5,E5 .5,F5 1,B4 1,D5 1,C5 2,G5 .5,G5 .5,E5 .5,A5 1.5,G5 .5,G5 .5,F5 .5,F5 1.5,F5 .5,F5 .5,D5 .5,G5 1.5,F5 .5,F5 .5,E5 .5,E5 1,G4 1,C5 .75,C5 .25,C5 1.5,D5 .5,E5 .75,E5 .25,E5 1.5,E5 .5,D5 .5,E5 .5,F5 1,B4 1,D5 1,C5 2,- 3') },
   ];
-  let mT = 0, mI = 0, mSong = null, sledding = false;
+  let sledding = false;
   const carolBoxOn = () => cur === 'xmascafe' && !document.hidden && (S.rooms.xmascafe || []).find(o => o.t === 'carolBox' && !o.off);
   const carolHere = () => !!carolBoxOn();
-  function bell(f, dur) {
-    const a = audio(); if (!a) return; const t = a.currentTime;
-    [[1, .12], [2, .03]].forEach(([m, v]) => { const o = a.createOscillator(), g = a.createGain(); o.type = 'sine'; o.frequency.value = f * m;
-      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .01); g.gain.exponentialRampToValueAtTime(.001, t + Math.max(.35, dur));
-      o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + Math.max(.4, dur + .05)); });
+  // ---------- 음악 (2026-12-03 새 소리): 피아노 음색 + 마디마다 고른 화음 반주 + 방 안 울림, 곡 전체를 한 번에 예약 ----------
+  const TEMPO = 1.134, ACC = .72;
+  let roomBuf = null, now = null;   // now = { s, bus, t, end }
+  const midi = n => { const m = /^([A-G])(#?)(\d)$/.exec(n); return m ? ({ C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[m[1]] + (m[2] ? 1 : 0) + 12 * (+m[3] + 1)) : null; };
+  const mhz = m => 440 * 2 ** ((m - 69) / 12);
+  function room(a) {
+    if (roomBuf) return roomBuf; const len = Math.floor(a.sampleRate * 2.2), b = a.createBuffer(2, len, a.sampleRate);
+    for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 3.2; }
+    return roomBuf = b;
   }
-  function playNext() {
-    mT = 0; if (!mSong) return;
-    const ok = mSong === JINGLE ? sledding && cur === 'xmascafe' && !document.hidden : !sledding && carolHere(); if (!ok) return;
-    if (mI >= mSong.n.length) { if (mSong === JINGLE) return; mI = 0; }
-    const [n, b] = mSong.n[mI++], f = hz(n);
-    if (f) bell(f, b * mSong.beat / 1000 * .9);
-    mT = setTimeout(playNext, b * mSong.beat);
+  function piano(a, dst, f, t, dur, vel, pan) {
+    const p = a.createStereoPanner(); p.pan.value = pan || 0; p.connect(dst);
+    const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = Math.min(9000, f * (4 + vel * 6)); lp.Q.value = .3; lp.connect(p);
+    const sus = Math.min(3.2, 1.1 + 260 / f), end = t + dur + .35;
+    [[1, 1, 'triangle'], [2, .42, 'sine'], [3, .2, 'sine'], [4, .1, 'sine'], [5, .05, 'sine']].forEach(([m, amp, type], k) => {
+      const o = a.createOscillator(), g = a.createGain(); o.type = type; o.frequency.value = f * m * (1 + k * .0007); o.detune.value = (Math.random() - .5) * 4;
+      const v = .16 * vel * amp;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .006);
+      g.gain.setTargetAtTime(v * .35, t + .006, sus / (2 + m * 1.6)); g.gain.setTargetAtTime(0, t + dur, .12);
+      o.connect(g); g.connect(lp); o.start(t); o.stop(end + .6);
+    });
   }
-  // 축음기에서 고른 캐롤을 처음부터 (이미 그 곡이 나오고 있으면 그대로). 썰매가 달리는 동안은 쉬어요
+  const CH = { C: [0, 4, 7], Dm: [2, 5, 9], Em: [4, 7, 11], F: [5, 9, 0], G7: [7, 11, 2, 5], Am: [9, 0, 4] };
+  const CBIAS = { C: .35, F: .25, G7: .3, Am: .1, Dm: .05, Em: 0 }, CROOT = { C: 48, Dm: 50, Em: 52, F: 53, G7: 43, Am: 45 };
+  function chordsFor(s) {
+    if (s._ch) return s._ch;
+    const unit = s.meter === 4 ? 2 : 3, units = []; let pos = -s.pick;
+    s.n.forEach(([n, b]) => { const m = midi(n); if (m != null) { const u = Math.floor(Math.max(0, pos) / unit); (units[u] = units[u] || []).push([m % 12, b, pos >= 0 && pos % unit === 0]); } pos += b; });
+    const total = Math.ceil(pos / unit); let prev = 'C';
+    return s._ch = Array.from({ length: total }, (_, u) => {
+      const notes = units[u] || []; let best = prev, bs = -1;
+      Object.entries(CH).forEach(([k, pcs]) => { let sc = CBIAS[k] + (k === prev ? .15 : 0);
+        notes.forEach(([pc, b, down]) => { const w = k === 'G7' && pc === 5 ? .4 : 1; if (pcs.includes(pc)) sc += w * b * (down ? 1.6 : 1); else sc -= b * .35; });
+        if (sc > bs) { bs = sc; best = k; } });
+      if (u === 0 || u >= total - 1) best = 'C'; prev = best; return best;
+    });
+  }
+  const voicing = k => CH[k].map(pc => { let m = 60 + pc; while (m > 67) m -= 12; while (m < 55) m += 12; return m; }).sort((x, y) => x - y);
+  // 곡 한 번 틀기. 길이(ms)를 돌려줘요. onEnd: 끝까지 다 나오면 (멈추면 안 불려요)
+  function songPlay(s, onEnd) {
+    songStop(); const a = audio(); if (!a) return s.n.reduce((x, [, b]) => x + b, 0) * s.beat * TEMPO;
+    const out = a.createGain(); out.connect(a.destination);
+    const comp = a.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 3; comp.connect(out);
+    const dry = a.createGain(); dry.gain.value = .85; dry.connect(comp);
+    const rev = a.createConvolver(), wet = a.createGain(); wet.gain.value = .22; rev.buffer = room(a); rev.connect(wet); wet.connect(comp);
+    const inp = a.createGain(); inp.connect(dry); inp.connect(rev);
+    const B = s.beat / 1000 * TEMPO, t0 = a.currentTime + .06; let pos = 0;
+    s.n.forEach(([n, d]) => { const m = midi(n);
+      if (m != null) { const h = s.human ? (Math.random() - .5) * .016 : 0, v = s.human ? .85 + Math.random() * .12 : .95; piano(a, inp, mhz(m + (s.up || 0)), t0 + pos * B + h, d * B * .95, v, 0); }
+      pos += d; });
+    const unit = s.meter === 4 ? 2 : 3;
+    chordsFor(s).forEach((k, u) => { const ut = t0 + (u * unit + s.pick) * B, v = voicing(k), r = CROOT[k];
+      if (s.style === 'waltz') { piano(a, inp, mhz(r), ut, B * 1.6, .6 * ACC, .15); [1, 2].forEach(i => v.forEach(m => piano(a, inp, mhz(m), ut + i * B, B * .55, .3 * ACC, -.2))); }
+      else if (s.style === 'lull') { piano(a, inp, mhz(r), ut, B * 3, .5 * ACC, .15); [r + 12, v[0], v[1], v[2], v[1], v[0]].forEach((m, i) => piano(a, inp, mhz(m), ut + i * B * .5, B * .9, .22 * ACC, -.25 + i * .08)); }
+      else { piano(a, inp, mhz(r), ut, B * 1.8, .5 * ACC, .15); v.forEach((m, j) => piano(a, inp, mhz(m), ut + B + j * .012, B * .95, (.24 + Math.random() * .04) * ACC, -.2)); }
+    });
+    const len = pos * B * 1000, me = { s, out, t: setTimeout(() => { if (now === me) { now = null; setTimeout(() => out.disconnect(), 1500); if (onEnd) onEnd(); } }, len + 600) };
+    now = me; return len;
+  }
+  function songStop() { if (!now) return; const p = now; now = null; clearTimeout(p.t);
+    try { p.out.gain.setTargetAtTime(0, p.out.context.currentTime, .08); setTimeout(() => p.out.disconnect(), 500); } catch (e) {} }
+  const isCarol = () => now && CAROLS.includes(now.s);
+  // 축음기에서 고른 캐롤을 처음부터 (이미 그 곡이 나오고 있으면 그대로). 끝나면 다시 처음부터. 썰매가 달리는 동안은 쉬어요
   function carolStart() {
     const box = carolBoxOn(); if (!box || sledding) return;
-    const s = CAROLS[(box.song || 0) % CAROLS.length]; if (mT && mSong === s) return;
-    clearTimeout(mT); mSong = s; mI = 0; playNext();
+    const s = CAROLS[(box.song || 0) % CAROLS.length]; if (now && now.s === s) return;
+    songPlay(s, () => setTimeout(carolStart, 400));
   }
-  function carolStop() { clearTimeout(mT); mT = 0; }
+  function carolStop() { if (isCarol()) songStop(); }
   // 썰매가 달리면: 캐롤은 잠깐 멈추고 「흰 눈 사이로」 한 번 → 끝나면 캐롤 다시
   function sledSong() {
-    sledding = true; clearTimeout(mT); audio(); mSong = JINGLE; mI = 0; playNext();
-    setTimeout(() => { sledding = false; if (mSong === JINGLE) carolStop(); carolStart(); }, JDUR + 200);
+    sledding = true; songPlay(JINGLE);
+    setTimeout(() => { sledding = false; if (now && now.s === JINGLE) songStop(); carolStart(); }, JDUR + 200);
   }
+  // 방을 나가거나 축음기를 끄면 바로 멈춰요
+  setInterval(() => { if (!now) return; const s = now.s;
+    if (document.hidden || (CAROLS.includes(s) && !carolHere()) || (s === JINGLE && cur !== 'xmascafe') || (WALTZ.includes(s) && cur !== 'rink')) songStop(); }, 500);
   addEventListener('v3close', carolStop);
   document.addEventListener('visibilitychange', () => { if (document.hidden) carolStop(); else if (carolHere()) carolStart(); });
   addEventListener('pointerdown', () => { if (!sledding && carolHere()) { audio(); carolStart(); } }, true);   // 소리는 처음 누를 때부터 켜질 수 있어요
@@ -4278,18 +4329,12 @@ ${[30, 430].map(x => `<rect x="${x - 4}" y="70" width="8" height="54" fill="#FF5
   T.iceRink.onSeat = (c, o) => { fx(o, '⛸️'); G_.sfx('whoosh'); animEl(els[c.id], 'dv-bounce'); };
   // 얼음판 음악: 탈 때마다 왈츠 두 곡을 번갈아 (저작권 끝난 옛 곡, 앞부분 주제 선율만)
   const WALTZ = [
-    { name: '스케이터 왈츠', beat: 250, n: tune('G4 1,E5 3,E5 1,D5 1,C5 1,G4 3,G4 2,G4 1,F5 3,F5 1,E5 1,D5 1,G4 3,- 2,G4 1,D5 3,D5 1,C5 1,B4 1,A4 3,D5 2,C5 1,B4 3,C5 1,D5 1,E5 1,C5 3,- 2') },
-    { name: '꽃의 왈츠', beat: 230, n: tune('G4 3,C5 3,C5 1,B4 1,C5 1,D5 3,D5 1,C5 1,D5 1,E5 3,E5 1,D5 1,E5 1,F5 3,E5 2,D5 1,C5 3,B4 3,A4 3,G4 3,E5 3,D5 3,C5 6') },
+    { name: '스케이터 왈츠', beat: 250, style: 'waltz', meter: 3, pick: 1, n: tune('G4 1,E5 3,E5 1,D5 1,C5 1,G4 3,G4 2,G4 1,F5 3,F5 1,E5 1,D5 1,G4 3,- 2,G4 1,D5 3,D5 1,C5 1,B4 1,A4 3,D5 2,C5 1,B4 3,C5 1,D5 1,E5 1,C5 3,- 2') },
+    { name: '꽃의 왈츠', beat: 230, style: 'waltz', meter: 3, pick: 0, n: tune('G4 3,C5 3,C5 1,B4 1,C5 1,D5 3,D5 1,C5 1,D5 1,E5 3,E5 1,D5 1,E5 1,F5 3,E5 2,D5 1,C5 3,B4 3,A4 3,G4 3,E5 3,D5 3,C5 6') },
   ];
-  let wI = 0, wT = 0;
-  const wStop = () => { clearTimeout(wT); wT = 0; };
-  function waltz() {
-    wStop(); audio(); const sg = WALTZ[wI++ % WALTZ.length]; let i = 0;
-    const next = () => { if (cur !== 'rink' || document.hidden || i >= sg.n.length) { wT = 0; return; }
-      const [n, b] = sg.n[i++], f = hz(n); if (f) bell(f, b * sg.beat / 1000 * .9); wT = setTimeout(next, b * sg.beat); };
-    next(); G_.toast('🎵 ' + sg.name);
-    return sg.n.reduce((a, [, b]) => a + b, 0) * sg.beat;
-  }
+  let wI = 0;
+  const wStop = () => { if (now && WALTZ.includes(now.s)) songStop(); };
+  function waltz() { const sg = WALTZ[wI++ % WALTZ.length]; G_.toast('🎵 ' + sg.name); return songPlay(sg); }
   addEventListener('v3close', wStop);
   RIDE.iceRink.music = 0;   // 똑딱 음표 소리 대신 왈츠
   T.iceRink.tap = o => {
