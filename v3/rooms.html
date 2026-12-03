@@ -4276,7 +4276,28 @@ ${[30, 430].map(x => `<rect x="${x - 4}" y="70" width="8" height="54" fill="#FF5
   T.iceRink.seats.forEach(s => { s.pose = 'stand'; });
   T.iceRink.layer = 'rug';   // 바닥에 깔린 얼음판: 옆·뒤에 선 친구가 얼음판에 가려지지 않고 먼저 눌려요
   T.iceRink.onSeat = (c, o) => { fx(o, '⛸️'); G_.sfx('whoosh'); animEl(els[c.id], 'dv-bounce'); };
-  T.iceRink.tap = o => { rideGo(o); if (!ridersOf(o).length) G_.toast('⛸️ 친구를 얼음판에 세운 다음 눌러 봐요!'); };
+  // 얼음판 음악: 탈 때마다 왈츠 두 곡을 번갈아 (저작권 끝난 옛 곡, 앞부분 주제 선율만)
+  const WALTZ = [
+    { name: '스케이터 왈츠', beat: 250, n: tune('G4 1,E5 3,E5 1,D5 1,C5 1,G4 3,G4 2,G4 1,F5 3,F5 1,E5 1,D5 1,G4 3,- 2,G4 1,D5 3,D5 1,C5 1,B4 1,A4 3,D5 2,C5 1,B4 3,C5 1,D5 1,E5 1,C5 3,- 2') },
+    { name: '꽃의 왈츠', beat: 230, n: tune('G4 3,C5 3,C5 1,B4 1,C5 1,D5 3,D5 1,C5 1,D5 1,E5 3,E5 1,D5 1,E5 1,F5 3,E5 2,D5 1,C5 3,B4 3,A4 3,G4 3,E5 3,D5 3,C5 6') },
+  ];
+  let wI = 0, wT = 0;
+  const wStop = () => { clearTimeout(wT); wT = 0; };
+  function waltz() {
+    wStop(); audio(); const sg = WALTZ[wI++ % WALTZ.length]; let i = 0;
+    const next = () => { if (cur !== 'rink' || document.hidden || i >= sg.n.length) { wT = 0; return; }
+      const [n, b] = sg.n[i++], f = hz(n); if (f) bell(f, b * sg.beat / 1000 * .9); wT = setTimeout(next, b * sg.beat); };
+    next(); G_.toast('🎵 ' + sg.name);
+    return sg.n.reduce((a, [, b]) => a + b, 0) * sg.beat;
+  }
+  addEventListener('v3close', wStop);
+  RIDE.iceRink.music = 0;   // 똑딱 음표 소리 대신 왈츠
+  T.iceRink.tap = o => {
+    if (!ridersOf(o).length) { rideGo(o); G_.toast('⛸️ 친구를 얼음판에 세운 다음 눌러 봐요!'); return; }
+    if (els[o.id] && els[o.id]._run) return;
+    RIDE.iceRink.dur = Math.max(7, waltz() / 1000);   // 노래 길이만큼 빙글빙글 → 끝에 점프
+    rideGo(o);
+  };
 
   // ---------- 4. 따뜻한 온천 ----------
   // 친구를 온천에 앉히면 머리에 수건이 얹히고 볼이 빨개져요. 누르면 보글보글 김이 올라와요. 원숭이·고무 오리도 같이 넣어요
