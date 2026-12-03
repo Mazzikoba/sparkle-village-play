@@ -1,0 +1,821 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>반짝 네일 작업대</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
+<!--
+  마음대로월드2 · 반짝 뷰티살롱 · 네일 작업대 (2026-12)
+  - 뷰티살롱의 네일 테이블(또는 작품 액자)을 누르면 바깥 화면(index.html)이 이 페이지를 iframe으로 위에 얹어요.
+    nail.html?q=high|mid|low            → 작업대 (화질 단계는 바깥 ⚙ 설정을 따라요)
+    nail.html?q=..&gallery=1             → 작품 갤러리만
+    닫기: parent.postMessage({nail:'close'})
+  - 손님은 손톱이 보이는 새 캐릭터 8명 (꾸미기 캐릭터와 따로). 손님 그림은 지금은 SVG 코드 그림:
+    나중에 그림 파일로 바꾸려면 guestSVG()만 고치면 돼요.
+  - 손톱 작품은 그림(PNG)으로 저장하지 않고 "어떻게 칠했는지" 숫자 기록(0~1 좌표)으로만 저장 → 용량이 아주 작고 어떤 화면 크기에서도 다시 그려요.
+    저장: localStorage v3nails = {v:1, works:[...최대 30], served, draft}
+  - 호환성: Pointer Events(iOS 13+) · Path2D · Canvas 2D만 사용. ?. ?? roundRect structuredClone 같은 새 문법은 안 써요.
+-->
+<style>
+:root{--ink:#3B2A22;--pink:#FF8FB8;--pink2:#FFE3EE;--mint:#D3F0E6;--lav:#EADCFF;--card:#fff;--font:'Jua',system-ui,'Apple SD Gothic Neo','Malgun Gothic',sans-serif}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none}
+body{font-family:var(--font);color:var(--ink);background:#FFF4F8;background-image:radial-gradient(#FFD9E8 2px,transparent 2.5px);background-size:26px 26px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+button{font-family:inherit;color:inherit;cursor:pointer;border:2.5px solid var(--ink);background:#fff;border-radius:14px;padding:0;touch-action:manipulation}
+button:active{transform:scale(.94)}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#top{flex:none;height:56px;display:flex;align-items:center;gap:8px;padding:0 10px}
+#top .t{font-size:20px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tb{height:42px;min-width:42px;padding:0 12px;font-size:16px;display:flex;align-items:center;gap:4px;box-shadow:0 3px 0 var(--ink)}
+#back{background:#FFE45C}
+#served{background:#fff;padding:0 12px;height:36px;border:2.5px solid var(--ink);border-radius:18px;display:flex;align-items:center;font-size:15px}
+#main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(170px,24%) 1fr minmax(270px,30%);gap:10px;padding:0 10px 10px}
+@media (orientation:portrait){#main{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr) minmax(220px,40%)}}
+/* 손님 */
+#guest{position:relative;background:var(--card);border:3px solid var(--ink);border-radius:22px;padding:10px;display:flex;flex-direction:column;align-items:center;gap:6px;min-height:0;overflow:hidden}
+#gPic{width:100%;max-width:200px;aspect-ratio:200/210;flex:none}
+#gPic svg{width:100%;height:100%;display:block}
+#gPic.in{animation:gIn .7s cubic-bezier(.3,1.5,.6,1)}
+@keyframes gIn{from{transform:translateX(-120%) rotate(-8deg);opacity:0}to{transform:none;opacity:1}}
+#gPic.hop{animation:gHop .6s ease}
+@keyframes gHop{30%{transform:translateY(-14px) scale(1.04)}60%{transform:translateY(0)}80%{transform:translateY(-5px)}}
+#gName{font-size:18px;background:var(--pink);color:#fff;border:2.5px solid var(--ink);border-radius:14px;padding:2px 14px;margin-top:-18px;position:relative}
+#bubble{position:relative;background:#FFF8E6;border:2.5px solid var(--ink);border-radius:16px;padding:8px 10px;font-size:15px;line-height:1.35;width:100%;min-height:40px}
+#bubble:before{content:'';position:absolute;top:-9px;left:50%;margin-left:-8px;border:8px solid transparent;border-top:0;border-bottom:9px solid var(--ink)}
+#chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.chip{font-size:13px;background:#fff;border:2px solid var(--ink);border-radius:12px;padding:2px 8px;transition:background .2s}
+.chip.ok{background:#B7EBD9}
+.chip.ok:after{content:' ✓'}
+#gBtns{display:flex;gap:6px;width:100%;margin-top:auto}
+#gBtns button{flex:1;font-size:13px;padding:6px 4px;box-shadow:0 2px 0 var(--ink)}
+@media (orientation:portrait){
+  #guest{flex-direction:row;align-items:flex-start;padding:8px}
+  #gPic{width:92px;max-width:92px}
+  #gL{display:flex;flex-direction:column;align-items:center;flex:none}
+  #gName{font-size:14px;margin-top:-10px}
+  #gR{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+  #bubble{font-size:14px}
+  #bubble:before{top:14px;left:-9px;margin:0;border:8px solid transparent;border-left:0;border-right:9px solid var(--ink)}
+}
+@media (orientation:landscape){#gL,#gR{display:contents}}
+/* 작업대 */
+#stage{position:relative;min-height:0;border:3px solid var(--ink);border-radius:22px;overflow:hidden;background:radial-gradient(ellipse at 50% 70%,#fff 0 40%,transparent 41%),repeating-linear-gradient(45deg,#D3F0E6 0 14px,#C4EADD 14px 28px)}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#zoomBar{position:absolute;left:8px;right:8px;top:8px;display:none;justify-content:space-between;align-items:center;gap:6px;pointer-events:none}
+#stage.zoom #zoomBar{display:flex}
+#zoomBar button{pointer-events:auto;height:40px;padding:0 12px;font-size:15px;box-shadow:0 3px 0 var(--ink)}
+#nailName{pointer-events:none;background:#fff;border:2.5px solid var(--ink);border-radius:14px;padding:4px 12px;font-size:15px}
+#hint{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);background:rgba(255,255,255,.92);border:2px solid var(--ink);border-radius:14px;padding:4px 12px;font-size:14px;white-space:nowrap;pointer-events:none;max-width:92%;overflow:hidden;text-overflow:ellipsis}
+/* 도구 */
+#tools{background:var(--card);border:3px solid var(--ink);border-radius:22px;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+#tabs{display:flex;flex:none;border-bottom:2.5px solid var(--ink)}
+#tabs button{flex:1;border:0;border-radius:0;padding:8px 0 6px;font-size:13px;background:#FFF3F8;display:flex;flex-direction:column;align-items:center;gap:1px;border-right:2px solid #F0C9D9}
+#tabs button:last-child{border-right:0}
+#tabs button b{font-size:20px;font-weight:normal;line-height:1}
+#tabs button.on{background:#FFC6DD}
+#pane{flex:1;min-height:0;overflow-y:auto;padding:10px;-webkit-overflow-scrolling:touch}
+.sec{font-size:14px;margin:2px 2px 6px;display:flex;align-items:center;gap:6px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:7px;margin-bottom:12px}
+.sw{aspect-ratio:1;border-radius:50%;position:relative;box-shadow:0 2px 0 var(--ink)}
+.sw.on{outline:3px solid var(--pink);outline-offset:2px}
+.opt{aspect-ratio:1;border-radius:12px;position:relative;display:flex;align-items:center;justify-content:center;font-size:12px;flex-direction:column;box-shadow:0 2px 0 var(--ink);overflow:hidden}
+.opt canvas{width:100%;height:100%;display:block;pointer-events:none}
+.opt.on{background:#FFE3EE;outline:3px solid var(--pink);outline-offset:1px}
+.opt .nm{position:absolute;bottom:1px;left:0;right:0;text-align:center;font-size:10px;background:rgba(255,255,255,.85)}
+.lock{opacity:.45}
+.lock:after{content:'🔒';position:absolute;top:2px;right:2px;font-size:12px}
+.wide{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
+.wide button{flex:1;min-width:64px;padding:6px 4px;font-size:14px;box-shadow:0 2px 0 var(--ink)}
+.wide button.on{background:#FFC6DD}
+.toggle{font-size:13px;padding:5px 10px;border-radius:12px;box-shadow:0 2px 0 var(--ink);margin-bottom:10px}
+.toggle.on{background:#B7EBD9}
+#acts{flex:none;display:grid;grid-template-columns:1fr 1fr 1fr 1.4fr;gap:6px;padding:8px;border-top:2.5px solid var(--ink);background:#FFF8FB}
+#acts button{padding:7px 2px;font-size:13px;box-shadow:0 2px 0 var(--ink);display:flex;flex-direction:column;align-items:center}
+#acts button b{font-size:18px;font-weight:normal}
+#finish{background:#7FD8C0}
+/* 팝업 */
+.ov{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(59,42,34,.35);z-index:10;padding:14px}
+.ov.on{display:flex}
+.card{background:#fff;border:3px solid var(--ink);border-radius:24px;box-shadow:0 6px 0 var(--ink);padding:16px;max-width:560px;width:100%;max-height:100%;overflow:auto;text-align:center;animation:pop .35s cubic-bezier(.3,1.6,.6,1)}
+@keyframes pop{from{transform:scale(.6);opacity:0}}
+.card h2{margin:0 0 8px;font-weight:normal;font-size:24px}
+.row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+.row button{padding:10px 16px;font-size:16px;box-shadow:0 3px 0 var(--ink)}
+.big{background:#FFC6DD}
+#dry{position:absolute;inset:0;display:none;pointer-events:none}
+#dry.on{display:block}
+#dry .glow{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 30%,rgba(180,140,255,.55),rgba(180,140,255,0) 65%);animation:glow .5s ease-in-out infinite alternate}
+@keyframes glow{to{opacity:.5}}
+#dry svg{position:absolute;left:50%;top:-4px;width:min(70%,340px);transform:translateX(-50%);animation:lampIn .5s ease-out}
+@keyframes lampIn{from{transform:translate(-50%,-100%)}}
+#dryBar{position:absolute;left:20%;right:20%;bottom:16px;height:18px;border:2.5px solid var(--ink);border-radius:10px;background:#fff;overflow:hidden}
+#dryBar i{display:block;height:100%;width:0;background:repeating-linear-gradient(45deg,#C9AEFF 0 10px,#B48CFF 10px 20px)}
+#dryTxt{position:absolute;left:0;right:0;bottom:40px;text-align:center;font-size:18px;text-shadow:0 0 6px #fff,0 0 6px #fff}
+#stars{font-size:44px;letter-spacing:4px;height:56px}
+#stars span{display:inline-block;animation:star .5s cubic-bezier(.3,1.8,.6,1) both}
+@keyframes star{from{transform:scale(0) rotate(-90deg)}}
+#doneHand{width:min(260px,60vw,44vh);aspect-ratio:1;display:block;margin:0 auto}
+#doneWrap{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap}
+#doneG{width:130px}
+#doneSay{background:#FFF8E6;border:2.5px solid var(--ink);border-radius:16px;padding:8px 12px;font-size:17px;margin-top:6px}
+#flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:20}
+#flash.go{animation:flash .5s ease-out}
+@keyframes flash{from{opacity:.95}}
+#toast{position:fixed;left:50%;bottom:84px;transform:translate(-50%,20px);background:var(--ink);color:#fff;border-radius:16px;padding:8px 16px;font-size:15px;opacity:0;transition:.25s;z-index:30;pointer-events:none;max-width:92vw;text-align:center}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+/* 갤러리 */
+#gal .card{max-width:860px;height:100%;display:flex;flex-direction:column}
+#galGrid{flex:1;overflow:auto;display:grid;align-content:start;align-items:start;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;padding:4px;-webkit-overflow-scrolling:touch}
+.gw{border:2.5px solid var(--ink);border-radius:16px;background:#FFF8E6;padding:6px;box-shadow:0 3px 0 var(--ink);display:flex;flex-direction:column;align-items:center;font-size:13px}
+.gw canvas{width:100%;aspect-ratio:1;display:block}
+.gw .s{color:#E9A400}
+#galEmpty{padding:30px;font-size:17px}
+#galBig canvas{width:min(360px,80vw);aspect-ratio:1;display:block;margin:0 auto}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="top">
+    <button class="tb" id="back" aria-label="나가기">🏠 <span>나가기</span></button>
+    <div class="t">💅 반짝 네일 작업대</div>
+    <div id="served">💖 손님 0명</div>
+    <button class="tb" id="galBtn" aria-label="갤러리">🖼️</button>
+    <button class="tb" id="sndBtn" aria-label="소리">🔊</button>
+  </div>
+  <div id="main">
+    <div id="guest">
+      <div id="gL"><div id="gPic"></div><div id="gName">손님</div></div>
+      <div id="gR">
+        <div id="bubble"><div id="say"></div><div id="chips"></div></div>
+        <div id="gBtns"><button id="nextG">🔄 다른 손님</button><button id="freeG">🎨 자유 모드</button></div>
+      </div>
+    </div>
+    <div id="stage">
+      <canvas id="cv"></canvas>
+      <div id="zoomBar"><button id="zBack">🖐️ 손 전체</button><span id="nailName">검지</span><span style="display:flex;gap:6px"><button id="zPrev">◀</button><button id="zNext">▶</button></span></div>
+      <div id="hint">손톱을 눌러 골라요 · 한 번 더 누르면 크게 봐요</div>
+      <div id="dry"><div class="glow"></div>
+        <svg viewBox="0 0 340 120"><path d="M20 100V60Q20 10 80 10h180q60 0 60 50v40" fill="#C9AEFF" stroke="#3B2A22" stroke-width="5"/><path d="M44 100V66q0-30 40-30h172q40 0 40 30v34" fill="#7A5FC0"/><path d="M60 90h220" stroke="#E9DFFF" stroke-width="8" stroke-linecap="round"/><text x="170" y="30" font-size="18" text-anchor="middle" fill="#fff" font-family="Jua,sans-serif">LED</text></svg>
+        <div id="dryTxt">말리는 중…</div><div id="dryBar"><i></i></div></div>
+    </div>
+    <div id="tools">
+      <div id="tabs"></div>
+      <div id="pane"></div>
+      <div id="acts">
+        <button id="undo"><b>↩️</b>되돌리기</button>
+        <button id="wipe"><b>🧽</b>지우기</button>
+        <button id="copy"><b>🖐️</b>다 똑같이</button>
+        <button id="finish"><b>✅</b>완성!</button>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="ov" id="done"><div class="card">
+  <h2 id="doneTitle">완성!</h2>
+  <div id="stars"></div>
+  <div id="doneWrap"><div id="doneG"></div><canvas id="doneHand"></canvas></div>
+  <div id="doneSay"></div>
+  <div class="row"><button class="big" id="dNext">💁 다음 손님</button><button id="dGal">🖼️ 갤러리</button><button id="dOut">🏠 나가기</button></div>
+</div></div>
+<div class="ov" id="unlock"><div class="card"><h2>🎁 새로 열렸어요!</h2><div id="unlockList" style="font-size:18px;line-height:1.6"></div><div class="row"><button class="big" id="unlockOk">좋아요!</button></div></div></div>
+<div class="ov" id="gal"><div class="card"><h2>🖼️ 우리 가게 작품 <span id="galN"></span></h2><div id="galGrid"></div><div class="row"><button class="big" id="galClose">닫기</button></div></div></div>
+<div class="ov" id="galBig"><div class="card"><h2 id="gbTitle"></h2><canvas id="gbCv"></canvas><div id="gbInfo" style="margin-top:6px"></div><div class="row"><button id="gbDel">🗑️ 지우기</button><button class="big" id="gbClose">닫기</button></div></div></div>
+<div id="flash"></div><div id="toast"></div>
+<script>
+(function () {
+'use strict';
+var INK = '#3B2A22';
+var $ = function (id) { return document.getElementById(id); };
+var qs = {}; location.search.replace(/^\?/, '').split('&').forEach(function (kv) { var p = kv.split('='); if (p[0]) qs[p[0]] = decodeURIComponent(p[1] || ''); });
+// 화질: 바깥 ⚙ 설정(높음·보통·낮음) → 캔버스 해상도 상한
+var QLV = { high: 2, mid: 1.5, low: 1 }[qs.q] || 1.5;
+var DPR = Math.min(window.devicePixelRatio || 1, QLV);
+var MAXPX = qs.q === 'low' ? 2.2e6 : qs.q === 'high' ? 6e6 : 4e6;   // 캔버스 한 장 최대 픽셀 (오래된 iOS 캔버스 메모리 한도 대비)
+var hasP2D = typeof Path2D === 'function';
+var rnd = function (a) { return a[Math.floor(Math.random() * a.length)]; };
+var clone = function (o) { return JSON.parse(JSON.stringify(o)); };
+
+// ================= 데이터 =================
+// 색: [색, 계열, 이름, 필요한 손님 수]
+var PAL = [
+  ['#FF5C93', 'pink', '핑크'], ['#FFB3CF', 'pink', '연핑크'], ['#C8102E', 'red', '빨강'], ['#FF7A6B', 'coral', '코랄'],
+  ['#FFB347', 'orange', '오렌지'], ['#FFE27A', 'yellow', '노랑'], ['#9BE07A', 'green', '연두'], ['#2FA36B', 'green', '초록'],
+  ['#7FD8E4', 'sky', '하늘'], ['#4A7FE0', 'blue', '파랑'], ['#C9AEFF', 'purple', '라일락'], ['#7A4FD0', 'purple', '보라'],
+  ['#F3E6CF', 'nude', '누드'], ['#B07A5A', 'nude', '모카'], ['#FFFFFF', 'white', '하양'], ['#2C2220', 'black', '검정'],
+  ['#E7C15A', 'gold', '골드', 3], ['#C9CCD6', 'silver', '실버', 3]];
+var FAM = { pink: '핑크', red: '빨강', coral: '코랄', orange: '주황', yellow: '노랑', green: '초록', sky: '하늘색', blue: '파랑', purple: '보라', nude: '누드톤', white: '하얀색', black: '검정', gold: '금색', silver: '은색' };
+var FAM_EMO = { pink: '💗', red: '❤️', coral: '🧡', orange: '🍊', yellow: '💛', green: '💚', sky: '🩵', blue: '💙', purple: '💜', nude: '🤎', white: '🤍', black: '🖤', gold: '✨', silver: '🪩' };
+var famOf = function (c) { for (var i = 0; i < PAL.length; i++) if (PAL[i][0].toLowerCase() === String(c).toLowerCase()) return PAL[i][1]; return null; };
+var FIN = [['gloss', '반짝', 0], ['matte', '매트', 0], ['glitter', '글리터', 1], ['chrome', '크롬', 3], ['jelly', '젤리', 5]];
+var PAT = [['none', '없음', 0], ['french', '프렌치', 0], ['grad', '그라데이션', 0], ['dots', '물방울', 0], ['stripe', '줄무늬', 1], ['check', '체크', 2], ['zigzag', '지그재그', 3], ['half', '반반', 4], ['rainbow', '무지개', 6]];
+var SHAPES = [['round', '동글', 0], ['square', '네모', 0], ['almond', '아몬드', 2], ['coffin', '발레리나', 4]];
+var SIZES = ['가늘게', '보통', '굵게'];
+// 스티커: 100×100 칸 안의 SVG 경로. tint = 고른 색을 따라가요
+var STK = {
+  heart: { n: '하트', need: 0, tint: 1, c: '#FF5C93', d: 'M50 88C20 68 8 50 8 33C8 19 19 9 31 9c9 0 15 5 19 12c4-7 10-12 19-12c12 0 23 10 23 24c0 17-12 35-42 55Z' },
+  star: { n: '별', need: 0, tint: 1, c: '#FFD84D', d: 'M50 5l13 28 30 3-22 21 6 30-27-15-27 15 6-30L7 36l30-3Z' },
+  flower: { n: '꽃', need: 0, tint: 1, c: '#FF9EC4', d: 'M50 30a14 14 0 1 1 13 18a14 14 0 1 1-5 22a14 14 0 1 1-16 0a14 14 0 1 1-5-22a14 14 0 1 1 13-18Z', dot: '#FFE27A' },
+  gem: { n: '보석', need: 0, tint: 1, c: '#7FD8E4', d: 'M28 14h44l20 24-42 50L8 38Z', lines: 'M8 38h84M36 14l-8 24 22 50 22-50-8-24' },
+  ribbon: { n: '리본', need: 1, c: '#FF5C93', d: 'M50 46L14 26c-6-3-10 1-10 7v28c0 6 4 10 10 7L50 50l36 18c6 3 10-1 10-7V33c0-6-4-10-10-7Z', dot: '#FF8FB8' },
+  moon: { n: '달', need: 1, c: '#FFE27A', d: 'M64 8a42 42 0 1 0 28 70A35 35 0 1 1 64 8Z' },
+  cherry: { n: '체리', need: 2, c: '#E8293F', d: 'M32 56a17 17 0 1 0 .1 0ZM68 60a17 17 0 1 0 .1 0Z', lines: 'M32 58Q38 28 58 12M68 62Q66 32 58 12', leaf: 'M58 12q16-10 28 2q-16 8-28-2Z' },
+  pearl: { n: '진주', need: 2, c: '#FFF8F0', pearl: 1, d: 'M50 12a38 38 0 1 0 .1 0Z' },
+  butterfly: { n: '나비', need: 3, tint: 1, c: '#B48CFF', d: 'M50 50C42 18 10 8 8 32c-1 14 16 20 42 18C24 56 14 70 22 82c8 10 22-2 28-32Zm0 0C58 18 90 8 92 32c1 14-16 20-42 18c26 6 36 20 28 32c-8 10-22-2-28-32Z', lines: 'M50 30v44' },
+  cloud: { n: '구름', need: 3, c: '#FFFFFF', d: 'M26 76a18 18 0 0 1-2-36a24 24 0 0 1 46-8a20 20 0 0 1 6 44Z' },
+  crown: { n: '왕관', need: 4, c: '#FFD84D', d: 'M14 80L8 30l24 18L50 14l18 34 24-18-6 50Z', jew: 1 },
+  clover: { n: '클로버', need: 4, c: '#7FCF9A', d: 'M50 48a16 16 0 1 1 0-30a16 16 0 1 1 0 30Zm2 2a16 16 0 1 1 30 0a16 16 0 1 1-30 0Zm-2 2a16 16 0 1 1 0 30a16 16 0 1 1 0-30Zm-2-2a16 16 0 1 1-30 0a16 16 0 1 1 30 0Z' },
+  sparkle: { n: '반짝이', need: 5, tint: 1, c: '#FFE45C', d: 'M50 4Q55 45 96 50Q55 55 50 96Q45 55 4 50Q45 45 50 4Z' },
+  snow: { n: '눈꽃', need: 6, c: '#BFE6FF', snow: 1, d: 'M50 6v88M12 28l76 44M12 72l76-44' },
+  smile: { n: '스마일', need: 7, c: '#FFE45C', d: 'M50 8a42 42 0 1 0 .1 0Z', face: 1 }
+};
+var STK_KEYS = Object.keys(STK);
+var NAILN = ['엄지', '검지', '중지', '약지', '새끼'];
+// 손님 8명 (손톱이 보이는 새 캐릭터). likes: s:스티커 p:무늬 f:마감
+var GUESTS = [
+  { id: 'bomi', name: '봄이', skin: '#FFE0CC', hair: '#F59FBF', style: 'pig', top: '#FFD36E', acc: 'flower', fav: 'pink', likes: ['s:flower', 'p:french', 's:heart', 'p:dots'],
+    hi: ['안녕하세요! 봄 느낌 나는 손톱 해 주세요 🌸', '꽃밭에 소풍 가요! 예쁘게 부탁해요'], wow: '우와, 손끝에 봄이 왔어요! 🌸' },
+  { id: 'lulu', name: '루루', skin: '#FBD5BE', hair: '#B48CFF', style: 'long', top: '#FF8FB8', acc: 'star', fav: 'purple', likes: ['s:star', 'f:glitter', 's:sparkle', 'p:grad'],
+    hi: ['오늘 무대에 서요! 반짝반짝하게 부탁해요 ⭐', '노래할 때 손이 반짝이면 좋겠어요!'], wow: '이거면 무대에서 제일 반짝일 거예요! ⭐' },
+  { id: 'dodam', name: '도담', skin: '#E9B48E', hair: '#4A3226', style: 'short', top: '#6FB8E0', acc: 'band', fav: 'blue', likes: ['p:stripe', 's:moon', 'f:matte', 's:star'],
+    hi: ['축구 시합 전에 멋지게 해 주세요! ⚽', '우리 팀 색으로 해 주세요!'], wow: '멋지다! 오늘 골 넣을 수 있을 것 같아요! ⚽' },
+  { id: 'miso', name: '미소', skin: '#FFE6D6', hair: '#C98A5A', style: 'bob', top: '#7FCF9A', acc: 'glasses', fav: 'coral', likes: ['s:heart', 'p:dots', 's:smile', 'p:check'],
+    hi: ['보기만 해도 웃음이 나는 손톱이 좋아요 😊', '귀엽고 알록달록하게요!'], wow: '헤헤, 자꾸 웃음이 나요! 😊' },
+  { id: 'cherry', name: '체리', skin: '#F8D3BC', hair: '#C8102E', style: 'pony', top: '#FFF3F8', acc: 'cherry', fav: 'red', likes: ['s:cherry', 'p:check', 's:ribbon', 'f:gloss'],
+    hi: ['빨간 체리처럼 상큼하게! 🍒', '오늘 생일 파티 가요! 🎂'], wow: '상큼해! 파티에서 다들 물어볼 거예요 🍒' },
+  { id: 'sora', name: '소라', skin: '#D9A27E', hair: '#2C3E70', style: 'wave', top: '#7FD8E4', acc: 'shell', fav: 'sky', likes: ['s:pearl', 'p:grad', 's:cloud', 'f:jelly'],
+    hi: ['바다 여행 가요! 시원한 색으로 🌊', '파도처럼 시원하게 해 줄래요?'], wow: '바닷물처럼 반짝여요! 🌊' },
+  { id: 'snowy', name: '눈송이', skin: '#FFF0E6', hair: '#EEF2FF', style: 'bun', top: '#BFE6FF', acc: 'muff', fav: 'white', likes: ['s:snow', 'f:chrome', 's:sparkle', 'p:french'],
+    hi: ['겨울 왕국 손톱 할 수 있어요? ❄️', '눈처럼 하얗고 반짝이게요!'], wow: '손끝에 눈이 내렸어요! ❄️' },
+  { id: 'ari', name: '아리', skin: '#8E5B3F', hair: '#FFB347', style: 'puff', top: '#B48CFF', acc: 'tiara', fav: 'gold', likes: ['s:crown', 's:gem', 'f:glitter', 'p:half'],
+    hi: ['공주님처럼 화려하게! 👑', '오늘은 무도회에 가요! 제일 반짝이게요'], wow: '진짜 공주님 손 같아요! 👑' }
+];
+var GMAP = {}; GUESTS.forEach(function (g) { GMAP[g.id] = g; });
+
+// ================= 저장 =================
+var KEY = 'v3nails';
+var DB = (function () { try { var d = JSON.parse(localStorage.getItem(KEY) || '{}'); if (d && d.v === 1) return d; } catch (e) {} return { v: 1, works: [], served: 0 }; })();
+if (!Array.isArray(DB.works)) DB.works = [];
+DB.served = DB.served | 0;
+var saveT = 0;
+function save(now) { clearTimeout(saveT); var f = function () { try { localStorage.setItem(KEY, JSON.stringify(DB)); } catch (e) { if (DB.works.length > 10) { DB.works.splice(0, 5); try { localStorage.setItem(KEY, JSON.stringify(DB)); } catch (e2) {} } } }; if (now) f(); else saveT = setTimeout(f, 600); }
+var unlocked = function (need) { return DB.served >= (need || 0); };
+
+// ================= 소리 (작은 신시사이저 · 파일 0개) =================
+var AC = null, mute = false;
+try { mute = localStorage.getItem('v3nailMute') === '1'; } catch (e) {}
+function ac() { if (AC) return AC; var C = window.AudioContext || window.webkitAudioContext; if (!C) return null; try { AC = new C(); } catch (e) { AC = null; } return AC; }
+var armed = false; addEventListener('pointerdown', function () { armed = true; }, true);
+function tone(f, d, type, vol, f2, delay) {
+  if (mute || !armed) return; var a = ac(); if (!a) return; if (a.state === 'suspended' && a.resume) a.resume();
+  var t = a.currentTime + (delay || 0), o = a.createOscillator(), g = a.createGain();
+  o.type = type || 'sine'; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol || 0.12, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + d + 0.02);
+}
+var SFX = {
+  tick: function () { tone(1200, 0.05, 'triangle', 0.06); },
+  pop: function () { tone(380, 0.1, 'sine', 0.14, 900); },
+  paint: function () { tone(520, 0.12, 'sine', 0.08, 760); tone(780, 0.1, 'sine', 0.05, 1040, 0.05); },
+  sparkle: function () { [1320, 1660, 1980, 2640].forEach(function (f, i) { tone(f, 0.12, 'triangle', 0.05, 0, i * 0.05); }); },
+  erase: function () { tone(300, 0.08, 'sawtooth', 0.03, 180); },
+  win: function () { [523, 659, 784, 1046].forEach(function (f, i) { tone(f, 0.22, 'triangle', 0.1, 0, i * 0.11); }); },
+  star: function (i) { tone(880 + i * 220, 0.18, 'triangle', 0.1, 0); },
+  hum: function () { tone(160, 2.0, 'sine', 0.04, 190); },
+  door: function () { tone(988, 0.15, 'sine', 0.09); tone(784, 0.3, 'sine', 0.09, 0, 0.15); }
+};
+var sfx = function (n, a) { try { SFX[n](a); } catch (e) {} };
+$('sndBtn').textContent = mute ? '🔇' : '🔊';
+$('sndBtn').onclick = function () { mute = !mute; this.textContent = mute ? '🔇' : '🔊'; try { localStorage.setItem('v3nailMute', mute ? '1' : '0'); } catch (e) {} if (!mute) sfx('tick'); };
+
+// ================= 손톱 그리기 (기록 → 그림) =================
+// 손톱 기록: { base:{c,f}|null, pat:{t,c}|null, art:[ {t:'line',c,w,p:[x,y,...]}, {t:'dot',c,x,y,r}, {t:'sticker',s,c,x,y,r,a} ] }
+// 좌표는 모두 손톱 상자 안 0~1 비율 → 손 전체·크게 보기·갤러리 어디서든 같은 기록으로 다시 그려요.
+var NR = 1.3;   // 손톱 세로/가로 비율 (어디서든 똑같이)
+function nailPath(ctx, w, h, shape) {
+  ctx.beginPath();
+  var cb = h * 0.86, cc = h * 1.06;   // 아래쪽(큐티클) 둥근 선
+  if (shape === 'square') {
+    var r = w * 0.2; ctx.moveTo(0, cb); ctx.lineTo(0, r); ctx.quadraticCurveTo(0, 0, r, 0); ctx.lineTo(w - r, 0); ctx.quadraticCurveTo(w, 0, w, r); ctx.lineTo(w, cb);
+  } else if (shape === 'almond') {
+    ctx.moveTo(0, cb); ctx.lineTo(0, h * 0.52); ctx.bezierCurveTo(0, h * 0.2, w * 0.32, 0, w / 2, 0); ctx.bezierCurveTo(w * 0.68, 0, w, h * 0.2, w, h * 0.52); ctx.lineTo(w, cb);
+  } else if (shape === 'coffin') {
+    ctx.moveTo(0, cb); ctx.lineTo(0, h * 0.4); ctx.lineTo(w * 0.2, h * 0.03); ctx.quadraticCurveTo(w * 0.22, 0, w * 0.28, 0); ctx.lineTo(w * 0.72, 0); ctx.quadraticCurveTo(w * 0.78, 0, w * 0.8, h * 0.03); ctx.lineTo(w, h * 0.4); ctx.lineTo(w, cb);
+  } else {
+    ctx.moveTo(0, cb); ctx.lineTo(0, w / 2); ctx.arc(w / 2, w / 2, w / 2, Math.PI, 0); ctx.lineTo(w, cb);
+  }
+  ctx.quadraticCurveTo(w / 2, cc, 0, cb); ctx.closePath();
+}
+// 같은 손톱은 늘 같은 글리터 모양 (seed)
+function rng(seed) { var s = (seed * 9301 + 49297) % 233280 || 1; return function () { s = (s * 9301 + 49297) % 233280; return s / 233280; }; }
+var P2D = {};
+function p2d(d) { if (!hasP2D) return null; return P2D[d] || (P2D[d] = new Path2D(d)); }
+function lighten(c, k) { var n = parseInt(c.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255; r = Math.round(r + (255 - r) * k); g = Math.round(g + (255 - g) * k); b = Math.round(b + (255 - b) * k); return 'rgb(' + r + ',' + g + ',' + b + ')'; }
+function darken(c, k) { var n = parseInt(c.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255; return 'rgb(' + Math.round(r * (1 - k)) + ',' + Math.round(g * (1 - k)) + ',' + Math.round(b * (1 - k)) + ')'; }
+function drawSticker(ctx, s, x, y, size, col, ang, lw) {
+  var d = STK[s]; if (!d) return; var k = size / 100, c = col || d.c;
+  ctx.save(); ctx.translate(x, y); if (ang) ctx.rotate(ang); ctx.scale(k, k); ctx.translate(-50, -50);
+  var L = lw / k;
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  var p = p2d(d.d);
+  if (!p) { ctx.beginPath(); ctx.arc(50, 50, 40, 0, 7); ctx.fillStyle = c; ctx.fill(); ctx.restore(); return; }
+  if (d.snow) { ctx.strokeStyle = INK; ctx.lineWidth = 14 + L; ctx.stroke(p); ctx.strokeStyle = c; ctx.lineWidth = 12; ctx.stroke(p); var q = p2d('M50 6l-10 10M50 6l10 10M50 94l-10-10M50 94l10-10M12 28l13 1M12 28l5 12M88 72l-13-1M88 72l-5-12M12 72l5-12M12 72l13-1M88 28l-5 12M88 28l-13 1'); ctx.lineWidth = 7; ctx.stroke(q); ctx.restore(); return; }
+  if (d.pearl) { var gr = ctx.createRadialGradient(38, 36, 4, 50, 50, 40); gr.addColorStop(0, '#fff'); gr.addColorStop(0.6, '#FBEFF2'); gr.addColorStop(1, '#E4D2DC'); ctx.fillStyle = gr; } else ctx.fillStyle = c;
+  ctx.strokeStyle = INK; ctx.lineWidth = L * 2; ctx.stroke(p); ctx.fill(p);
+  if (d.lines) { var lp = p2d(d.lines); ctx.lineWidth = L * (s === 'cherry' ? 1.6 : 1); ctx.strokeStyle = s === 'cherry' ? '#4E8A3A' : (s === 'gem' ? 'rgba(255,255,255,.75)' : INK); ctx.stroke(lp); if (s === 'gem') { ctx.strokeStyle = INK; ctx.lineWidth = L * 0.6; ctx.stroke(lp); } }
+  if (d.leaf) { var lf = p2d(d.leaf); ctx.fillStyle = '#7FCF9A'; ctx.lineWidth = L * 1.4; ctx.strokeStyle = INK; ctx.stroke(lf); ctx.fill(lf); }
+  if (d.dot) { ctx.beginPath(); ctx.arc(50, s === 'ribbon' ? 48 : 50, s === 'ribbon' ? 11 : 10, 0, 7); ctx.fillStyle = d.dot; ctx.fill(); ctx.lineWidth = L * 1.4; ctx.stroke(); }
+  if (d.jew) { [[50, 40, '#FF5C93'], [26, 60, '#7FD8E4'], [74, 60, '#7FCF9A']].forEach(function (j) { ctx.beginPath(); ctx.arc(j[0], j[1], 7, 0, 7); ctx.fillStyle = j[2]; ctx.fill(); ctx.lineWidth = L; ctx.stroke(); }); }
+  if (d.face) { ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(36, 42, 5, 0, 7); ctx.arc(64, 42, 5, 0, 7); ctx.fill(); ctx.beginPath(); ctx.arc(50, 54, 18, 0.2, Math.PI - 0.2); ctx.lineWidth = 6; ctx.stroke(); }
+  // 반짝 하이라이트
+  if (!d.pearl && s !== 'cloud') { ctx.globalAlpha = 0.55; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse ? ctx.ellipse(36, 32, 7, 4, -0.6, 0, 7) : ctx.arc(36, 32, 5, 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
+  else if (d.pearl) { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(38, 36, 8, 0, 7); ctx.fill(); }
+  ctx.restore();
+}
+function drawPattern(ctx, pat, base, w, h) {
+  var c = pat.c, t = pat.t, i, j;
+  ctx.fillStyle = c; ctx.strokeStyle = c;
+  if (t === 'french') { ctx.beginPath(); ctx.moveTo(-2, -2); ctx.lineTo(w + 2, -2); ctx.lineTo(w + 2, h * 0.3); ctx.quadraticCurveTo(w / 2, h * 0.46, -2, h * 0.3); ctx.closePath(); ctx.fill(); }
+  else if (t === 'grad') { var g = ctx.createLinearGradient(0, 0, 0, h * 0.9); g.addColorStop(0, c); g.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h); }
+  else if (t === 'dots') { var r = w * 0.075, s = w * 0.3; for (j = 0; j * s < h + s; j++) for (i = -1; i * s < w + s; i++) { ctx.beginPath(); ctx.arc(i * s + (j % 2 ? s / 2 : 0) + s * 0.25, j * s + s * 0.3, r, 0, 7); ctx.fill(); } }
+  else if (t === 'stripe') { ctx.lineWidth = w * 0.12; for (i = -h; i < w + h; i += w * 0.3) { ctx.beginPath(); ctx.moveTo(i, h); ctx.lineTo(i + h, 0); ctx.stroke(); } }
+  else if (t === 'check') { var q = w * 0.25; ctx.globalAlpha = 0.85; for (j = 0; j * q < h; j++) for (i = 0; i * q < w; i++) if ((i + j) % 2) ctx.fillRect(i * q, j * q, q, q); ctx.globalAlpha = 1; }
+  else if (t === 'zigzag') { ctx.lineWidth = w * 0.1; ctx.lineJoin = 'round'; [0.34, 0.6].forEach(function (yy) { ctx.beginPath(); for (i = 0; i <= 6; i++) { var x = -w * 0.1 + i * w * 0.2, y = h * yy + (i % 2 ? -1 : 1) * w * 0.1; if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); } ctx.stroke(); }); }
+  else if (t === 'half') { ctx.beginPath(); ctx.moveTo(w * 0.5, -2); ctx.lineTo(w + 2, -2); ctx.lineTo(w + 2, h + 2); ctx.lineTo(w * 0.2, h + 2); ctx.closePath(); ctx.fill(); }
+  else if (t === 'rainbow') { var cs = ['#FF6F7D', '#FFB347', '#FFE27A', '#9BE07A', '#7FD8E4', '#B48CFF']; for (i = 0; i < 6; i++) { ctx.fillStyle = cs[i]; ctx.fillRect(0, h * i / 6 * 0.9, w, h * 0.9 / 6 + 1); } }
+}
+function drawArt(ctx, a, w, h, lw) {
+  if (a.t === 'line') {
+    var p = a.p; if (!p || p.length < 2) return;
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = a.c; ctx.lineWidth = a.w * w;
+    ctx.beginPath(); ctx.moveTo(p[0] * w, p[1] * h);
+    if (p.length === 2) ctx.lineTo(p[0] * w + 0.01, p[1] * h);
+    for (var i = 2; i < p.length - 2; i += 2) { var mx = (p[i] + p[i + 2]) / 2, my = (p[i + 1] + p[i + 3]) / 2; ctx.quadraticCurveTo(p[i] * w, p[i + 1] * h, mx * w, my * h); }
+    if (p.length > 2) ctx.lineTo(p[p.length - 2] * w, p[p.length - 1] * h);
+    ctx.stroke();
+  } else if (a.t === 'dot') {
+    ctx.beginPath(); ctx.arc(a.x * w, a.y * h, a.r * w, 0, 7); ctx.fillStyle = a.c; ctx.fill();
+    ctx.globalAlpha = 0.5; ctx.beginPath(); ctx.arc((a.x - a.r * 0.3) * w, a.y * h - a.r * w * 0.35, a.r * w * 0.3, 0, 7); ctx.fillStyle = '#fff'; ctx.fill(); ctx.globalAlpha = 1;
+  } else if (a.t === 'sticker') drawSticker(ctx, a.s, a.x * w, a.y * h, a.r * w * 2, a.c, a.a || 0, lw);
+}
+// 손톱 하나 그리기. ctx는 손톱 왼쪽 위(0,0)에 맞춰져 있어야 해요.
+function renderNail(ctx, n, w, h, shape, seed, lite) {
+  var lw = Math.max(1.2, w * 0.035);
+  ctx.save(); nailPath(ctx, w, h, shape);
+  ctx.fillStyle = '#F9E1DC'; ctx.fill(); ctx.save(); ctx.clip();
+  var b = n.base, fin = b ? b.f : null;
+  if (b) {
+    if (fin === 'jelly') { ctx.globalAlpha = 0.6; }
+    ctx.fillStyle = b.c; ctx.fillRect(0, 0, w, h); ctx.globalAlpha = 1;
+    if (fin === 'chrome') { var g = ctx.createLinearGradient(0, 0, w, h); g.addColorStop(0, 'rgba(255,255,255,.75)'); g.addColorStop(0.35, 'rgba(255,255,255,0)'); g.addColorStop(0.55, 'rgba(255,255,255,.55)'); g.addColorStop(0.7, 'rgba(0,0,0,.08)'); g.addColorStop(1, 'rgba(255,255,255,.4)'); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h); }
+  } else { ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(0, 0, w, h * 0.22); }
+  if (n.pat && n.pat.t !== 'none') drawPattern(ctx, n.pat, b, w, h);
+  if (fin === 'glitter') { var R = rng(seed + 7), cnt = lite ? 26 : 60; for (var i = 0; i < cnt; i++) { var x = R() * w, y = R() * h, r = (0.6 + R() * 1.6) * w / 60; ctx.fillStyle = rnd3(R, ['#fff', '#FFE27A', lighten(b.c, 0.6)]); ctx.globalAlpha = 0.6 + R() * 0.4; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); } ctx.globalAlpha = 1; }
+  var art = n.art || []; for (var k = 0; k < art.length; k++) drawArt(ctx, art[k], w, h, lw);
+  // 윗코트: 반짝 · 크롬 · 젤리 · 글리터는 빛줄기, 매트는 살짝 뽀얗게
+  if (b && fin === 'matte') { ctx.fillStyle = 'rgba(255,255,255,.14)'; ctx.fillRect(0, 0, w, h); }
+  else if (b || art.length) { ctx.strokeStyle = 'rgba(255,255,255,' + (fin === 'chrome' ? 0.95 : 0.7) + ')'; ctx.lineCap = 'round'; ctx.lineWidth = w * 0.09; ctx.beginPath(); ctx.moveTo(w * 0.24, h * 0.62); ctx.quadraticCurveTo(w * 0.2, h * 0.3, w * 0.36, h * 0.16); ctx.stroke(); ctx.lineWidth = w * 0.06; ctx.beginPath(); ctx.moveTo(w * 0.25, h * 0.74); ctx.lineTo(w * 0.25, h * 0.75); ctx.stroke(); }
+  ctx.restore();
+  nailPath(ctx, w, h, shape); ctx.strokeStyle = INK; ctx.lineWidth = lw; ctx.stroke();
+  ctx.restore();
+}
+function rnd3(R, a) { return a[Math.floor(R() * a.length)]; }
+
+// ================= 손 (손님 피부색) =================
+// 손 좌표계 400×440. 손가락: 뿌리 x,y · 각도 · 길이 · 굵기
+var FING = [[114, 316, -50, 102, 54], [140, 218, -13, 150, 47], [193, 207, -2, 166, 49], [245, 214, 9, 150, 47], [291, 236, 21, 114, 41]];
+var HW = 400, HH = 440;
+function fingerGeo(i) {
+  var f = FING[i], a = f[2] * Math.PI / 180, dx = Math.sin(a), dy = -Math.cos(a);
+  var tx = f[0] + dx * f[3], ty = f[1] + dy * f[3], nw = f[4] * 0.74, nh = nw * NR;
+  var cx = tx - dx * (nh / 2 + f[4] * 0.1), cy = ty - dy * (nh / 2 + f[4] * 0.1);
+  return { bx: f[0], by: f[1], tx: tx, ty: ty, a: a, w: f[4], nw: nw, nh: nh, cx: cx, cy: cy };
+}
+var GEO = [0, 1, 2, 3, 4].map(fingerGeo);
+function handSil(ctx, j) {   // 0 = 손바닥, 1~5 = 손가락. 테두리를 먼저 다 그리고 살색을 위에 덮어서 안쪽 선이 안 보이게
+  ctx.beginPath();
+  if (!j) { ctx.moveTo(120, 440); ctx.lineTo(118, 330); ctx.quadraticCurveTo(110, 232, 160, 208); ctx.quadraticCurveTo(240, 186, 300, 230); ctx.quadraticCurveTo(326, 300, 300, 360); ctx.lineTo(300, 440); ctx.closePath(); return; }
+  var g = GEO[j - 1], r = g.w / 2, dx = Math.cos(g.a), dy = Math.sin(g.a);
+  ctx.moveTo(g.bx + dx * r, g.by + dy * r); ctx.lineTo(g.tx + dx * r, g.ty + dy * r);
+  ctx.arc(g.tx, g.ty, r, g.a, g.a + Math.PI, true); ctx.lineTo(g.bx - dx * r, g.by - dy * r); ctx.closePath();
+}
+function drawHand(ctx, rec, guest, opts) {
+  opts = opts || {}; var skin = guest.skin;
+  ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  var j; ctx.strokeStyle = INK; ctx.lineWidth = 9; for (j = 0; j < 6; j++) { handSil(ctx, j); ctx.stroke(); }
+  ctx.fillStyle = skin; for (j = 0; j < 6; j++) { handSil(ctx, j); ctx.fill(); }
+  // 손가락 마디 · 손바닥 그늘
+  ctx.strokeStyle = darken(skin, 0.18); ctx.lineWidth = 2.5;
+  GEO.forEach(function (g, i) { if (!i) return; var mx = g.bx + (g.tx - g.bx) * 0.42, my = g.by + (g.ty - g.by) * 0.42, dx = Math.cos(g.a) * g.w * 0.18, dy = Math.sin(g.a) * g.w * 0.18; ctx.beginPath(); ctx.moveTo(mx - dx, my - dy); ctx.lineTo(mx + dx, my + dy); ctx.stroke(); });
+  ctx.fillStyle = darken(skin, 0.06); ctx.beginPath(); ctx.ellipse ? ctx.ellipse(205, 320, 62, 40, 0, 0, 7) : ctx.arc(205, 320, 50, 0, 7); ctx.globalAlpha = 0.35; ctx.fill(); ctx.globalAlpha = 1;
+  // 소매
+  ctx.fillStyle = guest.top; ctx.strokeStyle = INK; ctx.lineWidth = 4.5;
+  ctx.beginPath(); ctx.moveTo(104, 446); ctx.lineTo(108, 392); ctx.quadraticCurveTo(210, 372, 312, 392); ctx.lineTo(316, 446); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(116, 404); ctx.quadraticCurveTo(210, 386, 304, 404); ctx.stroke();
+  // 손톱
+  GEO.forEach(function (g, i) {
+    ctx.save(); ctx.translate(g.cx, g.cy); ctx.rotate(g.a); ctx.translate(-g.nw / 2, -g.nh / 2);
+    renderNail(ctx, rec.nails[i], g.nw, g.nh, rec.shape, i + 1, opts.lite);
+    if (opts.sel === i) { ctx.strokeStyle = '#FF5C93'; ctx.lineWidth = 3.5; ctx.setLineDash ? ctx.setLineDash([7, 6]) : 0; ctx.lineDashOffset = -(opts.t || 0) / 40; ctx.beginPath(); ctx.rect(-7, -7, g.nw + 14, g.nh + 14); ctx.stroke(); ctx.setLineDash ? ctx.setLineDash([]) : 0; }
+    ctx.restore();
+  });
+  ctx.restore();
+}
+// 갤러리·완성 화면용 작은 손 그림
+function handThumb(cv, rec, guest, cssSize) {
+  var d = Math.min(DPR, 2), px = Math.round(cssSize * d);
+  if (cv.width !== px) { cv.width = px; cv.height = px; }
+  var ctx = cv.getContext('2d'); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, px, px);
+  var k = px / HH; ctx.setTransform(k, 0, 0, k, (px - HW * k) / 2 + 6 * k, 0); drawHand(ctx, rec, guest, { lite: 1 });
+}
+
+// ================= 손님 그림 (SVG) =================
+function guestSVG(g, mood) {
+  var s = g.skin, h = g.hair, o = 'stroke="' + INK + '" stroke-width="4" stroke-linejoin="round"', t = 'stroke="' + INK + '" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"';
+  var back = '', front = '', acc = '';
+  var bang = '<path d="M42 100Q40 38 100 36Q160 38 158 100Q150 74 128 66Q116 82 92 78Q70 74 58 70Q48 82 42 100Z" fill="' + h + '" ' + o + '/>';
+  switch (g.style) {
+    case 'pig': back = '<circle cx="34" cy="122" r="26" fill="' + h + '" ' + o + '/><circle cx="166" cy="122" r="26" fill="' + h + '" ' + o + '/><circle cx="48" cy="104" r="7" fill="#FF8FB8" ' + t + '/><circle cx="152" cy="104" r="7" fill="#FF8FB8" ' + t + '/>'; break;
+    case 'long': back = '<path d="M36 100Q30 30 100 28Q170 30 164 100L172 196Q100 214 28 196Z" fill="' + h + '" ' + o + '/>'; break;
+    case 'short': bang = '<path d="M40 104Q34 34 100 32Q166 34 160 104Q156 80 146 70Q132 82 112 74Q96 86 78 74Q60 84 48 76Q42 88 40 104Z" fill="' + h + '" ' + o + '/>'; break;
+    case 'bob': back = '<path d="M34 100Q30 30 100 28Q170 30 166 100L170 152Q150 160 136 150H64Q50 160 30 152Z" fill="' + h + '" ' + o + '/>'; break;
+    case 'pony': back = '<path d="M150 70Q200 80 186 150Q180 176 166 186Q176 150 156 110Z" fill="' + h + '" ' + o + '/><circle cx="154" cy="74" r="9" fill="#FFF3F8" ' + t + '/>'; break;
+    case 'wave': back = '<path d="M34 100Q30 30 100 28Q170 30 166 100Q178 120 166 140Q180 160 166 180Q150 196 128 186H72Q50 196 34 180Q20 160 34 140Q22 120 34 100Z" fill="' + h + '" ' + o + '/>'; break;
+    case 'bun': back = '<circle cx="100" cy="30" r="26" fill="' + h + '" ' + o + '/><path d="M80 34q20 8 40 0" stroke="#C9D3F0" stroke-width="3" fill="none"/>'; break;
+    case 'puff': back = '<circle cx="48" cy="46" r="30" fill="' + h + '" ' + o + '/><circle cx="152" cy="46" r="30" fill="' + h + '" ' + o + '/>'; break;
+  }
+  switch (g.acc) {
+    case 'flower': acc = '<g transform="translate(140 58)">' + [0, 72, 144, 216, 288].map(function (a) { return '<circle cx="' + (Math.sin(a * Math.PI / 180) * 9).toFixed(1) + '" cy="' + (-Math.cos(a * Math.PI / 180) * 9).toFixed(1) + '" r="7" fill="#FF9EC4" ' + t + '/>'; }).join('') + '<circle r="5" fill="#FFE27A" ' + t + '/></g>'; break;
+    case 'star': acc = '<path transform="translate(144 54) scale(.3)" d="M0-45l13 28 30 3-22 21 6 30-27-15-27 15 6-30-22-21 30-3Z" fill="#FFE45C" stroke="' + INK + '" stroke-width="10" stroke-linejoin="round"/>'; break;
+    case 'band': acc = '<path d="M42 82Q100 50 158 82" stroke="' + INK + '" stroke-width="14" fill="none" stroke-linecap="round"/><path d="M42 82Q100 50 158 82" stroke="#FF6F7D" stroke-width="9" fill="none" stroke-linecap="round"/>'; break;
+    case 'glasses': acc = '<circle cx="78" cy="112" r="17" fill="rgba(255,255,255,.25)" ' + t + '/><circle cx="122" cy="112" r="17" fill="rgba(255,255,255,.25)" ' + t + '/><path d="M95 112h10" ' + t + '/>'; break;
+    case 'cherry': acc = '<g transform="translate(140 58)"><path d="M-6 4Q0-14 12-18M8 6Q8-10 12-18" ' + t + ' fill="none"/><circle cx="-6" cy="8" r="7" fill="#E8293F" ' + t + '/><circle cx="9" cy="10" r="7" fill="#E8293F" ' + t + '/></g>'; break;
+    case 'shell': acc = '<path transform="translate(144 60)" d="M-12 6Q-14-12 0-14Q14-12 12 6Z" fill="#FFD9E8" ' + t + '/><path transform="translate(144 60)" d="M0-12V4M-6-10l3 14M6-10l-3 14" stroke="' + INK + '" stroke-width="2"/>'; break;
+    case 'muff': acc = '<path d="M30 110Q30 40 100 36Q170 40 170 110" stroke="' + INK + '" stroke-width="10" fill="none"/><path d="M30 110Q30 40 100 36Q170 40 170 110" stroke="#B48CFF" stroke-width="5" fill="none"/><circle cx="32" cy="118" r="17" fill="#fff" ' + o + '/><circle cx="168" cy="118" r="17" fill="#fff" ' + o + '/>'; break;
+    case 'tiara': acc = '<path d="M68 52L74 30 86 44 100 22 114 44 126 30 132 52Z" fill="#FFD84D" ' + t + '/><circle cx="100" cy="36" r="4" fill="#FF5C93"/>'; break;
+  }
+  var eyes, mouth;
+  if (mood === 'happy') { eyes = '<path d="M68 114q10-12 20 0M112 114q10-12 20 0" ' + t + ' fill="none" stroke-width="4"/>'; mouth = '<path d="M86 136q14 16 28 0Z" fill="#FF6F7D" ' + t + '/>'; }
+  else if (mood === 'wow') { eyes = '<ellipse cx="78" cy="112" rx="9" ry="11" fill="' + INK + '"/><ellipse cx="122" cy="112" rx="9" ry="11" fill="' + INK + '"/><circle cx="81" cy="108" r="3.5" fill="#fff"/><circle cx="125" cy="108" r="3.5" fill="#fff"/><path d="M73 98l-4-5M127 98l4-5" ' + t + '/>'; mouth = '<ellipse cx="100" cy="140" rx="7" ry="9" fill="#FF6F7D" ' + t + '/>'; }
+  else { eyes = '<g class="blink"><ellipse cx="78" cy="113" rx="7" ry="9" fill="' + INK + '"/><ellipse cx="122" cy="113" rx="7" ry="9" fill="' + INK + '"/><circle cx="80" cy="110" r="2.6" fill="#fff"/><circle cx="124" cy="110" r="2.6" fill="#fff"/></g>'; mouth = '<path d="M90 136q10 8 20 0" ' + t + ' fill="none"/>'; }
+  return '<svg viewBox="0 0 200 210" xmlns="http://www.w3.org/2000/svg"><style>.blink{transform-origin:100px 113px;animation:bl 4s infinite}@keyframes bl{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.1)}}</style>' + back +
+    '<path d="M40 210Q42 168 100 166Q158 168 160 210Z" fill="' + g.top + '" ' + o + '/><path d="M84 168q16 14 32 0" fill="none" stroke="rgba(255,255,255,.7)" stroke-width="4" stroke-linecap="round"/>' +
+    '<rect x="88" y="150" width="24" height="22" fill="' + s + '" ' + t + '/>' +
+    '<circle cx="100" cy="104" r="60" fill="' + s + '" ' + o + '/>' + bang + front +
+    '<ellipse cx="66" cy="130" rx="11" ry="7" fill="#FF9EB5" opacity=".6"/><ellipse cx="134" cy="130" rx="11" ry="7" fill="#FF9EB5" opacity=".6"/>' + eyes + mouth + acc + '</svg>';
+}
+
+// ================= 상태 =================
+var emptyNail = function () { return { base: null, pat: null, art: [] }; };
+var blankHand = function () { return { shape: 'round', nails: [0, 1, 2, 3, 4].map(emptyNail) }; };
+var S = { g: null, order: null, free: false, hand: blankHand(), sel: 1, zoom: false, tab: 'color', color: PAL[0][0], fin: 'gloss', art: '#FFFFFF', size: 1, tool: 'brush', stk: 'heart', all: false };
+var hist = [];
+function push() { hist.push(JSON.stringify(S.hand)); if (hist.length > 40) hist.shift(); }
+function changed() { dirty = true; saveDraft(); updChips(); }
+function saveDraft() { DB.draft = { g: S.g.id, order: S.order, free: S.free, hand: S.hand }; save(); }
+
+// ================= 주문 =================
+function famUnlocked(f) { return PAL.some(function (p) { return p[1] === f && unlocked(p[3]); }); }
+function itemUnlocked(k) {
+  var t = k[0], v = k.slice(2);
+  if (t === 's') return STK[v] && unlocked(STK[v].need);
+  var L = t === 'p' ? PAT : FIN; for (var i = 0; i < L.length; i++) if (L[i][0] === v) return unlocked(L[i][2]); return false;
+}
+function itemName(k) {
+  var t = k[0], v = k.slice(2);
+  if (t === 's') return (STK[v].n) + ' 스티커';
+  var L = t === 'p' ? PAT : FIN; for (var i = 0; i < L.length; i++) if (L[i][0] === v) return L[i][1] + (t === 'p' ? ' 무늬' : ' 마감');
+  return v;
+}
+function makeOrder(g) {
+  var fam = famUnlocked(g.fav) ? g.fav : rnd(Object.keys(FAM).filter(famUnlocked));
+  if (Math.random() < 0.25) fam = rnd(Object.keys(FAM).filter(famUnlocked));
+  var pool = g.likes.filter(itemUnlocked), want = [];
+  if (pool.length) want.push(rnd(pool));
+  if (DB.served >= 2 && pool.length > 1 && Math.random() < 0.5) { var b = rnd(pool.filter(function (x) { return x !== want[0]; })); if (b) want.push(b); }
+  var shapes = SHAPES.filter(function (s) { return unlocked(s[2]) && s[0] !== 'round'; });
+  var shape = DB.served >= 1 && Math.random() < 0.35 ? rnd(shapes)[0] : null;
+  return { fam: fam, want: want, shape: shape };
+}
+function orderText(o, g) {
+  var parts = [FAM_EMO[o.fam] + ' ' + FAM[o.fam] + ' 손톱'];
+  o.want.forEach(function (w) { parts.push(itemName(w)); });
+  if (o.shape) SHAPES.forEach(function (s) { if (s[0] === o.shape) parts.push(s[1] + ' 모양'); });
+  return rnd(g.hi) + '<br><b style="color:#E85A92">' + parts.join(' + ') + '</b> 부탁해요!';
+}
+function checks() {
+  var n = S.hand.nails, o = S.order, list = [];
+  var painted = n.filter(function (x) { return x.base; }).length;
+  list.push({ t: '다섯 손톱 칠하기 ' + painted + '/5', ok: painted === 5 });
+  if (!o) return list;
+  list.push({ t: FAM_EMO[o.fam] + ' ' + FAM[o.fam], ok: n.some(function (x) { return x.base && famOf(x.base.c) === o.fam; }) });
+  o.want.forEach(function (w) {
+    var t = w[0], v = w.slice(2), ok = n.some(function (x) {
+      if (t === 's') return (x.art || []).some(function (a) { return a.t === 'sticker' && a.s === v; });
+      if (t === 'p') return x.pat && x.pat.t === v;
+      return x.base && x.base.f === v; });
+    list.push({ t: itemName(w), ok: ok });
+  });
+  if (o.shape) SHAPES.forEach(function (s) { if (s[0] === o.shape) list.push({ t: s[1] + ' 모양', ok: S.hand.shape === o.shape }); });
+  return list;
+}
+function updChips() { $('chips').innerHTML = checks().map(function (c) { return '<span class="chip' + (c.ok ? ' ok' : '') + '">' + c.t + '</span>'; }).join(''); }
+
+// ================= 손님 오기 =================
+var lastG = null;
+function newGuest(free, keep) {
+  var pool = GUESTS.filter(function (g) { return g.id !== lastG; });
+  var g = keep || rnd(pool); lastG = g.id;
+  S.g = g; S.free = !!free; S.order = free ? null : makeOrder(g); S.hand = blankHand(); S.sel = 1; hist = []; setZoom(false);
+  showGuest('normal', true);
+  $('say').innerHTML = free ? '오늘은 마음대로 해 주세요! 어떤 손톱이 될지 두근두근 💓' : orderText(S.order, g);
+  $('freeG').textContent = free ? '📋 주문 받기' : '🎨 자유 모드';
+  sfx('door'); changed();
+}
+function showGuest(mood, enter) {
+  var p = $('gPic'); p.innerHTML = guestSVG(S.g, mood); $('gName').textContent = S.g.name;
+  p.classList.remove('in', 'hop'); void p.offsetWidth; if (enter) p.classList.add('in'); else if (mood !== 'normal') p.classList.add('hop');
+}
+$('nextG').onclick = function () { newGuest(S.free); };
+$('freeG').onclick = function () { newGuest(!S.free, S.g); };
+
+// ================= 캔버스 · 화면 =================
+var cv = $('cv'), ctx = cv.getContext('2d'), stage = $('stage'), CW = 300, CH = 300, PR = DPR, dirty = true;
+function resize() {
+  var r = stage.getBoundingClientRect(); CW = Math.max(50, r.width); CH = Math.max(50, r.height);
+  PR = DPR; if (CW * CH * PR * PR > MAXPX) PR = Math.sqrt(MAXPX / (CW * CH));
+  cv.width = Math.round(CW * PR); cv.height = Math.round(CH * PR); dirty = true;
+}
+if (window.ResizeObserver) new ResizeObserver(resize).observe(stage); else addEventListener('resize', resize);
+// 손 전체 보기 배치
+function handFit() { var k = Math.min(CW / HW, CH / HH) * 0.96; return { k: k, ox: (CW - HW * k) / 2 + 6 * k, oy: (CH - HH * k) / 2 + HH * k * 0.02 }; }
+// 크게 보기: 손톱 하나 배치
+function zoomFit() { var nh = Math.min(CH * 0.58, CW * 0.56 * NR), nw = nh / NR; return { nw: nw, nh: nh, x: (CW - nw) / 2, y: Math.max(64, CH * 0.2) }; }
+var live = null, raf = 0, selT = 0;
+function frame(t) {
+  raf = requestAnimationFrame(frame);
+  if (!S.zoom && t - selT > 60) { selT = t; dirty = true; }   // 고른 손톱 테두리가 살짝 움직여요 (초당 16번만)
+  if (!dirty || !S.g) return; dirty = false;
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
+  if (!S.zoom) { var f = handFit(); ctx.setTransform(PR * f.k, 0, 0, PR * f.k, PR * f.ox, PR * f.oy); drawHand(ctx, S.hand, S.g, { sel: S.sel, t: t }); }
+  else drawZoom();
+}
+function drawZoom() {
+  var z = zoomFit(), g = S.g, fw = z.nw / 0.74;
+  ctx.setTransform(PR, 0, 0, PR, 0, 0); ctx.lineJoin = 'round';
+  // 손가락
+  var fx = CW / 2 - fw / 2, top = z.y - fw * 0.12;
+  ctx.beginPath(); ctx.moveTo(fx, CH + 10); ctx.lineTo(fx, top + fw / 2); ctx.arc(CW / 2, top + fw / 2, fw / 2, Math.PI, 0); ctx.lineTo(fx + fw, CH + 10);
+  ctx.fillStyle = g.skin; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 5; ctx.stroke();
+  ctx.strokeStyle = darken(g.skin, 0.18); ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(fx + fw * 0.3, z.y + z.nh + fw * 0.45); ctx.lineTo(fx + fw * 0.7, z.y + z.nh + fw * 0.45); ctx.stroke();
+  ctx.save(); ctx.translate(z.x, z.y); renderNail(ctx, S.hand.nails[S.sel], z.nw, z.nh, S.hand.shape, S.sel + 1);
+  if (live) { ctx.save(); nailPath(ctx, z.nw, z.nh, S.hand.shape); ctx.clip(); drawArt(ctx, live, z.nw, z.nh, Math.max(1.2, z.nw * 0.035)); ctx.restore(); }
+  ctx.restore();
+}
+function setZoom(on) {
+  S.zoom = !!on; stage.classList.toggle('zoom', S.zoom); $('nailName').textContent = NAILN[S.sel] + ' 손톱'; dirty = true; hint();
+}
+function hint() {
+  var h = S.zoom ? ({ brush: '손톱 위에 손가락으로 그려요 🖌️', dot: '톡톡 눌러서 점을 찍어요', erase: '지우고 싶은 그림을 문질러요', sticker: '붙이고 싶은 곳을 눌러요 ✨' }[S.tab === 'sticker' ? 'sticker' : S.tool] || '아래 도구로 꾸며요')
+    : '손톱을 눌러 골라요 · 한 번 더 누르면 크게 봐요';
+  $('hint').textContent = h;
+}
+$('zBack').onclick = function () { setZoom(false); sfx('tick'); };
+$('zPrev').onclick = function () { S.sel = (S.sel + 4) % 5; setZoom(true); sfx('tick'); };
+$('zNext').onclick = function () { S.sel = (S.sel + 1) % 5; setZoom(true); sfx('tick'); };
+
+// ================= 누르기 · 그리기 =================
+function pt(e) { var r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+function hitNail(p) {
+  var f = handFit(), hx = (p.x - f.ox) / f.k, hy = (p.y - f.oy) / f.k, best = -1, bd = 1e9;
+  GEO.forEach(function (g, i) {
+    var dx = hx - g.cx, dy = hy - g.cy, c = Math.cos(-g.a), s = Math.sin(-g.a), lx = dx * c - dy * s, ly = dx * s + dy * c;
+    if (Math.abs(lx) < g.w * 0.75 && ly > -g.nh * 0.75 && ly < g.nh * 1.6) { var d = lx * lx + ly * ly; if (d < bd) { bd = d; best = i; } }
+  });
+  return best;
+}
+function toNail(p) { var z = zoomFit(); return { x: (p.x - z.x) / z.nw, y: (p.y - z.y) / z.nh }; }
+var inNail = function (q) { return q.x > -0.05 && q.x < 1.05 && q.y > -0.05 && q.y < 1.02; };
+var drag = null, lastTap = { i: -1, t: 0 };
+cv.addEventListener('pointerdown', function (e) {
+  e.preventDefault(); ac(); try { cv.setPointerCapture(e.pointerId); } catch (er) {}
+  var p = pt(e);
+  if (!S.zoom) {
+    var i = hitNail(p); if (i < 0) return;
+    if (i === S.sel && Date.now() - lastTap.t < 2500 && lastTap.i === i) { setZoom(true); sfx('pop'); lastTap.i = -1; return; }
+    S.sel = i; lastTap = { i: i, t: Date.now() }; dirty = true; sfx('tick');
+    if (S.tab === 'draw' || S.tab === 'sticker') { setZoom(true); sfx('pop'); }
+    return;
+  }
+  var q = toNail(p); if (!inNail(q)) return;
+  var n = S.hand.nails[S.sel];
+  if (S.tab === 'sticker') {
+    if (!unlocked(STK[S.stk].need)) return;
+    if (n.art.length >= 80) { toast('이 손톱은 꽉 찼어요! 다른 손톱도 꾸며 봐요'); return; }
+    push(); n.art.push({ t: 'sticker', s: S.stk, c: STK[S.stk].tint ? S.art : STK[S.stk].c, x: r3(q.x), y: r3(q.y), r: [0.14, 0.2, 0.28][S.size], a: r3((Math.random() - 0.5) * 0.6) });
+    sfx('sparkle'); changed(); return;
+  }
+  if (S.tool === 'dot') { push(); n.art.push({ t: 'dot', c: S.art, x: r3(q.x), y: r3(q.y), r: [0.05, 0.08, 0.12][S.size] }); sfx('pop'); changed(); return; }
+  if (S.tool === 'erase') { push(); drag = { erase: 1, hit: eraseAt(q) }; return; }
+  if (n.art.length >= 80) { toast('이 손톱은 꽉 찼어요! 다른 손톱도 꾸며 봐요'); return; }
+  live = { t: 'line', c: S.art, w: [0.05, 0.09, 0.15][S.size], p: [r3(q.x), r3(q.y)] }; drag = { line: 1 }; dirty = true;
+}, { passive: false });
+cv.addEventListener('pointermove', function (e) {
+  if (!drag) return; e.preventDefault();
+  var q = toNail(pt(e));
+  if (drag.erase) { if (eraseAt(q)) drag.hit = true; return; }
+  if (live) { var p = live.p, lx = p[p.length - 2], ly = p[p.length - 1], dx = q.x - lx, dy = (q.y - ly) / NR;
+    if (dx * dx + dy * dy > 0.00012 && p.length < 400) { p.push(r3(q.x), r3(q.y)); dirty = true; if (p.length % 16 === 0) sfx('tick'); } }
+}, { passive: false });
+function endDrag() {
+  if (!drag) return;
+  if (drag.erase) { if (drag.hit) { sfx('erase'); changed(); } else hist.pop(); }
+  else if (live) { push(); var n = S.hand.nails[S.sel]; if (live.p.length <= 2) n.art.push({ t: 'dot', c: live.c, x: live.p[0], y: live.p[1], r: live.w / 2 }); else n.art.push(live); live = null; sfx('paint'); changed(); }
+  drag = null;
+}
+cv.addEventListener('pointerup', endDrag); cv.addEventListener('pointercancel', endDrag); cv.addEventListener('lostpointercapture', endDrag);
+function r3(v) { return Math.round(v * 1000) / 1000; }
+function eraseAt(q) {
+  var n = S.hand.nails[S.sel], hit = false;
+  for (var i = n.art.length - 1; i >= 0; i--) {
+    var a = n.art[i], d;
+    if (a.t === 'line') { for (var k = 0; k < a.p.length; k += 2) { var dx = a.p[k] - q.x, dy = (a.p[k + 1] - q.y) / NR; if (dx * dx + dy * dy < Math.pow(a.w / 2 + 0.06, 2)) { d = 1; break; } } }
+    else { var ex = a.x - q.x, ey = (a.y - q.y) / NR; d = ex * ex + ey * ey < Math.pow((a.r || 0.1) + 0.05, 2); }
+    if (d) { n.art.splice(i, 1); hit = true; dirty = true; }
+  }
+  return hit;
+}
+
+// ================= 도구 판 =================
+var TABS = [['color', '💅', '색칠'], ['pat', '✨', '무늬'], ['draw', '🖌️', '그리기'], ['sticker', '💎', '스티커'], ['shape', '💖', '모양']];
+$('tabs').innerHTML = TABS.map(function (t) { return '<button data-t="' + t[0] + '"><b>' + t[1] + '</b>' + t[2] + '</button>'; }).join('');
+$('tabs').onclick = function (e) { var b = e.target.closest('button'); if (!b) return; S.tab = b.dataset.t; sfx('tick'); pane(); if ((S.tab === 'draw' || S.tab === 'sticker') && !S.zoom) setZoom(true); hint(); };
+function lockTxt(need) { return '손님 ' + (need - DB.served) + '명 더 받으면 열려요!'; }
+function swatches(cur, attr) {
+  return '<div class="grid">' + PAL.map(function (p) { var lk = !unlocked(p[3]);
+    return '<button class="sw' + (p[0] === cur ? ' on' : '') + (lk ? ' lock' : '') + '" style="background:' + p[0] + '" data-' + attr + '="' + p[0] + '"' + (lk ? ' data-need="' + p[3] + '"' : '') + ' aria-label="' + p[2] + '"></button>'; }).join('') + '</div>';
+}
+function pane() {
+  [].forEach.call($('tabs').children, function (b) { b.classList.toggle('on', b.dataset.t === S.tab); });
+  var h = '', P = $('pane');
+  if (S.tab === 'color') {
+    h += '<div class="sec">💅 바탕색</div>' + swatches(S.color, 'c');
+    h += '<div class="sec">✨ 마감</div><div class="wide">' + FIN.map(function (f) { var lk = !unlocked(f[2]); return '<button class="' + (S.fin === f[0] ? 'on' : '') + (lk ? ' lock' : '') + '" style="position:relative" data-f="' + f[0] + '"' + (lk ? ' data-need="' + f[2] + '"' : '') + '>' + f[1] + '</button>'; }).join('') + '</div>';
+    h += '<button class="toggle' + (S.all ? ' on' : '') + '" data-all="1">🖐️ 다섯 손톱 한 번에: ' + (S.all ? '켜짐' : '꺼짐') + '</button>';
+  } else if (S.tab === 'pat') {
+    h += '<div class="sec">✨ 무늬 (색은 아래에서)</div><div class="grid">' + PAT.map(function (p) { var lk = !unlocked(p[2]); return '<button class="opt' + (curPat() === p[0] ? ' on' : '') + (lk ? ' lock' : '') + '" data-p="' + p[0] + '"' + (lk ? ' data-need="' + p[2] + '"' : '') + '><canvas data-prev="pat:' + p[0] + '"></canvas><span class="nm">' + p[1] + '</span></button>'; }).join('') + '</div>';
+    h += '<div class="sec">🎨 무늬 색</div>' + swatches(S.art, 'a');
+    h += '<button class="toggle' + (S.all ? ' on' : '') + '" data-all="1">🖐️ 다섯 손톱 한 번에: ' + (S.all ? '켜짐' : '꺼짐') + '</button>';
+  } else if (S.tab === 'draw') {
+    h += '<div class="wide">' + [['brush', '🖌️ 붓'], ['dot', '⚪ 점'], ['erase', '🧽 지우개']].map(function (t) { return '<button class="' + (S.tool === t[0] ? 'on' : '') + '" data-tool="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>';
+    h += '<div class="wide">' + SIZES.map(function (s, i) { return '<button class="' + (S.size === i ? 'on' : '') + '" data-size="' + i + '">' + ['•', '●', '⬤'][i] + ' ' + s + '</button>'; }).join('') + '</div>';
+    h += '<div class="sec">🎨 그림 색</div>' + swatches(S.art, 'a');
+  } else if (S.tab === 'sticker') {
+    h += '<div class="grid">' + STK_KEYS.map(function (k) { var d = STK[k], lk = !unlocked(d.need); return '<button class="opt' + (S.stk === k ? ' on' : '') + (lk ? ' lock' : '') + '" data-s="' + k + '"' + (lk ? ' data-need="' + d.need + '"' : '') + '><canvas data-prev="stk:' + k + '"></canvas><span class="nm">' + d.n + '</span></button>'; }).join('') + '</div>';
+    h += '<div class="wide">' + SIZES.map(function (s, i) { return '<button class="' + (S.size === i ? 'on' : '') + '" data-size="' + i + '">' + ['작게', '보통', '크게'][i] + '</button>'; }).join('') + '</div>';
+    h += '<div class="sec">🎨 색 (하트·별·꽃·보석·나비·반짝이)</div>' + swatches(S.art, 'a');
+  } else if (S.tab === 'shape') {
+    h += '<div class="sec">💖 손톱 모양 (다섯 손톱 모두)</div><div class="grid" style="grid-template-columns:repeat(4,1fr)">' + SHAPES.map(function (s) { var lk = !unlocked(s[2]); return '<button class="opt' + (S.hand.shape === s[0] ? ' on' : '') + (lk ? ' lock' : '') + '" data-shape="' + s[0] + '"' + (lk ? ' data-need="' + s[2] + '"' : '') + '><canvas data-prev="shape:' + s[0] + '"></canvas><span class="nm">' + s[1] + '</span></button>'; }).join('') + '</div>';
+    h += '<div class="sec" style="margin-top:10px">💡 손님 주문을 잘 보고 꾸며 봐요. 주문에 없는 것도 마음껏 해도 돼요!</div>';
+  }
+  P.innerHTML = h; previews();
+}
+function curPat() { var p = S.hand.nails[S.sel].pat; return p ? p.t : 'none'; }
+// 도구 미리보기 그림 (작은 캔버스, 한 번만)
+function previews() {
+  [].forEach.call($('pane').querySelectorAll('canvas[data-prev]'), function (c) {
+    var r = c.getBoundingClientRect(), sz = Math.max(30, Math.round((r.width || 48) * Math.min(DPR, 2))); c.width = sz; c.height = sz;
+    var x = c.getContext('2d'), kv = c.dataset.prev.split(':');
+    if (kv[0] === 'stk') { drawSticker(x, kv[1], sz / 2, sz / 2, sz * 0.72, STK[kv[1]].tint ? S.art : STK[kv[1]].c, 0, sz / 40); return; }
+    var nh = sz * 0.82, nw = nh / NR; x.translate((sz - nw) / 2, (sz - nh) / 2);
+    if (kv[0] === 'pat') renderNail(x, { base: { c: S.hand.nails[S.sel].base ? S.hand.nails[S.sel].base.c : '#FFE3EE', f: 'gloss' }, pat: kv[1] === 'none' ? null : { t: kv[1], c: S.art === '#FFFFFF' && !S.hand.nails[S.sel].base ? '#FF5C93' : S.art }, art: [] }, nw, nh, S.hand.shape, 3, 1);
+    else renderNail(x, { base: { c: '#FF9EC4', f: 'gloss' }, pat: null, art: [] }, nw, nh, kv[1], 3, 1);
+  });
+}
+function applyNails(fn) { push(); var L = S.all ? [0, 1, 2, 3, 4] : [S.sel]; L.forEach(function (i) { fn(S.hand.nails[i], i); }); changed(); }
+$('pane').onclick = function (e) {
+  var b = e.target.closest('button'); if (!b) return; var d = b.dataset;
+  if (d.need) { toast('🔒 ' + lockTxt(+d.need)); sfx('erase'); return; }
+  if (d.all) { S.all = !S.all; sfx('tick'); pane(); return; }
+  if (d.c) {
+    S.color = d.c; var first = S.hand.nails.every(function (n) { return !n.base; });
+    if (first && !S.all) { push(); S.hand.nails.forEach(function (n) { n.base = { c: d.c, f: S.fin }; }); changed(); toast('💅 다섯 손톱을 모두 칠했어요! 손톱을 하나 골라서 다른 색도 칠해 봐요'); }
+    else applyNails(function (n) { n.base = { c: d.c, f: S.fin }; });
+    sfx('paint'); pane(); return;
+  }
+  if (d.f) { S.fin = d.f; applyNails(function (n) { if (n.base) n.base.f = d.f; else n.base = { c: S.color, f: d.f }; }); sfx(d.f === 'glitter' || d.f === 'chrome' ? 'sparkle' : 'paint'); pane(); return; }
+  if (d.p) { var pc = S.art; applyNails(function (n) { n.pat = d.p === 'none' ? null : { t: d.p, c: pc }; }); sfx('sparkle'); pane(); return; }
+  if (d.a) { S.art = d.a; sfx('tick'); if (S.tab === 'pat' && S.hand.nails[S.sel].pat) applyNails(function (n) { if (n.pat) n.pat.c = d.a; }); pane(); return; }
+  if (d.tool) { S.tool = d.tool; sfx('tick'); pane(); hint(); if (!S.zoom) setZoom(true); return; }
+  if (d.size) { S.size = +d.size; sfx('tick'); pane(); return; }
+  if (d.s) { S.stk = d.s; sfx('tick'); pane(); if (!S.zoom) setZoom(true); return; }
+  if (d.shape) { push(); S.hand.shape = d.shape; changed(); sfx('pop'); pane(); return; }
+};
+// 아래 버튼
+$('undo').onclick = function () { if (!hist.length) { toast('되돌릴 게 없어요'); return; } S.hand = JSON.parse(hist.pop()); sfx('erase'); changed(); pane(); };
+$('wipe').onclick = function () { var n = S.hand.nails[S.sel]; if (!n.base && !n.pat && !n.art.length) { toast('이미 깨끗해요'); return; } push(); S.hand.nails[S.sel] = emptyNail(); sfx('erase'); changed(); pane(); toast('🧽 ' + NAILN[S.sel] + ' 손톱을 지웠어요 (↩️로 되돌릴 수 있어요)'); };
+$('copy').onclick = function () { push(); var src = JSON.stringify(S.hand.nails[S.sel]); S.hand.nails = S.hand.nails.map(function (n, i) { return i === S.sel ? n : JSON.parse(src); }); sfx('sparkle'); changed(); toast('🖐️ ' + NAILN[S.sel] + ' 손톱처럼 다섯 손톱을 똑같이 했어요'); };
+
+// ================= 완성 =================
+var busy = false;
+$('finish').onclick = function () {
+  if (busy) return;
+  var any = S.hand.nails.some(function (n) { return n.base || n.pat || n.art.length; });
+  if (!any) { toast('손톱을 하나라도 꾸며 볼까요? 💅'); return; }
+  busy = true; setZoom(false); sfx('hum');
+  var dry = $('dry'), bar = dry.querySelector('i'), t0 = performance.now(), D = 2200;
+  dry.classList.add('on'); $('dryTxt').textContent = 'LED 램프로 말리는 중…';
+  (function step(t) { var k = Math.min(1, (t - t0) / D); bar.style.width = (k * 100) + '%'; if (k < 0.5) $('dryTxt').textContent = 'LED 램프로 말리는 중… ✨'; else $('dryTxt').textContent = '거의 다 말랐어요! 💜';
+    if (k < 1) requestAnimationFrame(step); else { dry.classList.remove('on'); bar.style.width = 0; reveal(); } })(t0);
+};
+function score() {
+  var c = checks(), art = S.hand.nails.reduce(function (s, n) { return s + n.art.length + (n.pat ? 1 : 0); }, 0);
+  if (S.free) return { st: art >= 3 || c[0].ok ? 3 : 2, effort: art >= 10 };
+  var painted = c[0].ok, color = c[1].ok, wants = c.slice(2).every(function (x) { return x.ok; });
+  var st = 1 + (painted && color ? 1 : 0) + (wants ? 1 : 0);
+  if (st < 3 && art >= 10) st++;   // 정성 가득이면 한 개 더 (절대 실패 없음)
+  return { st: Math.min(3, st), effort: art >= 10 };
+}
+function reveal() {
+  var sc = score(), g = S.g, before = DB.served;
+  var say = sc.st === 3 ? g.wow : sc.st === 2 ? rnd(['예쁘다! 정말 고마워요 ✨', '마음에 쏙 들어요! 또 올게요 💕']) : rnd(['히히, 새로운 느낌이다! 다음엔 주문도 같이 해 봐요', '귀여워요! 다음에 또 부탁해요 😊']);
+  if (sc.effort) say += '<br><small>정성이 가득 느껴져요! 💖</small>';
+  DB.served++;
+  var work = { id: Date.now().toString(36), g: g.id, sh: S.hand.shape, nails: S.hand.nails, st: sc.st, t: Date.now(), free: S.free ? 1 : 0 };
+  DB.works.push(work); if (DB.works.length > 30) DB.works.splice(0, DB.works.length - 30);
+  delete DB.draft; save(true); servedTxt();
+  showGuest(sc.st === 3 ? 'wow' : 'happy');
+  $('doneTitle').textContent = sc.st === 3 ? '완벽해요! 🎉' : sc.st === 2 ? '아주 좋아요! ✨' : '완성! 💅';
+  $('doneG').innerHTML = guestSVG(g, sc.st === 3 ? 'wow' : 'happy');
+  $('doneSay').innerHTML = '<b>' + g.name + '</b>: ' + say;
+  $('stars').innerHTML = '';
+  $('done').classList.add('on');
+  handThumb($('doneHand'), { shape: work.sh, nails: work.nails }, g, $('doneHand').clientWidth || 260);
+  for (var i = 0; i < 3; i++) (function (i) { setTimeout(function () { var s = document.createElement('span'); s.textContent = i < sc.st ? '⭐' : '☆'; s.style.opacity = i < sc.st ? 1 : 0.35; $('stars').appendChild(s); if (i < sc.st) sfx('star', i); }, 350 + i * 300); })(i);
+  setTimeout(function () { sfx('win'); $('flash').classList.remove('go'); void $('flash').offsetWidth; $('flash').classList.add('go'); toast('📸 찰칵! 갤러리에 저장했어요'); }, 1400);
+  busy = false;
+  var news = newUnlocks(before, DB.served); if (news.length) setTimeout(function () { $('unlockList').innerHTML = news.join('<br>'); $('unlock').classList.add('on'); sfx('sparkle'); }, 2400);
+}
+function newUnlocks(a, b) {
+  var L = [];
+  PAL.forEach(function (p) { if (p[3] > a && p[3] <= b) L.push('🎨 ' + p[2] + ' 색'); });
+  FIN.forEach(function (f) { if (f[2] > a && f[2] <= b) L.push('✨ ' + f[1] + ' 마감'); });
+  PAT.forEach(function (p) { if (p[2] > a && p[2] <= b) L.push('🌀 ' + p[1] + ' 무늬'); });
+  STK_KEYS.forEach(function (k) { if (STK[k].need > a && STK[k].need <= b) L.push('💎 ' + STK[k].n + ' 스티커'); });
+  SHAPES.forEach(function (s) { if (s[2] > a && s[2] <= b) L.push('💖 ' + s[1] + ' 모양'); });
+  return L;
+}
+$('unlockOk').onclick = function () { $('unlock').classList.remove('on'); sfx('tick'); };
+$('dNext').onclick = function () { $('done').classList.remove('on'); newGuest(S.free); pane(); };
+$('dGal').onclick = function () { $('done').classList.remove('on'); newGuest(S.free); pane(); openGal(); };
+$('dOut').onclick = function () { $('done').classList.remove('on'); newGuest(S.free); close(); };
+function servedTxt() { $('served').textContent = '💖 손님 ' + DB.served + '명'; }
+
+// ================= 갤러리 =================
+var galOnly = qs.gallery === '1';
+function openGal() {
+  var g = $('galGrid'), W = DB.works.slice().reverse();
+  $('galN').textContent = W.length ? '(' + W.length + ')' : '';
+  g.innerHTML = W.length ? W.map(function (w, i) { var gu = GMAP[w.g] || GUESTS[0], d = new Date(w.t);
+    return '<button class="gw" data-i="' + (W.length - 1 - i) + '"><canvas></canvas><div>' + gu.name + ' <span class="s">' + '⭐'.repeat(w.st || 1) + '</span></div><div style="font-size:11px;opacity:.7">' + (d.getMonth() + 1) + '월 ' + d.getDate() + '일' + (w.free ? ' · 자유' : '') + '</div></button>'; }).join('')
+    : '<div id="galEmpty">아직 작품이 없어요!<br>네일 테이블에서 손님 손톱을 꾸며 봐요 💅</div>';
+  $('gal').classList.add('on');
+  // 작은 손 그림은 한 프레임에 몇 개씩 나눠 그려요 (오래된 기기에서도 부드럽게)
+  var cs = [].slice.call(g.querySelectorAll('.gw')), k = 0;
+  (function batch() { var n = 0; while (k < cs.length && n < 4) { var b = cs[k++], w = DB.works[+b.dataset.i]; handThumb(b.querySelector('canvas'), { shape: w.sh, nails: w.nails }, GMAP[w.g] || GUESTS[0], b.clientWidth || 130); n++; } if (k < cs.length) requestAnimationFrame(batch); })();
+  sfx('pop');
+}
+var bigI = -1, delArm = 0;
+$('galGrid').onclick = function (e) { var b = e.target.closest('.gw'); if (!b) return; bigI = +b.dataset.i; var w = DB.works[bigI], gu = GMAP[w.g] || GUESTS[0];
+  $('gbTitle').textContent = gu.name + '의 손톱 ' + '⭐'.repeat(w.st || 1); $('gbInfo').textContent = new Date(w.t).toLocaleDateString('ko-KR') + (w.free ? ' · 자유 모드' : '');
+  $('galBig').classList.add('on'); delArm = 0; $('gbDel').textContent = '🗑️ 지우기';
+  handThumb($('gbCv'), { shape: w.sh, nails: w.nails }, gu, Math.min(360, innerWidth * 0.8)); sfx('tick'); };
+$('gbDel').onclick = function () { if (!delArm) { delArm = 1; this.textContent = '한 번 더 누르면 지워져요'; sfx('erase'); return; } DB.works.splice(bigI, 1); save(true); $('galBig').classList.remove('on'); openGal(); };
+$('gbClose').onclick = function () { $('galBig').classList.remove('on'); sfx('tick'); };
+$('galClose').onclick = function () { $('gal').classList.remove('on'); sfx('tick'); if (galOnly) close(); };
+$('galBtn').onclick = openGal;
+
+// ================= 나가기 · 알림 =================
+function close() { save(true); try { if (parent && parent !== window) { parent.postMessage({ nail: 'close' }, '*'); return; } } catch (e) {} location.href = 'index.html'; }
+$('back').onclick = close;
+var tT = 0; function toast(m) { var t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tT); tT = setTimeout(function () { t.classList.remove('on'); }, 2200); }
+addEventListener('keydown', function (e) { if (e.key === 'Escape') { if ($('galBig').classList.contains('on')) $('galBig').classList.remove('on'); else if ($('gal').classList.contains('on')) $('galClose').onclick(); else if (S.zoom) setZoom(false); else close(); } if ((e.ctrlKey || e.metaKey) && e.key === 'z') $('undo').onclick(); });
+document.addEventListener('visibilitychange', function () { if (document.hidden) { save(true); cancelAnimationFrame(raf); raf = 0; } else if (!raf) raf = requestAnimationFrame(frame); });
+document.addEventListener('gesturestart', function (e) { e.preventDefault(); });   // iOS 두 손가락 확대 막기
+
+// ================= 시작 =================
+servedTxt(); resize();
+var dr = DB.draft;
+if (dr && GMAP[dr.g] && dr.hand && Array.isArray(dr.hand.nails) && dr.hand.nails.length === 5) {
+  S.g = GMAP[dr.g]; lastG = dr.g; S.free = !!dr.free; S.order = dr.order || null; S.hand = dr.hand;
+  showGuest('normal', true); $('say').innerHTML = S.free ? '아까 하던 거 계속해 주세요! 💓' : '아까 하던 거 계속 부탁해요!<br>' + orderText(S.order, S.g).split('<br>')[1];
+  $('freeG').textContent = S.free ? '📋 주문 받기' : '🎨 자유 모드'; updChips();
+} else newGuest(false);
+pane(); hint();
+raf = requestAnimationFrame(frame);
+if (galOnly) openGal();
+})();
+</script>
+</body>
+</html>

@@ -83,6 +83,12 @@ body{background:var(--bg);color:var(--ink);font-family:var(--font);background-im
 #roomFrame{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}
 .room.snow{z-index:3;background:#dfeefa}
 #snowFrame{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}
+.room.nail{z-index:3;background:#fff4f8}
+#nailFrame{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}
+.qbtn{position:absolute;left:12px;bottom:14px;width:44px;height:44px;font-size:22px;line-height:1;background:#fff;opacity:.85;overflow:visible}
+.qbtn::before{content:"⚙"}
+.qbtn::after{content:attr(data-l);position:absolute;left:52px;top:50%;transform:translateY(-50%);background:#fff;border:3px solid var(--ink);border-radius:999px;padding:4px 12px;font-size:17px;white-space:nowrap;opacity:0;transition:opacity .2s;pointer-events:none}
+.qbtn.show::after{opacity:1}
 #snowExit{position:absolute;left:8px;top:50%;transform:translateY(-50%);z-index:1;width:44px;height:44px;border-radius:50%;border:3px solid var(--ink);background:#fff;font-size:24px;line-height:1;padding:0;cursor:pointer;opacity:.9}
 @media (max-height:500px),(orientation:portrait) and (max-width:500px){.rbtn,.jump{width:48px;height:48px}#vname{font-size:19px}}
 </style>
@@ -96,10 +102,27 @@ body{background:var(--bg);color:var(--ink);font-family:var(--font);background-im
     <div id="jumps"></div>
     <div class="plate" id="plate"><span id="vname"></span><input id="vinput" maxlength="10" aria-label="마을 이름"><button id="vedit" type="button" aria-label="이름 바꾸기"></button></div>
     <div class="room" id="room"></div>
+    <button class="rbtn qbtn" id="qBtn" type="button" aria-label="화질"></button>
+    <div class="room nail" id="nail"></div>
     <div class="room snow" id="snow"><button type="button" id="snowExit" title="작은 지구로" aria-label="작은 지구로">🌍</button></div>
   </div>
   <div class="nameBox" id="nameBox"><div><input id="nameIn" maxlength="6" placeholder="이름" aria-label="새 친구 이름"><button id="nameOk" type="button" aria-label="이름 정하기"></button></div></div>
 </div>
+<script>// ---------- 화질 단계 (2026-12): 기기 성능에 맞춰 그림 크기·메모리 한도·효과를 정해요 ----------
+// high 높음 · mid 보통 · low 낮음. 처음엔 기기 정보로 자동으로 고르고, 작은 지구가 버벅이면 한 단계 내려요.
+// 작은 지구 왼쪽 위 ⚙ 버튼으로 직접 바꿀 수도 있어요(저장: v3q).
+window.V3Q=(()=>{
+  const P={high:{dpr:2,paint:12e6,room:520,snap:640,fx:1,nail:2},mid:{dpr:1.5,paint:7e6,room:420,snap:520,fx:.6,nail:1.5},low:{dpr:1,paint:4e6,room:320,snap:420,fx:.3,nail:1}};
+  const ua=navigator.userAgent||'',ios=/iP(hone|ad|od)/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1),iv=+((ua.match(/OS (\d+)_/)||[])[1]||0);
+  const mem=navigator.deviceMemory||0,cores=navigator.hardwareConcurrency||0;
+  const guess=(mem&&mem<=2)||(cores&&cores<=2)||(ios&&iv&&iv<14)?'low':(mem&&mem<=4)||(cores&&cores<=4)||(ios&&iv&&iv<16)?'mid':'high';
+  let saved='';try{saved=localStorage.getItem('v3q')||'';}catch(e){}
+  const Q={auto:!P[saved],guess,level:P[saved]?saved:guess,levels:['high','mid','low'],names:{high:'높음',mid:'보통',low:'낮음'},
+    set(l,auto){if(!P[l])return;Object.assign(Q,P[l]);Q.level=l;Q.auto=!!auto;try{if(auto)localStorage.removeItem('v3q');else localStorage.setItem('v3q',l);}catch(e){}
+      try{dispatchEvent(new Event('v3q'));}catch(e){}}};
+  Object.assign(Q,P[Q.level]);return Q;
+})();
+</script>
 <script>// 버전3: PNG 그림의 피부색·머리색만 바꿔 칠하기 (그림은 그대로, SVG 그림 없음)
 // 원리: 각 픽셀이 "기준색 × 밝기"에 가까우면 그 칸으로 보고, 새 색 × 같은 밝기로 바꾼다.
 //       그래서 외곽선 옆 흐린 가장자리·진한 부분도 자연스럽게 따라 바뀐다.
@@ -206,13 +229,16 @@ const LAYERS=[
   {k:'face',head:1,get:s=>PARTS.face[s.face]},
   {k:'marks',head:1,get:s=>s.marks!=='none'&&PARTS.marks[s.marks]},
   {k:'eyes',head:1,get:s=>PARTS.eyes[s.eyes]},
+  {k:'liner',head:1,get:s=>mk(s)&&mk(s).liner,draw:drawLiner},        // 메이크업: 아이라인 (코드로 그림)
+  {k:'lip',head:1,get:s=>mk(s)&&mk(s).lip,draw:drawLip},               // 메이크업: 입술 테두리 (입 그림 아래)
   {k:'mouth',head:1,get:s=>PARTS.mouth[s.mouth]},
   {k:'brows',head:1,get:s=>s.brows!=='none'&&PARTS.brows[s.brows]},
+  {k:'mkdeco',head:1,get:s=>mk(s)&&mk(s).deco,draw:drawDeco},         // 메이크업: 얼굴 장식 (앞머리 아래)
   {k:'hairFront',head:1,get:s=>s.hair!=='none'&&PARTS.hair[s.hair]&&PARTS.hair[s.hair].front},
   {k:'glasses',head:1,get:s=>s.glasses!=='none'&&PARTS.glasses[s.glasses]},
   {k:'hat',head:1,get:s=>s.hat!=='none'&&PARTS.hat[s.hat]},
 ];
-const FACE=['body','face','marks','eyes','mouth','brows'];
+const FACE=['body','face','marks','eyes','liner','lip','mouth','brows','mkdeco'];
 // 탭 목록. opts: 고르기 칸 목록, none: 첫 칸 "없음", show: 칸·탭 그림에 그릴 층(없으면 전부), crop: 보여 줄 곳
 const TABS=[
   {id:'face',g:'face',type:'part',show:FACE,crop:'head'},
@@ -221,6 +247,7 @@ const TABS=[
   {id:'mouth',g:'face',type:'part',show:FACE,crop:'mouth'},
   {id:'brows',g:'face',type:'part',none:1,show:FACE,crop:'eyes'},
   {id:'marks',g:'face',type:'part',none:1,show:FACE,crop:'cheek'},
+  {id:'makeup',g:'face',type:'part',none:1,opts:()=>Object.keys(MAKEUP),show:FACE,crop:'cheek'},   // 화장 세트 (뷰티살롱 화장대와 같은 목록)
   {id:'hair',g:'hair',type:'part',crop:'bust'},
   {id:'hairc',g:'hair',type:'color',list:HAIRS},
   {id:'streak',g:'hair',type:'part',none:1,opts:()=>['front','one','tips'],crop:'bust'},
@@ -231,7 +258,7 @@ const TABS=[
   {id:'hat',g:'wear',type:'part',none:1,crop:'hat'},
   {id:'glasses',g:'wear',type:'part',none:1,show:[...FACE,'glasses'],crop:'head'},
 ];
-const LABEL={face:'얼굴형',skin:'피부색',eyes:'눈',mouth:'입',brows:'눈썹',marks:'얼굴 무늬',hair:'머리 모양',hairc:'머리색',streak:'브릿지',streakc:'브릿지 색',set:'세트',outfit:'옷',back:'등 장식',hat:'모자',glasses:'안경'};
+const LABEL={face:'얼굴형',skin:'피부색',eyes:'눈',mouth:'입',brows:'눈썹',marks:'얼굴 무늬',makeup:'화장',hair:'머리 모양',hairc:'머리색',streak:'브릿지',streakc:'브릿지 색',set:'세트',outfit:'옷',back:'등 장식',hat:'모자',glasses:'안경'};
 const OY=100;   // 머리 위(모자·날개) 여유 칸 (어른 꾸미기를 빼서 340 → 100, 그리는 칸이 작아져 가벼워요)
 // 머리 기준 자르는 곳(아이 머리 좌표). fit = 몸이 꽉 차게
 const CROP={head:[430,40,400,400],hat:[420,-40,440,440],bust:[370,20,520,520],eyes:[518,200,240,200],mouth:[572,248,130,130],cheek:[500,210,276,240]};
@@ -242,7 +269,7 @@ function crop(name,s){
   const [x,y,w,h]=CROP[name];return [x,y+OY,w,h];
 }
 let SAVED=0,S={body:'kid',face:'basic',skin:SKINS[0],eyes:'basic',mouth:'basic',brows:'none',marks:'blush',hair:'long',hairc:HAIRS[0],streak:'none',streakc:STREAKS[0],
-  outfit:'none',back:'none',hat:'none',glasses:'none',tone:{skin:0,hairc:0,streakc:0}},cur='face';
+  outfit:'none',back:'none',hat:'none',glasses:'none',makeup:'none',tone:{skin:0,hairc:0,streakc:0}},cur='face';
 const DEF=JSON.parse(JSON.stringify(S));   // 처음 모습(새 친구도 여기서 시작)
 try{const v=JSON.parse(localStorage.getItem('v3char')||'null');if(v&&v.body){S={...S,...v,tone:{...S.tone,...(v.tone||{})}};SAVED=1;}}catch(e){}
 // 어른 꾸미기는 뺐어요(2026-12-02): 예전에 어른으로 저장했으면 아이로, 어른 옷은 비슷한 아이 옷으로
@@ -253,20 +280,66 @@ if(S.body!=='kid'){S.body='kid';const o=S.outfit,A={a_dress:'dress',suit:'tux'};
 if(!PARTS.face[S.face])S.face='basic';  // 없어진 얼굴형(예전 저장) → 기본
 const $=i=>document.getElementById(i);
 const CW=PARTS.canvas[0],CH=PARTS.canvas[1]+OY;
-const imgs={};const cache={};
+const imgs={};
 
 function shade(hex,v){const [r,g,b]=Recolor.hex(hex),a=v/100;const f=c=>Math.round(a<0?c*(1+a):c+(255-c)*a);return '#'+[f(r),f(g),f(b)].map(x=>Math.max(0,Math.min(255,x)).toString(16).padStart(2,'0')).join('');}
-// 층을 순서대로 겹친 원본(색 바꾸기 전). 고른 부품 조합마다 한 번만 만들고 기억
-function base(s,show){
-  const ls=LAYERS.filter(l=>!show||show.includes(l.k)).map(l=>[l,l.get(s)]).filter(([,p])=>p);
-  const key=ls.map(([l,p])=>p.file).join('|')+'|'+s.body;if(cache[key])return cache[key];
-  const c=document.createElement('canvas');c.width=CW;c.height=CH;const x=c.getContext('2d');
-  ls.forEach(([l,p])=>x.drawImage(imgs[p.file],p.x,p.y+OY));
-  const data=x.getImageData(0,0,CW,CH);
-  return cache[key]={data,info:Recolor.analyze(data,[PARTS.skinRef,PARTS.hairRef],{tol:20})};
+// ---------- 그리기 (2026-12 최적화) ----------
+// 예전: 고른 부품을 1264×948 한 장에 다 겹친 뒤 픽셀 120만 개를 전부 훑어 색을 바꿨어요. 조합마다 약 11MB를 한도 없이 기억해서
+//       머리를 자주 바꾸면 메모리가 계속 늘었어요(오래된 아이패드에서 멈춤·빈 그림).
+// 지금: ① 부품 그림마다 한 번만 훑어 "어느 칸이 피부·머리인지" 기억(PREP)
+//       ② 그 부품을 지금 색으로 칠한 작은 그림을 기억(PAINT, 픽셀 수 한도 → 넘으면 오래 안 쓴 것부터 지움)
+//       ③ 보여 줄 칸(crop)에 맞춰 부품을 바로 줄여 그려요. 커다란 중간 그림이 없어요.
+const PX=(()=>{   // 픽셀 수 한도가 있는 기억 상자 (오래 안 쓴 것부터 지움)
+  const m=new Map();let used=0;
+  return {get(k){const v=m.get(k);if(v){m.delete(k);m.set(k,v);}return v;},
+    set(k,v,px){m.set(k,v);v._px=px;used+=px;const lim=(window.V3Q||{}).paint||8e6;
+      for(const [kk,vv] of m){if(used<=lim||m.size<=2)break;if(kk===k)continue;m.delete(kk);used-=vv._px;if(vv.cv){vv.cv.width=vv.cv.height=1;}}},
+    trim(){const lim=(window.V3Q||{}).paint||8e6;for(const [kk,vv] of m){if(used<=lim||m.size<=2)break;m.delete(kk);used-=vv._px;if(vv.cv){vv.cv.width=vv.cv.height=1;}}},
+    get used(){return used;},get size(){return m.size;}};
+})();
+const PAINT=PX;
+const PREP={};          // 부품 파일 → {src, sx, sy, w, h, dx, dy, an:{kind,kv}|null, half:{L,R}}
+const scr=document.createElement('canvas');   // 한 번 훑을 때만 쓰는 작업 칸 (다 쓰면 1×1로 줄여 메모리를 돌려줘요)
+const releaseScr=()=>{scr.width=scr.height=1;};
+function prep(file){
+  let p=PREP[file];if(p)return p;
+  const im=imgs[file];if(!im)return null;
+  const W=im.naturalWidth||im.width,H=im.naturalHeight||im.height,svg=/\.svg$/.test(file);
+  scr.width=W;scr.height=H;const x=scr.getContext('2d',{willReadFrequently:true});x.clearRect(0,0,W,H);x.drawImage(im,0,0,W,H);
+  let data;try{data=x.getImageData(0,0,W,H);}catch(e){releaseScr();return PREP[file]={src:im,sx:0,sy:0,w:W,h:H,dx:0,dy:0,an:null,half:null};}
+  // 빈 여백 잘라내기 (SVG 부품은 1264×948 전체 크기라 거의 다 빈칸이에요)
+  const d=data.data;let x0=W,y0=H,x1=-1,y1=-1;
+  for(let yy=0;yy<H;yy++){const r=yy*W;for(let xx=0;xx<W;xx++)if(d[(r+xx)*4+3]>8){if(xx<x0)x0=xx;if(xx>x1)x1=xx;if(yy<y0)y0=yy;if(yy>y1)y1=yy;}}
+  if(x1<0){releaseScr();return PREP[file]={empty:1};}
+  const w=x1-x0+1,h=y1-y0+1,cd=x.getImageData(x0,y0,w,h);
+  let src=im,sx=x0,sy=y0;
+  if(svg){const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').putImageData(cd,0,0);src=c;sx=0;sy=0;imgs[file]=null;}   // SVG 원본은 놓아줘요
+  releaseScr();
+  const info=Recolor.analyze(cd,[PARTS.skinRef,PARTS.hairRef],{tol:20});
+  let has1=0,has2=0;const K=info.kind;for(let i=0;i<K.length;i++){if(K[i]===1)has1=1;else if(K[i]===2)has2=1;}
+  let an=null;
+  if(has1||has2){const kv=new Uint8Array(K.length);for(let i=0;i<K.length;i++)kv[i]=Math.min(255,Math.round(info.kv[i]*200));an={kind:K,kv,has1,has2};}
+  // 왼쪽·오른쪽 반쪽 테두리(눈 자리 찾기용, 얼굴 가운데 x=638 기준은 그릴 때 정해요)
+  p=PREP[file]={src,sx,sy,w,h,dx:x0,dy:y0,an,cd:null};
+  p.alpha=(()=>{const a=new Uint8Array(w*h);for(let i=0;i<a.length;i++)a[i]=cd.data[i*4+3]>60?1:0;return a;})();
+  return p;
 }
-function render(s,show){const b=base(s,show),out=Recolor.paint(b.data,b.info,[shade(s.skin,s.tone.skin),shade(s.hairc,s.tone.hairc)]);
-  if(s.streak&&s.streak!=='none'&&PARTS.hair[s.hair])streak(out,b.info,s);return out;}
+// 눈 그림에서 왼쪽·오른쪽 눈동자 가운데 찾기 (어두운 칸의 무게 중심, 속눈썹은 가늘어서 거의 영향 없음)
+// → 화장(눈두덩·볼터치·아이라인·장식) 자리를 고른 눈 모양에 맞춰요. 눈 그림마다 한 번만 계산
+const BOXC={};
+function halves(file,px,py){
+  const k=file+'|'+px+'|'+py;if(BOXC[k]!==undefined)return BOXC[k];
+  const p=prep(file);if(!p||p.empty)return BOXC[k]=null;
+  scr.width=p.w;scr.height=p.h;const x=scr.getContext('2d',{willReadFrequently:true});x.drawImage(p.src,p.sx,p.sy,p.w,p.h,0,0,p.w,p.h);
+  let d;try{d=x.getImageData(0,0,p.w,p.h).data;}catch(e){releaseScr();return BOXC[k]=null;}releaseScr();
+  const mid=SX-(px+p.dx),acc=[[0,0,0],[0,0,0]];
+  for(let y=0;y<p.h;y++)for(let xx=0;xx<p.w;xx++){const i=(y*p.w+xx)*4;if(d[i+3]<160||d[i]+d[i+1]+d[i+2]>200)continue;const q=acc[xx<mid?0:1];q[0]+=xx;q[1]+=y;q[2]++;}
+  const box=q=>{if(q[2]<20)return null;const cx=q[0]/q[2]+px+p.dx,cy=q[1]/q[2]+py+p.dy;return [cx-23,cy-20,cx+23,cy+20];};
+  return BOXC[k]={L:box(acc[0]),R:box(acc[1])};
+}
+const EYE_DEF={L:[549,262,594,302],R:[684,262,729,301]};   // 기본 눈 자리 (눈 그림을 못 찾을 때)
+function eyeBoxes(s){const e=PARTS.eyes[s.eyes];const h=e&&halves(e.file,e.x,e.y);return {L:(h&&h.L)||EYE_DEF.L,R:(h&&h.R)||EYE_DEF.R};}
+
 // 브릿지(투톤): 머리칸 중 정한 자리만 브릿지 색 × 같은 밝기로 (그림 따로 없이 코드로)
 // front = 얼굴 양옆 두 가닥, one = 앞머리 한 가닥, tips = 머리 끝 물들이기. 좌표는 아이 머리 기준(가운데 x 638)
 const SX=638;
@@ -276,19 +349,141 @@ function streakW(mode,x,y,top,bot){
   if(mode==='one')return band(SX-58,17);
   const t=top+(bot-top)*.72;return Math.max(0,Math.min(1,(y-t)/26));
 }
-function streak(out,info,s){
-  const d=out.data,W=info.w,K=info.kind,kv=info.kv,c=Recolor.hex(shade(s.streakc,s.tone.streakc));
-  if(info.hTop===undefined){const R=new Uint32Array(info.h);let n=0;for(let i=0;i<K.length;i++)if(K[i]===2){R[(i/W)|0]++;n++;}
-    let c=0,a=0,z=0;for(let y=0;y<info.h;y++){c+=R[y];if(c<n*.01)a=y;if(c<n*.985)z=y;}info.hTop=a;info.hBot=z;}   // 머리 위·아래 끝 (자잘한 점 무시)
-  for(let i=0;i<K.length;i++){if(K[i]!==2)continue;const x=i%W,y=((i/W)|0)-OY;
-    const w=streakW(s.streak,x,y,info.hTop-OY,info.hBot-OY);if(!w)continue;const k=kv[i];
-    for(let j=0;j<3;j++)d[i*4+j]=d[i*4+j]*(1-w)+c[j]*k*w;}
+// 머리 위·아래 끝 (앞머리+뒷머리 머리칸 줄 수로, 자잘한 점 무시) → 'tips' 브릿지 위치
+const SPAN={};
+function hairSpan(hair){
+  if(SPAN[hair])return SPAN[hair];const hp=PARTS.hair[hair];if(!hp)return null;
+  const rows=new Map();let n=0;
+  [hp.back,hp.front].forEach(e=>{if(!e)return;const p=prep(e.file);if(!p||!p.an)return;const K=p.an.kind,w=p.w;
+    for(let i=0;i<K.length;i++)if(K[i]===2){const y=e.y+p.dy+((i/w)|0);rows.set(y,(rows.get(y)||0)+1);n++;}});
+  const ys=[...rows.keys()].sort((a,b)=>a-b);let c=0,a=ys[0]||0,z=ys[ys.length-1]||0;
+  for(const y of ys){c+=rows.get(y);if(c<n*.01)a=y;if(c<n*.985)z=y;}
+  return SPAN[hair]={top:a,bot:z};
 }
-const tmp=document.createElement('canvas');tmp.width=CW;tmp.height=CH;
+
+// ---------- 메이크업 (뷰티살롱 화장대 · 꾸미기 '화장' 탭) ----------
+// 세트 = 눈두덩(shadow) · 볼터치(blush) · 입술(lip) · 아이라인(liner) · 얼굴 장식(deco)의 조합. 그림 파일 없이 코드로 칠해요.
+// 눈두덩·볼터치는 얼굴 그림의 "피부 칸"에만 칠해서 앞머리·눈 위로는 안 번져요.
+// 새 세트는 여기에 한 줄 더하면 꾸미기 탭·화장대 랜덤에 바로 나와요. 이름(name)은 화면에 안 나오고 기록용이에요.
+const MAKEUP={
+  peach:     {name:'복숭아',   blush:'#ff9f86', lip:'#ff7a6b'},
+  strawberry:{name:'딸기우유', blush:'#ff8fbf', lip:'#ff4f8b', shadow:'#ffb0d0', deco:'heart', dc:'#ff5c93'},
+  fairy:     {name:'요정',     blush:'#d7a8ff', lip:'#c27cff', shadow:'#b48cff', deco:'sparkle', dc:'#fff3a8'},
+  princess:  {name:'공주',     blush:'#ff9cbc', lip:'#ff3f70', shadow:'#f4c44f', deco:'gem', dc:'#7fd3ff', liner:1},
+  stage:     {name:'무대',     blush:'#ff6f6f', lip:'#e5283a', shadow:'#6fa2ff', deco:'star', dc:'#ffd23f', liner:1},
+  ocean:     {name:'바다',     blush:'#ffb0a3', lip:'#ff8494', shadow:'#7fd8e4', deco:'pearl', dc:'#ffffff'},
+  sunny:     {name:'햇살',     blush:'#ffb46b', lip:'#ff8f52', shadow:'#ffd86b', deco:'freckle', dc:'#d98a4a'},
+  cherry:    {name:'체리',     blush:'#ff7f86', lip:'#c8102e', liner:1},
+  snow:      {name:'눈꽃',     blush:'#ffc2d8', lip:'#ff92b4', shadow:'#bfe4ff', deco:'snow', dc:'#ffffff'},
+  rainbow:   {name:'무지개',   blush:'#ffa6c9', lip:'#ff5fa8', shadow:'rainbow', deco:'sparkle', dc:'#ffffff'},
+  kitty:     {name:'고양이',   blush:'#ffb3c6', lip:'#ff7fa3', deco:'whisker', dc:'#3b2c3f', liner:1},
+  idol:      {name:'아이돌',   blush:'#ff9ec4', lip:'#ff3d81', shadow:'#ff9ec4', deco:'sparkle', dc:'#ffe680', liner:1},
+};
+const mk=s=>s&&s.makeup&&MAKEUP[s.makeup];
+window.MAKEUP_SETS=MAKEUP;
+const RAIN=['#ff7a9c','#ffb35c','#ffe066','#7fd88f','#6fb8ff','#b48cff'];
+// 피부 칸 위에 부드러운 동그라미로 색을 섞어요 (가운데 진하고 가장자리로 갈수록 흐리게)
+function softSpot(d,K,w,h,ox,oy,cx,cy,rx,ry,col,a,rain){
+  const x0=Math.max(0,Math.floor(cx-rx-ox)),x1=Math.min(w-1,Math.ceil(cx+rx-ox)),y0=Math.max(0,Math.floor(cy-ry-oy)),y1=Math.min(h-1,Math.ceil(cy+ry-oy));
+  const c=col&&Recolor.hex(col);
+  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const i=y*w+x;if(K[i]!==1)continue;
+    const u=(x+ox-cx)/rx,v=(y+oy-cy)/ry,q=u*u+v*v;if(q>=1)continue;let t=(1-q);t=t*t*a;
+    const cc=rain?Recolor.hex(RAIN[Math.max(0,Math.min(5,Math.floor((u+1)/2*6)))]):c;
+    d[i*4]+= (cc[0]-d[i*4])*t;d[i*4+1]+=(cc[1]-d[i*4+1])*t;d[i*4+2]+=(cc[2]-d[i*4+2])*t;}
+}
+function makeupFace(d,K,w,h,ox,oy,s){
+  const m=mk(s);if(!m)return;const E=eyeBoxes(s);
+  [E.L,E.R].forEach((b,i)=>{const cx=(b[0]+b[2])/2,ew=b[2]-b[0],eh=b[3]-b[1];
+    if(m.shadow)softSpot(d,K,w,h,ox,oy,cx,b[1]+eh*.3,ew*.7+9,eh*.66+10,m.shadow==='rainbow'?null:m.shadow,.78,m.shadow==='rainbow');
+    if(m.blush){const bx=cx+(i?6:-6),by=b[3]+12;softSpot(d,K,w,h,ox,oy,bx,by,34,19,m.blush,.62);}});
+}
+// 입술: 입 그림 테두리를 입술색으로 두르고(아래 층), 벌린 입의 빨간 안쪽은 입술색 계열로
+function lipTint(d,A,w,h,col){
+  const c=Recolor.hex(col);
+  for(let i=0;i<A.length;i++){if(!A[i])continue;const r=d[i*4],g=d[i*4+1],b=d[i*4+2];
+    if(r>110&&r>g*1.5&&r>b*1.3){const k=(r+g+b)/345;d[i*4]=Math.min(255,c[0]*k);d[i*4+1]=Math.min(255,c[1]*k);d[i*4+2]=Math.min(255,c[2]*k);}}
+}
+const LIPRING=[[0,-2.5],[2.8,0],[0,3.5],[-2.8,0],[2,-1.8],[2,2.8],[-2,2.8],[-2,-1.8],[0,5.5],[1.5,5],[-1.5,5]];
+function drawLip(c,s,T){
+  const m=mk(s),e=PARTS.mouth[s.mouth];if(!m||!m.lip||!e)return;const p=prep(e.file);if(!p||p.empty)return;
+  const key='lip|'+e.file+'|'+m.lip;let v=PAINT.get(key);
+  if(!v){const cv=document.createElement('canvas');cv.width=p.w;cv.height=p.h;const x=cv.getContext('2d');x.drawImage(p.src,p.sx,p.sy,p.w,p.h,0,0,p.w,p.h);
+    x.globalCompositeOperation='source-in';x.fillStyle=m.lip;x.fillRect(0,0,p.w,p.h);v={cv};PAINT.set(key,v,p.w*p.h);}
+  const X=(e.x+p.dx-T.x)*T.sc,Y=(e.y+OY+p.dy-T.y)*T.sc;
+  c.save();c.globalAlpha=.9;LIPRING.forEach(([a,b])=>c.drawImage(v.cv,X+a*T.sc,Y+b*T.sc,p.w*T.sc,p.h*T.sc));c.restore();
+}
+// 아이라인 (눈 바깥 꼬리)
+function drawLiner(c,s,T){
+  const m=mk(s);if(!m||!m.liner)return;const E=eyeBoxes(s),P=(x,y)=>[(x-T.x)*T.sc,(y+OY-T.y)*T.sc];
+  c.save();c.strokeStyle='#2b1d22';c.lineCap='round';c.lineJoin='round';c.lineWidth=Math.max(1,5*T.sc);
+  [[E.L,-1],[E.R,1]].forEach(([b,dir])=>{const eh=b[3]-b[1],ox=dir<0?b[0]:b[2],oy=b[1]+eh*.42;
+    const a=P(ox-dir*3,oy+4),z=P(ox+dir*15,oy-13);c.beginPath();c.moveTo(a[0],a[1]);c.quadraticCurveTo(...P(ox+dir*8,oy-2),z[0],z[1]);c.stroke();});
+  c.restore();
+}
+// 얼굴 장식 (하트·별·반짝이·보석·진주·눈꽃·주근깨·고양이 수염)
+function drawDeco(c,s,T){
+  const m=mk(s);if(!m||!m.deco)return;const E=eyeBoxes(s),L=E.L,R=E.R;
+  const P=(x,y)=>[(x-T.x)*T.sc,(y+OY-T.y)*T.sc],z=T.sc;
+  c.save();c.lineJoin='round';c.lineCap='round';c.strokeStyle='#3b2c3f';c.fillStyle=m.dc||'#fff';
+  const heart=(x,y,r)=>{const[a,b]=P(x,y);c.beginPath();c.moveTo(a,b+r*.9*z);c.bezierCurveTo(a-r*1.6*z,b-r*.1*z,a-r*.7*z,b-r*1.3*z,a,b-r*.45*z);c.bezierCurveTo(a+r*.7*z,b-r*1.3*z,a+r*1.6*z,b-r*.1*z,a,b+r*.9*z);c.closePath();c.fill();c.lineWidth=Math.max(1,2.5*z);c.stroke();};
+  const star=(x,y,r,pts=5,inner=.45)=>{const[a,b]=P(x,y);c.beginPath();for(let i=0;i<pts*2;i++){const rr=(i%2?r*inner:r)*z,t=Math.PI*i/pts-Math.PI/2;c[i?'lineTo':'moveTo'](a+Math.cos(t)*rr,b+Math.sin(t)*rr);}c.closePath();c.fill();c.lineWidth=Math.max(1,2.2*z);c.stroke();};
+  const spark=(x,y,r)=>{const[a,b]=P(x,y),k=r*z;c.beginPath();c.moveTo(a,b-k);c.quadraticCurveTo(a,b,a+k,b);c.quadraticCurveTo(a,b,a,b+k);c.quadraticCurveTo(a,b,a-k,b);c.quadraticCurveTo(a,b,a,b-k);c.fill();c.lineWidth=Math.max(1,1.6*z);c.stroke();};
+  const dot=(x,y,r,stroke)=>{const[a,b]=P(x,y);c.beginPath();c.arc(a,b,r*z,0,7);c.fill();if(stroke){c.lineWidth=Math.max(1,2*z);c.stroke();}};
+  const cheekY=Math.max(L[3],R[3])+24,lx=L[0]-2,rx=R[2]+2;
+  switch(m.deco){
+    case 'heart':heart(rx-4,cheekY,11);break;
+    case 'star':star(R[2]+12,R[3]+6,12);break;
+    case 'sparkle':spark(L[0]-10,L[1]+4,10);spark(R[2]+12,R[1]+10,8);spark(R[2]+2,R[3]+18,5);break;
+    case 'gem':{const[a,b]=P(SX,L[1]-22),k=9*z;c.beginPath();c.moveTo(a,b-k);c.lineTo(a+k*.8,b);c.lineTo(a,b+k*1.1);c.lineTo(a-k*.8,b);c.closePath();c.fill();c.lineWidth=Math.max(1,2.2*z);c.stroke();
+      c.fillStyle='rgba(255,255,255,.85)';dot(SX-2,L[1]-25,2.2);break;}
+    case 'pearl':[[lx-4,cheekY-6,4.5],[lx+6,cheekY+6,3.5],[rx+4,cheekY-6,4.5],[rx-6,cheekY+6,3.5]].forEach(q=>dot(q[0],q[1],q[2],1));break;
+    case 'snow':[[rx-2,cheekY-2]].forEach(([x,y])=>{const[a,b]=P(x,y);c.lineWidth=Math.max(1,3*z);c.strokeStyle='#8fc6ea';
+      for(let i=0;i<3;i++){const t=Math.PI*i/3,k=11*z;c.beginPath();c.moveTo(a-Math.cos(t)*k,b-Math.sin(t)*k);c.lineTo(a+Math.cos(t)*k,b+Math.sin(t)*k);c.stroke();}
+      c.fillStyle='#fff';dot(x,y,3,0);});break;
+    case 'freckle':c.fillStyle=m.dc;[[-30,0],[-20,6],[-12,-2],[12,-2],[20,6],[30,0]].forEach(([dx,dy],i)=>dot(SX+dx+(i<3?-34:34),cheekY-12+dy,2.6,0));break;
+    case 'whisker':{c.strokeStyle=m.dc;c.lineWidth=Math.max(1,3*z);
+      [[-1,(L[0]+L[2])/2],[1,(R[0]+R[2])/2]].forEach(([dir,x0])=>[-8,0,8].forEach(dy=>{const a=P(x0-dir*6,cheekY+dy*.5),b=P(x0+dir*30,cheekY-4+dy*1.5);c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.stroke();}));
+      c.fillStyle='#ff8fae';const[a,b]=P(SX,L[3]+12);c.beginPath();c.moveTo(a-6*z,b-3*z);c.lineTo(a+6*z,b-3*z);c.lineTo(a,b+4*z);c.closePath();c.fill();break;}
+  }
+  c.restore();
+}
+
+// 부품 하나를 지금 색(피부·머리·브릿지·화장)으로 칠한 그림 (기억해 두고 다시 씀)
+function painted(e,s,lk){
+  const p=prep(e.file);if(!p||p.empty)return null;
+  const an=p.an,m=mk(s);
+  const isHair=lk==='hairBack'||lk==='hairFront',stk=isHair&&s.streak&&s.streak!=='none'&&an&&an.has2;
+  const face=lk==='face'&&m&&an&&an.has1&&(m.shadow||m.blush),mouth=lk==='mouth'&&m&&m.lip;
+  if(!an&&!mouth)return p;   // 색이 안 바뀌는 부품은 원본 그대로
+  const skin=an&&an.has1?shade(s.skin,s.tone.skin):'',hair=an&&an.has2?shade(s.hairc,s.tone.hairc):'';
+  const key=e.file+'|'+skin+'|'+hair+(stk?'|'+s.streak+shade(s.streakc,s.tone.streakc):'')+(face?'|'+s.makeup+'|'+s.eyes:'')+(mouth?'|'+m.lip:'');
+  let v=PAINT.get(key);if(v)return v;
+  const cv=document.createElement('canvas');cv.width=p.w;cv.height=p.h;const x=cv.getContext('2d',{willReadFrequently:true});
+  x.drawImage(p.src,p.sx,p.sy,p.w,p.h,0,0,p.w,p.h);
+  let img;try{img=x.getImageData(0,0,p.w,p.h);}catch(er){return p;}
+  const d=img.data;
+  if(an){const K=an.kind,kv=an.kv,t=[skin&&Recolor.hex(skin),hair&&Recolor.hex(hair)];
+    for(let i=0;i<K.length;i++){const j=K[i];if(!j||!t[j-1])continue;const k=kv[i]/200,c=t[j-1];d[i*4]=c[0]*k;d[i*4+1]=c[1]*k;d[i*4+2]=c[2]*k;}
+    if(stk){const sp=hairSpan(s.hair),c=Recolor.hex(shade(s.streakc,s.tone.streakc)),ox=e.x+p.dx,oy=e.y+p.dy;
+      for(let i=0;i<K.length;i++){if(K[i]!==2)continue;const X=ox+i%p.w,Y=oy+((i/p.w)|0),w=streakW(s.streak,X,Y,sp.top,sp.bot);if(!w)continue;const k=kv[i]/200;
+        for(let j=0;j<3;j++)d[i*4+j]=d[i*4+j]*(1-w)+c[j]*k*w;}}
+    if(face)makeupFace(d,K,p.w,p.h,e.x+p.dx,e.y+p.dy,s);}
+  if(mouth)lipTint(d,p.alpha,p.w,p.h,m.lip);
+  x.putImageData(img,0,0);
+  v={src:cv,sx:0,sy:0,w:p.w,h:p.h,dx:p.dx,dy:p.dy,cv};PAINT.set(key,v,p.w*p.h);return v;
+}
 function draw(cv,s,cr,size,show){
-  tmp.getContext('2d').putImageData(render(s,show),0,0);
-  const [x,y,w,h]=cr;const sc=size?size/Math.max(w,h):1;cv.width=Math.round(w*sc);cv.height=Math.round(h*sc);
-  const c=cv.getContext('2d');c.clearRect(0,0,cv.width,cv.height);c.drawImage(tmp,x,y,w,h,0,0,cv.width,cv.height);
+  const [x,y,w,h]=cr;const sc=size?size/Math.max(w,h):1;cv.width=Math.max(1,Math.round(w*sc));cv.height=Math.max(1,Math.round(h*sc));
+  const c=cv.getContext('2d');c.clearRect(0,0,cv.width,cv.height);c.imageSmoothingEnabled=true;try{c.imageSmoothingQuality='high';}catch(e){}
+  const T={x,y,sc};
+  LAYERS.forEach(l=>{
+    if(show&&!show.includes(l.k))return;const e=l.get(s);if(!e)return;
+    if(l.draw){l.draw(c,s,T);return;}
+    const p=prep(e.file);if(!p||p.empty)return;
+    const X=e.x+p.dx,Y=e.y+OY+p.dy;if(X>x+w||Y>y+h||X+p.w<x||Y+p.h<y)return;   // 칸 밖 부품은 칠하지도 않아요
+    const v=painted(e,s,l.k);if(!v)return;
+    c.drawImage(v.src,v.sx,v.sy,v.w,v.h,(X-x)*sc,(Y-y)*sc,v.w*sc,v.h*sc);
+  });
 }
 // 정사각 칸용: 자르는 곳을 정사각으로 넓혀서 늘어나 보이지 않게
 const sq=([x,y,w,h])=>{const m=Math.max(w,h);return [x-(m-w)/2,y-(m-h)/2,m,m];};
@@ -311,7 +506,7 @@ function drawTabs(){
       // 탭 그림: 색 탭 = 지금 색 물방울, 나머지 = 그 탭이 바꾸는 곳만 크게
       if(t.type==='color'){const d=document.createElement('span');d.className='drop';d.style.background=shade(S[t.id],S.tone[t.id]);b.appendChild(d);}
       else if(TAB_ICON[t.id])b.innerHTML=TAB_ICON[t.id];   // 입기 탭 = 고정 아이콘
-      else{const cv=document.createElement('canvas');b.appendChild(cv);draw(cv,t.id==='streak'&&S.streak==='none'?{...S,streak:'front'}:S,sq(crop(t.crop,S)),120,t.show);}
+      else{const cv=document.createElement('canvas');b.appendChild(cv);draw(cv,t.id==='streak'&&S.streak==='none'?{...S,streak:'front'}:t.id==='makeup'&&!mk(S)?{...S,makeup:'strawberry'}:S,sq(crop(t.crop,S)),120,t.show);}
       b.onclick=()=>{cur=t.id;drawTabs();drawPanel();};d.appendChild(b);});
     box.appendChild(d);});
 }
@@ -370,6 +565,23 @@ function all(anim){drawMain(anim);drawTabs();drawPanel();const b=document.queryS
 // 건물 안에서 사람 버튼으로 열기 (id: 건물 안 친구 id, 없으면 새 친구)
 window.dressFor=(id,room)=>{BACK=room?1:0;const k=id==='gyuna'?'me':!id?'new':(FRIEND_IDS().includes(id)||madeOf(id))?id:'me';WHO='';pick(k);};
 window.cfgOf=cfgOf;window.madeList=()=>MADE.map(m=>({id:m.id,name:m.name}));window.reloadMade=()=>{MADE=ld('v3made',[]);};
+// ---------- 뷰티살롱: 건물 안에서 머리·화장을 바꿔 바로 저장 (꾸미기 화면을 거치지 않아요) ----------
+// id: 'gyuna'(나) · 기본 친구 id · 만든 친구 id(m…). patch = 바꿀 칸. 바꾸기 전 모습 하나는 v3beautyPrev 에 기억 → 거울로 되돌리기
+const BEAUTY_KEYS=['hair','hairc','streak','streakc','makeup','tone'];
+let makerDirty=0;
+const isMe=id=>!id||id==='gyuna'||id==='me';
+window.lookOf=id=>isMe(id)?ME:(madeOf(id)||FRIEND_IDS().includes(id))?cfgOf(id):null;
+window.lookPatch=(id,patch,remember=true)=>{
+  const cur=lookOf(id);if(!cur)return null;
+  if(remember){const prev=ld('v3beautyPrev',{});prev[isMe(id)?'me':id]=Object.fromEntries(BEAUTY_KEYS.map(k=>[k,k==='tone'?{...cur.tone}:cur[k]]));st('v3beautyPrev',prev);}
+  const p={...patch};if(patch.tone)p.tone={...cur.tone,...patch.tone};
+  if(isMe(id)){Object.assign(ME,p);st('v3char',ME);}
+  else{const m=madeOf(id);if(m){m.cfg={...m.cfg,...p};st('v3made',MADE);}else{FRLOOK[id]={...(FRLOOK[id]||{}),...p};st('v3frlook',FRLOOK);}}
+  makerDirty=1;return lookOf(id);
+};
+window.lookUndo=id=>{const prev=ld('v3beautyPrev',{}),k=isMe(id)?'me':id,p=prev[k];if(!p)return null;delete prev[k];st('v3beautyPrev',prev);return lookPatch(id,p,false);};
+window.makerRefresh=()=>{if(!makerDirty)return;makerDirty=0;try{all(false);drawWho();}catch(e){}};
+addEventListener('v3q',()=>PAINT.trim());
 function finish(add){const room=BACK;WHO='me';S=ME;BACK=0;SAVED=1;all(false);drawWho();World.open(room?{room:1,add}:null);}
 // 새 친구: 완성을 누르면 이름을 적고 친구로 저장
 $('nameOk').onclick=()=>{const n=$('nameIn').value.trim()||'새 친구',id='m'+Date.now().toString(36);
@@ -393,7 +605,7 @@ $('tone').addEventListener('change',()=>{save();drawPanel();});
 // 완성: 저장하고 작은 지구로 (다음에 켜면 지구에서 바로 시작)
 $('done').onclick=()=>{if(WHO==='new'){$('nameBox').classList.add('on');setTimeout(()=>$('nameIn').focus(),50);return;}save();finish();};
 (async()=>{
-  await Promise.all(Object.entries(IMG).map(async([k,src])=>{const im=new Image();im.src=src;await im.decode();imgs[k]=im;}));
+  await Promise.all(Object.entries(IMG).map(async([k,src])=>{const im=new Image();im.src=src;try{await im.decode();}catch(e){await new Promise(ok=>{if(im.complete)return ok();im.onload=im.onerror=ok;});}if(im.naturalWidth)imgs[k]=im;}));   // 그림 하나가 안 읽혀도 멈추지 않게
   all(false);drawWho();
   const go=()=>window.World?World.open():setTimeout(go,30);   // 지구 화면 코드가 아직 안 읽혔으면 잠깐 기다려요
   if(SAVED)go();
@@ -411,10 +623,11 @@ window.WORLD = {
     { id: 'base4', at: 270, ground: '#f3f8fc', name: '눈 마을', snow: true },   // 크리스마스 카페·눈놀이 광장·스케이트장·온천
   ],
   places: [
-    { id: 'home',       v: 'base1', at: -27, label: '집',           shape: 'house', wall: '#ffd1e0', roof: '#f58fb8', icon: 'heart' },
-    { id: 'school',     v: 'base1', at: -9,  label: '학교',         shape: 'house', wall: '#fff3b0', roof: '#ff9f5a', icon: 'bell', roofType: 'tower' },
-    { id: 'playground', v: 'base1', at: 9,   label: '놀이터',       shape: 'slide' },
-    { id: 'cafe',       v: 'base1', at: 27,  label: '카페',         shape: 'house', wall: '#ffe0c2', roof: '#c98a5a', icon: 'cup', roofType: 'awning' },
+    { id: 'home',       v: 'base1', at: -32, label: '집',           shape: 'house', wall: '#ffd1e0', roof: '#f58fb8', icon: 'heart' },
+    { id: 'school',     v: 'base1', at: -16, label: '학교',         shape: 'house', wall: '#fff3b0', roof: '#ff9f5a', icon: 'bell', roofType: 'tower' },
+    { id: 'salon',      v: 'base1', at: 0,   label: '뷰티살롱',     shape: 'salon' },   // 2026-12 뷰티살롱 (헤어·메이크업·네일). 마을 1 가운데 = 처음 보이는 자리
+    { id: 'playground', v: 'base1', at: 16,  label: '놀이터',       shape: 'slide' },
+    { id: 'cafe',       v: 'base1', at: 32,  label: '카페',         shape: 'house', wall: '#ffe0c2', roof: '#c98a5a', icon: 'cup', roofType: 'awning' },
 
     { id: 'fishing',    v: 'base2', at: 63,  label: '낚시터',       shape: 'pond' },
     { id: 'golf',       v: 'base2', at: 81,  label: '골프장',       shape: 'green' },
@@ -501,6 +714,18 @@ window.World = (() => {
       <path d="M160 188 l12 -24 l12 24Z" fill="#ff8f3f"/><path d="M164 176 l8 -10 l8 10" fill="#ffd23f"/>`,
     beach: () => `<ellipse cx="100" cy="176" rx="96" ry="18" fill="#f8e3a8"/><path d="M30 186 q20 -10 40 0 q20 10 40 0 q20 -10 40 0 q20 10 40 0" fill="none" stroke="#6fc7ee" stroke-width="6"/>
       <path d="M100 176 V64" fill="none" stroke-width="5"/><path d="M30 80 Q100 10 170 80Z" fill="#ff6f9c"/><path d="M76 80 Q100 20 124 80Z" fill="#fff"/><circle cx="150" cy="166" r="14" fill="#5fb8f0"/><path d="M136 166 h28" fill="none" stroke="#fff" stroke-width="4"/>`,
+    // 뷰티살롱 임시 그림 (PNG가 오면 바뀜): 보라 지붕 + 분홍 물결 차양 + 가위·매니큐어 간판 + 진열창(드라이어·매니큐어)
+    salon: () => `${shadow}<rect x="26" y="78" width="148" height="110" rx="12" fill="#f4e8ff"/>
+      <path d="M22 82 Q22 30 100 22 Q178 30 178 82Z" fill="#c9a4f0"/><path d="M60 40 Q100 26 140 40" fill="none" stroke="#fff" stroke-width="4" opacity=".7"/>
+      <rect x="14" y="76" width="172" height="18" rx="8" fill="#ff8fb8"/>${[0, 1, 2, 3, 4, 5, 6].map(i => `<path d="M${16 + i * 24} 92 q12 15 24 0" fill="${i % 2 ? '#fff' : '#ff8fb8'}"/>`).join('')}
+      <rect x="34" y="118" width="42" height="40" rx="8" fill="#d6f1ff"/><rect x="124" y="118" width="42" height="40" rx="8" fill="#d6f1ff"/>
+      <path d="M44 150 V138 Q44 128 55 128 Q66 128 66 138 V150Z" fill="#ffd6e6" stroke-width="3"/><path d="M48 128 Q55 120 62 128" fill="none" stroke-width="3"/>
+      <rect x="137" y="134" width="16" height="18" rx="4" fill="#ff5c93" stroke-width="3"/><rect x="141" y="124" width="8" height="10" rx="2" fill="#3b2c3f" stroke="none"/>
+      <rect x="84" y="136" width="32" height="52" rx="10" fill="#fff"/><circle cx="109" cy="164" r="2.5" fill="${INK}" stroke="none"/>
+      <circle cx="100" cy="52" r="20" fill="#fff"/>
+      <g transform="translate(91 52) rotate(-30)"><circle cx="-5" cy="8" r="4" fill="none" stroke-width="2.5"/><circle cx="5" cy="8" r="4" fill="none" stroke-width="2.5"/><path d="M-3 5 L4 -10 M3 5 L-4 -10" fill="none" stroke-width="2.5"/></g>
+      <rect x="104" y="50" width="10" height="11" rx="3" fill="#ff5c93" stroke-width="2.5"/><rect x="106" y="43" width="6" height="7" rx="1.5" fill="#3b2c3f" stroke="none"/>
+      <path d="M118 36 l2 5 5 2 -5 2 -2 5 -2 -5 -5 -2 5 -2Z" fill="#ffe45c" stroke-width="1.5"/>`,
     // 눈 마을 임시 그림 (PNG가 오면 바뀜)
     snowman: () => `${shadow}<ellipse cx="100" cy="182" rx="94" ry="14" fill="#fff"/><circle cx="72" cy="150" r="34" fill="#fff"/><circle cx="72" cy="98" r="24" fill="#fff"/><circle cx="72" cy="60" r="18" fill="#fff"/>
       <circle cx="66" cy="56" r="2.5" fill="${INK}" stroke="none"/><circle cx="78" cy="56" r="2.5" fill="${INK}" stroke="none"/><path d="M72 62 l12 4 -12 2Z" fill="#ff8a3d" stroke-width="2"/><path d="M56 74 Q72 82 88 74" stroke="#ff5c6b" stroke-width="7" fill="none"/>
@@ -543,7 +768,7 @@ window.World = (() => {
   // ---------- 크기·좌표 ----------
   let W = 0, H = 0, R = 0, cx = 0, cy = 0, dpr = 1;
   function size() {
-    W = cv.clientWidth; H = cv.clientHeight; dpr = Math.min(2, window.devicePixelRatio || 1);
+    W = cv.clientWidth; H = cv.clientHeight; dpr = Math.min((window.V3Q || {}).dpr || 2, window.devicePixelRatio || 1);   // 화질 단계에 맞춰 (낮음 = 1배)
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
     R = Math.max(W * .75, H * 1.05); cx = W / 2; cy = H * .4 + R;   // 지구 꼭대기 = 화면 40% 높이
   }
@@ -620,7 +845,7 @@ window.World = (() => {
     snowfall();
   }
   // 눈 마을 근처에서는 눈송이가 천천히 내려요 (가까울수록 많이)
-  const flakes = Array.from({ length: 70 }, (_, i) => ({ x: (i * 0.618) % 1, y: (i * 0.37) % 1, r: .5 + (i % 5) * .25, v: .25 + (i % 7) * .06 }));
+  const flakes = Array.from({ length: Math.round(70 * ((window.V3Q || {}).fx || 1)) }, (_, i) => ({ x: (i * 0.618) % 1, y: (i * 0.37) % 1, r: .5 + (i % 5) * .25, v: .25 + (i % 7) * .06 }));
   let snowAmt = 0, lastT = 0;
   function snowfall() {
     const sv = W0.villages.filter(v => v.snow), near = sv.length ? Math.min(...sv.map(v => Math.abs(wrap(v.at - st.theta)))) : 999;
@@ -643,10 +868,26 @@ window.World = (() => {
       else { vel = 0; snap(); }
     }
     st.theta = ((st.theta % 360) + 360) % 360;
-    render(); plate();
+    render(); plate(); watchFps();
     if (drag || target != null || vel || (snowAmt && el.classList.contains('on') && !$('room').classList.contains('on') && !$('snow').classList.contains('on'))) kick();
   };
   const kick = () => { if (!raf) raf = requestAnimationFrame(loop); };
+  // 버벅임 감시: 화질이 '자동'일 때, 지구를 돌리는 동안 한 장 그리는 데 오래 걸리면(중간값 40ms 넘음) 한 단계 낮춰요
+  let fpsT = 0, fpsL = [];
+  function watchFps() {
+    const Q = window.V3Q; if (!Q || !Q.auto || Q.level === 'low') return;
+    const now = performance.now(), dt = now - fpsT; fpsT = now; if (dt > 200) return;   // 멈춰 있다 다시 시작한 첫 장은 빼요
+    fpsL.push(dt); if (fpsL.length < 90) return;
+    const m = fpsL.sort((a, b) => a - b)[45]; fpsL = [];
+    if (m > 40) { Q.set(Q.level === 'high' ? 'mid' : 'low', true); size(); qLabel(); }
+  }
+  // ⚙ 화질 버튼: 누를 때마다 높음 → 보통 → 낮음 → 자동
+  function qLabel(show) { const b = $('qBtn'), Q = window.V3Q; if (!b || !Q) return; b.dataset.l = Q.auto ? '자동' : Q.names[Q.level];
+    if (show) { b.classList.add('show'); clearTimeout(b._t); b._t = setTimeout(() => b.classList.remove('show'), 1600); } }
+  $('qBtn').onclick = () => { const Q = window.V3Q, order = ['high', 'mid', 'low'];
+    if (Q.auto) Q.set('high'); else if (Q.level === 'low') Q.set(Q.guess, true); else Q.set(order[order.indexOf(Q.level) + 1]);
+    size(); kick(); qLabel(true); };
+  qLabel();
   function snap() { const v = nearest(); const d = wrap(v.at - st.theta); if (Math.abs(d) > .05) { target = v.at; kick(); } }
   const nearest = () => W0.villages.reduce((b, v) => Math.abs(wrap(v.at - st.theta)) < Math.abs(wrap(b.at - st.theta)) ? v : b);
   function goTo(a, f) { vel = 0; target = a; onArrive = f || null; kick(); }
@@ -682,7 +923,7 @@ window.World = (() => {
       b.setAttribute('aria-label', nameOf(v)); const p = W0.places.find(p => p.v === v.id && p.shape === 'house') || W0.places.find(p => p.v === v.id);
       const i = new Image(); i.src = img[p.id].src; i.alt = ''; b.appendChild(i); b.onclick = () => goTo(v.at); box.appendChild(b); });
   }
-  $('toDress').onclick = () => { el.classList.remove('on'); };
+  $('toDress').onclick = () => { el.classList.remove('on'); if (window.makerRefresh) makerRefresh(); };
 
   // ---------- 건물 안 = 버전2 건물 그대로 (rooms.html을 iframe으로, 건물 하나만 열기) ----------
   // 내 캐릭터를 버전2 규나 그림 크기(서 있음 100:130, 앉음 100:112)에 맞춰 PNG로 넘겨요
@@ -723,8 +964,8 @@ window.World = (() => {
   const frCache = {};
   function frPics(id) {
     const cfg = frCfg(id), k = JSON.stringify(cfg); if (frCache[id] && frCache[id].k === k) return frCache[id].p;
-    const c = document.createElement('canvas'); draw(c, cfg, wideCrop(cfg));
-    const p = { stand: pad(c, 1, 100 / 130), sit: pad(c, .78, 100 / 112) }; frCache[id] = { k, p }; return p;
+    const c = document.createElement('canvas'); draw(c, cfg, wideCrop(cfg), (window.V3Q || {}).room || 520);   // 건물 안에서 보이는 크기에 맞춰 작게 (예전 900px → 화질별 320~520px)
+    const p = { stand: pad(c, 1, 100 / 130), sit: pad(c, .78, 100 / 112) }; c.width = c.height = 1; frCache[id] = { k, p }; return p;
   }
   const allFriends = () => Object.fromEntries(friendIds().map(id => [id, frPics(id)]));
   // 꾸미기 화면에서 돌아올 때: 바뀐 그림 전부 + 만든 친구 목록(새 친구는 add로 지금 건물에 데려와요)
@@ -734,6 +975,9 @@ window.World = (() => {
   addEventListener('message', e => {
     const d = e.data || {};
     if (d.v3 === 'close') { $('room').classList.remove('on'); kick(); }
+    if (d.v3 === 'beauty') { beauty(d); return; }
+    if (d.v3 === 'nail') { openNail(d.mode); return; }
+    if (d.nail === 'close') { closeNail(); return; }
     // 옷가게 탈의실: 꾸미기에 있는 옷 중 하나를 골라 입고(저장), 새 그림을 건물 안으로 돌려보내요
     // 건물 안 사람 버튼(친구 꾸미기) → 꾸미기 화면 (끝나면 그 건물로 돌아와요)
     if (d.v3 === 'maker') { $('room').classList.remove('on'); el.classList.remove('on'); dressFor(d.id, true); return; }
@@ -754,8 +998,66 @@ window.World = (() => {
     }
   });
 
+  // ---------- 뷰티살롱 (2026-12) ----------
+  // 건물 안 미용 의자·샴푸대·파마 기계·화장대·세안대·거울 → {v3:'beauty', kind, id} → 여기서 골라 저장하고 새 그림을 돌려보내요
+  const HAIR_NAME = { long: '긴 생머리', bob: '단발', sidepony: '옆 포니테일', pigtail: '양갈래', toppony: '높은 포니테일', wave: '물결 웨이브', curly_long: '긴 곱슬',
+    side: '옆머리', hime: '공주 컷', pony: '포니테일', braids: '땋은 머리', halfup: '반묶음', lowbun: '낮은 똥머리', bun: '똥머리', braidbun: '땋은 똥머리',
+    spacebuns: '양쪽 똥머리', puff: '뽀글 묶음', hime_bob: '공주 단발', curly: '뽀글 단발', short: '짧은 머리', sporty: '스포티 컷', quiff: '올림 머리', baby: '아기 머리' };
+  const CURLY = ['wave', 'curly_long', 'curly', 'puff'];   // 파마 기계에서 나오는 머리
+  const HCOL = ['#714b42', '#2c2220', '#a66b3c', '#f0a04b', '#e8c36c', '#f3e6cf', '#f58fb0', '#ff6f7d', '#a58ee6', '#6fb8e0', '#7fcf9a', '#4a5fa8', '#c25b3c'];
+  const HCOL_NAME = { '#714b42': '초코 브라운', '#2c2220': '새까만 흑발', '#a66b3c': '캐러멜', '#f0a04b': '오렌지 주스', '#e8c36c': '꿀 금발', '#f3e6cf': '우유 백금발', '#f58fb0': '딸기 핑크', '#ff6f7d': '체리 레드', '#a58ee6': '라벤더 보라', '#6fb8e0': '하늘 파랑', '#7fcf9a': '민트 초록', '#4a5fa8': '밤하늘 남색', '#c25b3c': '단풍 빨강' };
+  const SCOL = ['#f58fb0', '#ff6f7d', '#a58ee6', '#6fb8e0', '#7fcf9a', '#ffe27a', '#f3e6cf', '#2c2220'];
+  const recent = {};   // 친구마다 최근에 나온 머리 3개는 다시 안 나오게
+  const pick = (l, not) => { const c = l.filter(x => !not.includes(x)); return (c.length ? c : l)[Math.floor(Math.random() * (c.length ? c : l).length)]; };
+  const chance = p => Math.random() < p;
+  function beauty(d) {
+    const id = d.id === 'gyuna' ? 'me' : d.id, cur = window.lookOf && lookOf(id);
+    if (!cur) { reply(d, null); return; }
+    let patch = null, name = '';
+    if (d.kind === 'hair' || d.kind === 'perm') {
+      const r = recent[id] = recent[id] || [];
+      const pool = d.kind === 'perm' ? CURLY.filter(h => PARTS.hair[h]) : Object.keys(PARTS.hair);
+      const h = pick(pool, [cur.hair, ...r]); r.unshift(h); r.length = Math.min(r.length, 3);
+      patch = { hair: h }; name = HAIR_NAME[h] || h;
+      if (d.kind === 'hair' && chance(1 / 3)) { patch.hairc = pick(HCOL, [cur.hairc]); patch.tone = { hairc: 0 }; }
+      if (d.kind === 'hair' && chance(1 / 5)) { patch.streak = pick(['front', 'one', 'tips'], [cur.streak]); patch.streakc = pick(SCOL, [cur.streakc, patch.hairc || cur.hairc]); patch.tone = { ...(patch.tone || {}), streakc: 0 }; }
+      else if (d.kind === 'hair' && cur.streak !== 'none' && chance(.5)) patch.streak = 'none';
+    } else if (d.kind === 'dye') {
+      patch = { hairc: pick(HCOL, [cur.hairc]), tone: { hairc: 0 } }; name = (HCOL_NAME[patch.hairc] || '새') + ' 염색';
+      if (chance(.4)) { patch.streak = pick(['front', 'one', 'tips'], [cur.streak]); patch.streakc = pick(SCOL, [patch.hairc]); patch.tone.streakc = 0; name = (HCOL_NAME[patch.hairc] || '') + ' 투톤 염색'; }
+    } else if (d.kind === 'makeup') {
+      const l = Object.keys(window.MAKEUP_SETS || {}); const m = pick(l, [cur.makeup]); patch = { makeup: m }; name = (MAKEUP_SETS[m] || {}).name || m;
+    } else if (d.kind === 'clean') {
+      if (!cur.makeup || cur.makeup === 'none') { reply(d, null, '이미 깨끗해요'); return; }
+      patch = { makeup: 'none' }; name = '뽀득뽀득 세수';
+    } else if (d.kind === 'undo') {
+      const back = lookUndo(id); if (!back) { reply(d, null, '되돌릴 모습이 없어요'); return; }
+      sendLook(id, d, '아까 모습'); return;
+    }
+    if (!patch) { reply(d, null); return; }
+    lookPatch(id, patch); sendLook(id, d, name);
+  }
+  function sendLook(id, d, name) {
+    let pics;
+    if (id === 'me') { charImg = charSnap(); pics = charPics(); } else pics = frPics(id);
+    if (frame) frame.contentWindow.postMessage({ v3dress: 1, id: id === 'me' ? 'gyuna' : id, ...pics, beauty: { kind: d.kind, name, ok: 1, ref: d.ref } }, '*');
+  }
+  function reply(d, pics, msg) { if (frame) frame.contentWindow.postMessage({ v3beauty: 1, id: d.id, kind: d.kind, ok: 0, msg: msg || '', ref: d.ref }, '*'); }
+
+  // 네일 작업대: 따로 만든 화면(nail.html)을 위에 얹어요. 나가면 iframe을 지워서 메모리를 돌려줘요
+  function openNail(mode) {
+    const n = $('nail'); n.classList.add('on'); let f = n.querySelector('iframe');
+    const src = 'nail.html?q=' + ((window.V3Q || {}).level || 'mid') + (mode === 'gallery' ? '&gallery=1' : '');
+    if (!f) { f = document.createElement('iframe'); f.id = 'nailFrame'; f.title = '네일 작업대'; n.appendChild(f); }
+    f.src = src; setTimeout(() => { try { f.focus(); } catch (e) {} }, 300);
+  }
+  function closeNail() {
+    const n = $('nail'), f = n.querySelector('iframe'); if (f) { f.src = 'about:blank'; f.remove(); } n.classList.remove('on');
+    if (frame) frame.contentWindow.postMessage({ v3nailBack: 1 }, '*');   // 건물 안 작품 액자 새로 그리기
+  }
+
   // ---------- 열기 ----------
-  function charSnap() { const c = document.createElement('canvas'); draw(c, S, wideCrop(S)); return c; }
+  function charSnap() { const c = document.createElement('canvas'); draw(c, ME, wideCrop(ME), (window.V3Q || {}).snap || 640); if (charImg && charImg !== c) charImg.width = charImg.height = 1; return c; }   // 지구 위 내 모습: 화면 크기에 맞춰 작게, 예전 그림은 바로 놓아줘요
   async function open(o) {
     await ready; el.classList.add('on'); size(); charImg = charSnap();
     const head = $('toDress').querySelector('canvas'); draw(head, S, sq(crop('head', S)), 120);
@@ -763,7 +1065,8 @@ window.World = (() => {
     if (o && o.room && frame) { $('room').classList.add('on'); sync(o.add); }   // 건물에서 꾸미러 왔으면 그 건물로
   }
   addEventListener('resize', () => { if (el.classList.contains('on')) { size(); kick(); } });
-  return { open };
+  const go = id => { const p = WORLD.places.find(x => x.id === id); if (p) enter(p); };   // 바로 들어가기 (테스트·나중에 바로가기 버튼용)
+  return { open, go };
 })();
 </script>
 </html>
