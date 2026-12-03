@@ -4643,6 +4643,59 @@ ${[['💖', '하트 아트'], ['⭐', '별빛 아트'], ['🌸', '꽃 아트'], 
     T.hairChair.onSeat = (c, h) => v3Who(c) ? beautyGo(c, h, 'hair') : hc(c, h);
     T.vanity.onSeat = (c, h) => v3Who(c) ? beautyGo(c, h, 'makeup') : vn(c, h); }
   addEventListener('message', e => { if ((e.data || {}).v3open === 'salon') setTimeout(() => G_.toast('💖 반짝 뷰티살롱에 어서 오세요! 친구를 의자에 앉혀 봐요'), 500); });
+  // ---------- 2026-12 뷰티살롱 꾸밈 2탄: 분위기 소품 + 바닥 그림자 (코드 그림, PNG 0개) ----------
+  const b5Shadow = (w, h) => `<ellipse cx="${w / 2}" cy="${h - 4}" rx="${w * 0.42}" ry="4.5" fill="rgba(59,42,34,.13)"/>`;
+  ['sChair', 'sMirror', 'sWash', 'sPerm', 'sCart', 'sVanity', 'sCosme', 'sFaceWash', 'sNailDesk', 'sStool', 'sRing', 'sBook'].forEach(k => {   // 바닥에 닿는 큰 가구에 살짝 그림자
+    const t = T[k], f = t.svg; t.svg = o => f(o).replace(/^(<svg[^>]*>)/, `$1${b5Shadow(t.w, t.h)}`);
+  });
+  const neonTxt = (on) => on ? `<g opacity=".55"><path d="M75 80C44 60 30 46 30 32C30 20 38 12 48 12C58 12 66 18 75 28C84 18 92 12 102 12C112 12 120 20 120 32C120 46 106 60 75 80Z" fill="none" stroke="#FF8FC8" stroke-width="12"/></g>` : '';
+  Object.assign(T, {
+    sGarland: { name: '반짝 가랜드', w: 280, h: 70, layer: 'wall', key: o => o.off ? 0 : 1,
+      svg: o => sv(280, 70, `<path d="M6 10Q140 52 274 10" fill="none" stroke="${INK}" stroke-width="3"/>
+${[0, 1, 2, 3, 4, 5, 6, 7].map(i => { const t = (i + 0.5) / 8, x = 6 + 268 * t, y = 10 + 42 * 4 * t * (1 - t) * 0.5 * 2 - 2; const c = ['#FF8FB8', '#C9AEFF', '#7FD8C0', '#FFE27A'][i % 4];
+  return `<path d="M${x - 12} ${y}L${x + 12} ${y}L${x} ${y + 26}Z" fill="${c}" ${B5T}/>`; }).join('')}
+${[0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => { const t = i / 8, x = 6 + 268 * t, y = 10 + 42 * 4 * t * (1 - t) * 0.5 * 2; return `<circle cx="${x}" cy="${y}" r="5" fill="${o.off ? '#EDE6DA' : (i % 2 ? '#FFF6C2' : '#FFD6EA')}" ${B5T}/>${o.off ? '' : `<circle cx="${x}" cy="${y}" r="10" fill="${i % 2 ? '#FFF6C2' : '#FFD6EA'}" opacity=".45"/>`}`; }).join('')}`),
+      tap: o => { o.off = !o.off; layout(); G_.sfx(o.off ? 'tick' : 'magic'); if (!o.off) fx(o, '✨'); persist(); } },
+    sNeon: { name: '하트 네온사인', w: 150, h: 96, layer: 'wall', key: o => o.off ? 0 : 1,
+      svg: o => sv(150, 96, `<rect x="3" y="3" width="144" height="90" rx="14" fill="#3D2F45" ${B5O}/>${neonTxt(!o.off)}
+<path d="M75 80C44 60 30 46 30 32C30 20 38 12 48 12C58 12 66 18 75 28C84 18 92 12 102 12C112 12 120 20 120 32C120 46 106 60 75 80Z" fill="none" stroke="${o.off ? '#6E5A73' : '#FFD9F0'}" stroke-width="4" stroke-linejoin="round"/>
+
+${o.off ? '' : `<circle cx="132" cy="20" r="3" fill="#FFF6C2"/><circle cx="18" cy="74" r="2.4" fill="#B9F5FF"/><circle cx="134" cy="72" r="2" fill="#FFD9F0"/>`}`),
+      tap: o => { o.off = !o.off; layout(); G_.sfx(o.off ? 'tick' : 'ding'); if (!o.off) fx(o, '💖'); persist(); } },
+    sShelf: { name: '벽 선반', w: 150, h: 92, layer: 'wall', tops: [{ dx: -40, dy: -58 }, { dx: 40, dy: -58 }],
+      svg: () => sv(150, 92, `<rect x="4" y="58" width="142" height="10" rx="4" fill="#E9B98F" ${B5O}/><path d="M22 68v14l16-14M128 68v14l-16-14" fill="none" stroke="${INK}" stroke-width="2.5"/>
+<path d="M58 58V40h22v18" fill="#FFB3CF" ${B5T}/><path d="M69 40c-6-14-18-14-22-10 8 0 14 4 18 10M69 40c4-16 16-20 22-14-8 0-16 6-20 14M69 40c0-14 4-22 8-26 2 10 0 18-6 26" fill="#7FCF9A" ${B5T}/>
+<rect x="96" y="40" width="10" height="18" rx="3" fill="#7FD8E4" ${B5T}/><rect x="110" y="34" width="12" height="24" rx="4" fill="#FFE27A" ${B5T}/><rect x="112" y="28" width="8" height="7" rx="2" fill="#fff" ${B5T}/>
+<path d="M18 58v-16a8 8 0 0 1 16 0v16" fill="#fff" ${B5T}/><path d="M18 46h16M18 52h16" stroke="#FFB3CF" stroke-width="2.5"/>`) },
+    sCounter: { name: '안내 데스크', w: 176, h: 118,
+      svg: () => sv(176, 118, `${b5Shadow(176, 118)}<rect x="10" y="44" width="156" height="68" rx="10" fill="#FFC6DD" ${B5O}/><path d="M14 64h148" stroke="#fff" stroke-width="5" opacity=".7"/>
+<rect x="4" y="34" width="168" height="14" rx="6" fill="#fff" ${B5O}/>${[0, 1, 2, 3, 4, 5].map(i => `<path d="M${22 + i * 26} 72q6 10 12 0" fill="none" stroke="#E98DB0" stroke-width="3" stroke-linecap="round"/>`).join('')}
+<text x="88" y="100" font-size="13" text-anchor="middle" fill="#E85A92" font-family="Jua,sans-serif">어서 오세요 💖</text>
+<path d="M120 34a10 10 0 0 1 20 0Z" fill="#FFD84D" ${B5T}/><rect x="118" y="32" width="24" height="4" rx="2" fill="#E0B85A" ${B5T}/><circle cx="130" cy="22" r="2.5" fill="${INK}"/>
+<path d="M30 34v-12h16v12" fill="#BFE6FF" ${B5T}/>${[[32, 14, '#FF8FB8'], [40, 10, '#FFE27A'], [46, 16, '#C9AEFF']].map(([x, y, c]) => `<circle cx="${x}" cy="${y}" r="6" fill="${c}" ${B5T}/>`).join('')}
+<rect x="60" y="22" width="36" height="12" rx="3" fill="#fff" ${B5T}/><path d="M66 28h24" stroke="#C9B5C9" stroke-width="2.5" stroke-linecap="round"/>`),
+      tap: o => { anim(o, 'dv-wiggle'); G_.sfx('ding'); fx(o, '🛎️'); G_.toast(rnd(['💖 어서 오세요! 오늘은 어떤 변신을 할까요?', '✂️ 머리는 왼쪽, 💄 화장은 가운데, 💅 네일은 오른쪽이에요!', '🌟 오늘의 추천: 반짝반짝 글리터 네일!', '🪞 마음에 안 들면 되돌리기 거울로 돌아갈 수 있어요'])); } },
+    sHandModel: { name: '네일 손 모형', w: 70, h: 104, key: () => nailStamp,
+      svg: () => { const w = nailWorks().slice(-1)[0], n = (w && w.nails) || [];
+        return sv(70, 104, `${b5Shadow(70, 104)}<rect x="22" y="86" width="26" height="12" rx="4" fill="#C9AEFF" ${B5T}/><rect x="30" y="68" width="10" height="20" fill="#D9D6E3" ${B5T}/>
+<path d="M18 70Q14 50 16 40L14 22q0-6 5-6t5 6l1 14 1-24q0-6 5-6t5 6l1 22 2-20q0-6 5-6t5 6l-1 22 4-14q2-5 6-4t4 6l-6 22Q56 66 50 70Z" fill="#FFE6D6" ${B5T}/>
+${[[19, 20, -6], [30, 14, -2], [41, 16, 3], [52, 24, 12]].map(([x, y, a], i) => `<rect x="${x - 3.4}" y="${y - 3}" width="7" height="9" rx="3.5" fill="${(n[i + 1] && n[i + 1].base && n[i + 1].base.c) || '#FF8FB8'}" transform="rotate(${a} ${x} ${y})" stroke="${INK}" stroke-width="1.3"/>`).join('')}`); },
+      tap: o => { anim(o, 'dv-wiggle'); G_.sfx('magic'); fx(o, '💅'); G_.toast(nailWorks().length ? '💅 우리 가게 최신 작품이에요!' : '💅 네일 테이블에서 첫 작품을 만들면 여기에 보여요'); } },
+    sMonstera: { name: '몬스테라 화분', w: 96, h: 150,
+      svg: () => sv(96, 150, `${b5Shadow(96, 150)}<path d="M26 104h44l-6 42H32Z" fill="#FF9EC4" ${B5O}/><rect x="22" y="98" width="52" height="12" rx="5" fill="#FFC6DD" ${B5O}/>
+<path d="M48 100V60M48 80Q30 70 22 52M48 76Q66 64 74 44M48 62Q46 40 50 22" stroke="#4E8A3A" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+<path d="M22 52C6 50 4 30 14 22c10-6 20 2 22 14 2 10-4 16-14 16Z" fill="#7FCF9A" ${B5T}/><path d="M74 44c16-4 20-24 10-32-10-6-22 2-24 14-2 10 4 18 14 18Z" fill="#6CC08A" ${B5T}/><path d="M50 22c-10-6-12-18-4-22 10 0 16 10 12 22Z" fill="#8FDBA6" ${B5T}/>
+<path d="M18 32l8 6M16 42l10 2M78 22l-8 6M82 32l-10 2" stroke="#4E8A3A" stroke-width="2"/>`),
+      tap: o => { anim(o, 'dv-wiggle'); fx(o, '🌿'); G_.sfx('pet'); } },
+  });
+  BMAP.salon.shop.push('sGarland', 'sNeon', 'sShelf', 'sCounter', 'sHandModel', 'sMonstera');
+  function b5Decor() {   // 새 소품 (처음 만든 방에도, 예전에 만들어 둔 방에도 한 번만)
+    const add = (t, xu, y, extra = {}) => { (S.rooms.salon = S.rooms.salon || []).push({ id: 'o' + (++S.n), t, x: xu / ROOMS.salon.w0, y, ...extra }); };
+    add('sGarland', 440, .13); add('sNeon', 470, .34); add('sGarland', 1160, .13); add('sShelf', 1390, .32);
+    add('sCounter', 1480, .7); add('sHandModel', 1960, .64); add('sMonstera', 2170, .68); add('sGarland', 1800, .12);
+  }
+  const b5dLoad = load;
+  load = () => { b5dLoad(); if (!S.b5d) { S.b5d = 1; b5Decor(); persist(); } };
   // ---------- 연결 ----------
   return {
     mount(el) {
