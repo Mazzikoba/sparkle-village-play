@@ -3875,7 +3875,7 @@ ${[0, 1, 2, 3].map(i => cupG(i, pos(0, i))).join('')}`);
   SHAPES.push(['ring', '동그란 링', 1]);
   T.bk_ring = { name: '동그란 링 블록', w: 31, h: 28, small: true, brick: 1, key: o => o.c || 0, svg: o => brickSVG('ring', BCOL[(o.c || 0) % BCOL.length], 1) };
   let v3Game = false;
-  const v3Close = () => { if (cur) S.cams[cur] = cam; flush(); dispatchEvent(new Event('v3close')); try { parent.postMessage({ v3: 'close' }, '*'); } catch (e) {} };
+  const v3Close = () => { window.v3Away = true; if (cur) S.cams[cur] = cam; flush(); dispatchEvent(new Event('v3close')); try { parent.postMessage({ v3: 'close' }, '*'); } catch (e) {} };
   const v3CloseGame = closeGame;
   closeGame = quiet => { v3CloseGame(quiet); if (!quiet && v3Game) { v3Game = false; v3Close(); } };
   // 내 캐릭터 그림 넣기. 규나는 늘 꾸미기 모습 그대로 보이게, 버전2에서 바뀐 옷·장식은 원래대로 돌려요
@@ -3892,7 +3892,7 @@ ${[0, 1, 2, 3].map(i => cupG(i, pos(0, i))).join('')}`);
   }
   // ---------- 친구 꾸미기 = 버전3 꾸미기 화면 ----------
   // 사람 버튼(예전 👗)·친구 만들기 칸·친구 카드의 꾸미기 → 바깥 꾸미기 화면을 열어요 (버전2 친구 꾸미기 창은 안 써요)
-  openMaker = id => { setTray(false); cardEl.classList.remove('show'); try { parent.postMessage({ v3: 'maker', id: id || null }, '*'); } catch (e) {} };
+  openMaker = id => { window.v3Away = true; dispatchEvent(new Event('v3close')); setTray(false); cardEl.classList.remove('show'); try { parent.postMessage({ v3: 'maker', id: id || null }, '*'); } catch (e) {} };
   const V3_ICON = '<svg viewBox="0 0 100 100" aria-hidden="true" style="width:64%;height:64%;display:block;margin:auto"><circle cx="50" cy="30" r="15" fill="#fff"/><path d="M28 90V68q0-16 22-16t22 16v22q0 5-5 5H33q-5 0-5-5Z" fill="#fff"/></svg>';
   const v3Icon = () => root.querySelectorAll('.dv-mkbtn').forEach(b => { b.innerHTML = V3_ICON; b.style.background = '#9B7BE0'; b.title = '친구 꾸미기'; b.setAttribute('aria-label', '친구 꾸미기'); });
   // 꾸미기에서 만든 친구(id m…) = 버전2의 '만든 친구'(S.custom, v3:1 표시)로 넣고, 그림은 꾸미기 부품 PNG
@@ -3911,13 +3911,14 @@ ${[0, 1, 2, 3].map(i => cupG(i, pos(0, i))).join('')}`);
   window.addEventListener('message', e => {
     const d = e.data || {};
     if (d.v3dress) { v3Pics(d); if (cur) layout(); if (trayOpen) renderTray(); persist(); return; }
-    if (d.v3sync) {   // 꾸미기 화면에서 돌아왔어요: 바뀐 모습·만든 친구 반영, 새 친구는 지금 건물로
+    if (d.v3sync) { window.v3Away = false;   // 꾸미기 화면에서 돌아왔어요: 바뀐 모습·만든 친구 반영, 새 친구는 지금 건물로
       v3Made(d.made); v3Pics(d); v3Icon();
       if (d.add && cur && !charsHere().some(c => c.cid === d.add)) { const o = newChar(d.add, (cam + W * .5) / WW, clamp(floorY() + .3, 0, .95)); layout(); animEl(els[o.id], 'dv-pop'); nameTag(o); G_.fireworks(false); G_.sfx('win'); }
       else if (cur) layout();
       if (trayOpen) renderTray(); persist(); flush(); return;
     }
     if (!d.v3open) return;
+    window.v3Away = false;
     v3Made(d.made); v3Icon();
     // 꾸미기에서 만든 내 캐릭터를 규나 그림 자리에 넣어요 (서 있는 모습 / 앉은 모습)
     if (d.stand) v3Pics(d);
@@ -4137,7 +4138,7 @@ ${[0, 1, 2, 3, 4, 5].map(i => `<path d="M${6 + i * 23} 22q11.5 12 23 0" fill="${
     { name: '소나무야', beat: 330, style: 'lull', meter: 3, pick: 1, n: tune('G4 1,C5 .75,C5 .25,C5 1.5,D5 .5,E5 .75,E5 .25,E5 1.5,E5 .5,D5 .5,E5 .5,F5 1,B4 1,D5 1,C5 2,G5 .5,G5 .5,E5 .5,A5 1.5,G5 .5,G5 .5,F5 .5,F5 1.5,F5 .5,F5 .5,D5 .5,G5 1.5,F5 .5,F5 .5,E5 .5,E5 1,G4 1,C5 .75,C5 .25,C5 1.5,D5 .5,E5 .75,E5 .25,E5 1.5,E5 .5,D5 .5,E5 .5,F5 1,B4 1,D5 1,C5 2,- 3') },
   ];
   let sledding = false;
-  const carolBoxOn = () => cur === 'xmascafe' && !document.hidden && (S.rooms.xmascafe || []).find(o => o.t === 'carolBox' && !o.off);
+  const carolBoxOn = () => cur === 'xmascafe' && !document.hidden && !window.v3Away && (S.rooms.xmascafe || []).find(o => o.t === 'carolBox' && !o.off);
   const carolHere = () => !!carolBoxOn();
   // ---------- 음악 (2026-12-03 새 소리): 피아노 음색 + 마디마다 고른 화음 반주 + 방 안 울림, 곡 전체를 한 번에 예약 ----------
   const TEMPO = 1.134, ACC = .72;
@@ -4145,7 +4146,7 @@ ${[0, 1, 2, 3, 4, 5].map(i => `<path d="M${6 + i * 23} 22q11.5 12 23 0" fill="${
   const midi = n => { const m = /^([A-G])(#?)(\d)$/.exec(n); return m ? ({ C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[m[1]] + (m[2] ? 1 : 0) + 12 * (+m[3] + 1)) : null; };
   const mhz = m => 440 * 2 ** ((m - 69) / 12);
   function room(a) {
-    if (roomBuf) return roomBuf; const len = Math.floor(a.sampleRate * 2.2), b = a.createBuffer(2, len, a.sampleRate);
+    if (roomBuf && roomBuf.sampleRate === a.sampleRate) return roomBuf; const len = Math.floor(a.sampleRate * 1.5), b = a.createBuffer(2, len, a.sampleRate);
     for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 3.2; }
     return roomBuf = b;
   }
@@ -4153,7 +4154,7 @@ ${[0, 1, 2, 3, 4, 5].map(i => `<path d="M${6 + i * 23} 22q11.5 12 23 0" fill="${
     const p = a.createStereoPanner(); p.pan.value = pan || 0; p.connect(dst);
     const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = Math.min(9000, f * (4 + vel * 6)); lp.Q.value = .3; lp.connect(p);
     const sus = Math.min(3.2, 1.1 + 260 / f), end = t + dur + .35;
-    [[1, 1, 'triangle'], [2, .42, 'sine'], [3, .2, 'sine'], [4, .1, 'sine'], [5, .05, 'sine']].forEach(([m, amp, type], k) => {
+    [[1, 1, 'triangle'], [2, .45, 'sine'], [3, .22, 'sine']].forEach(([m, amp, type], k) => {
       const o = a.createOscillator(), g = a.createGain(); o.type = type; o.frequency.value = f * m * (1 + k * .0007); o.detune.value = (Math.random() - .5) * 4;
       const v = .16 * vel * amp;
       g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .006);
@@ -4177,15 +4178,15 @@ ${[0, 1, 2, 3, 4, 5].map(i => `<path d="M${6 + i * 23} 22q11.5 12 23 0" fill="${
     });
   }
   const voicing = k => CH[k].map(pc => { let m = 60 + pc; while (m > 67) m -= 12; while (m < 55) m += 12; return m; }).sort((x, y) => x - y);
-  // 곡 한 번 틀기. 길이(ms)를 돌려줘요. onEnd: 끝까지 다 나오면 (멈추면 안 불려요)
-  function songPlay(s, onEnd) {
-    songStop(); const a = audio(); if (!a) return s.n.reduce((x, [, b]) => x + b, 0) * s.beat * TEMPO;
-    const out = a.createGain(); out.connect(a.destination);
-    const comp = a.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 3; comp.connect(out);
+  // 지지직 잡음 없애기(2026-12-03): 음마다 실시간으로 소리를 만들면 폰이 버거워 끊기고 지직거려요.
+  // 그래서 곡 전체를 미리 한 번 녹음(OfflineAudioContext)해 두고, 틀 때는 녹음 파일 하나만 재생해요. 소리 크기도 고르게 맞춰요.
+  const songLen = s => s.n.reduce((x, [, b]) => x + b, 0) * s.beat * TEMPO;   // ms
+  function build(a, s, t0) {
+    const comp = a.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 3; comp.connect(a.destination);
     const dry = a.createGain(); dry.gain.value = .85; dry.connect(comp);
     const rev = a.createConvolver(), wet = a.createGain(); wet.gain.value = .22; rev.buffer = room(a); rev.connect(wet); wet.connect(comp);
     const inp = a.createGain(); inp.connect(dry); inp.connect(rev);
-    const B = s.beat / 1000 * TEMPO, t0 = a.currentTime + .06; let pos = 0;
+    const B = s.beat / 1000 * TEMPO; let pos = 0;
     s.n.forEach(([n, d]) => { const m = midi(n);
       if (m != null) { const h = s.human ? (Math.random() - .5) * .016 : 0, v = s.human ? .85 + Math.random() * .12 : .95; piano(a, inp, mhz(m + (s.up || 0)), t0 + pos * B + h, d * B * .95, v, 0); }
       pos += d; });
@@ -4195,11 +4196,34 @@ ${[0, 1, 2, 3, 4, 5].map(i => `<path d="M${6 + i * 23} 22q11.5 12 23 0" fill="${
       else if (s.style === 'lull') { piano(a, inp, mhz(r), ut, B * 3, .5 * ACC, .15); [r + 12, v[0], v[1], v[2], v[1], v[0]].forEach((m, i) => piano(a, inp, mhz(m), ut + i * B * .5, B * .9, .22 * ACC, -.25 + i * .08)); }
       else { piano(a, inp, mhz(r), ut, B * 1.8, .5 * ACC, .15); v.forEach((m, j) => piano(a, inp, mhz(m), ut + B + j * .012, B * .95, (.24 + Math.random() * .04) * ACC, -.2)); }
     });
-    const len = pos * B * 1000, me = { s, out, t: setTimeout(() => { if (now === me) { now = null; setTimeout(() => out.disconnect(), 1500); if (onEnd) onEnd(); } }, len + 600) };
-    now = me; return len;
+  }
+  function songBuf(s) {   // 곡 녹음 (한 번만, 기억해 둬요)
+    if (s._buf) return s._buf;
+    const O = window.OfflineAudioContext || window.webkitOfflineAudioContext; if (!O) return s._buf = Promise.resolve(null);
+    const sr = 22050, off = new O(2, Math.ceil((songLen(s) / 1000 + 2.8) * sr), sr);
+    build(off, s, .05);
+    return s._buf = off.startRendering().then(buf => {   // 가장 큰 소리를 0.8에 맞춰 찢어지는 소리(클리핑) 없이
+      let pk = 0; for (let c = 0; c < buf.numberOfChannels; c++) { const d = buf.getChannelData(c); for (let i = 0; i < d.length; i += 2) { const v = Math.abs(d[i]); if (v > pk) pk = v; } }
+      const g = pk > 0 ? .8 / pk : 1; for (let c = 0; c < buf.numberOfChannels; c++) { const d = buf.getChannelData(c); for (let i = 0; i < d.length; i++) d[i] *= g; }
+      return buf;
+    }).catch(() => null);
+  }
+  const preload = list => list.reduce((p, s) => p.then(() => songBuf(s)), Promise.resolve());   // 하나씩 차례로 (폰이 버겁지 않게)
+  // 곡 한 번 틀기. 길이(ms)를 돌려줘요. onEnd: 끝까지 다 나오면 (멈추면 안 불려요)
+  function songPlay(s, onEnd) {
+    songStop(); const len = songLen(s), a = audio(); if (!a) return len;
+    const me = { s }; now = me;
+    songBuf(s).then(buf => {
+      if (now !== me || !buf) return;
+      const src = a.createBufferSource(), out = a.createGain(); src.buffer = buf; out.gain.value = .9; src.connect(out); out.connect(a.destination);
+      me.src = src; me.out = out; me.t = setTimeout(() => { if (now === me) { now = null; if (onEnd) onEnd(); } }, len + 600);
+      src.onended = () => { try { out.disconnect(); } catch (e) {} };
+      src.start();
+    });
+    return len;
   }
   function songStop() { if (!now) return; const p = now; now = null; clearTimeout(p.t);
-    try { p.out.gain.setTargetAtTime(0, p.out.context.currentTime, .08); setTimeout(() => p.out.disconnect(), 500); } catch (e) {} }
+    if (p.out) try { p.out.gain.setTargetAtTime(0, p.out.context.currentTime, .06); p.src.stop(p.out.context.currentTime + .4); } catch (e) {} }
   const isCarol = () => now && CAROLS.includes(now.s);
   // 축음기에서 고른 캐롤을 처음부터 (이미 그 곡이 나오고 있으면 그대로). 끝나면 다시 처음부터. 썰매가 달리는 동안은 쉬어요
   function carolStart() {
@@ -4214,9 +4238,11 @@ ${[0, 1, 2, 3, 4, 5].map(i => `<path d="M${6 + i * 23} 22q11.5 12 23 0" fill="${
     setTimeout(() => { sledding = false; if (now && now.s === JINGLE) songStop(); carolStart(); }, JDUR + 200);
   }
   // 방을 나가거나 축음기를 끄면 바로 멈춰요
-  setInterval(() => { if (!now) return; const s = now.s;
-    if (document.hidden || (CAROLS.includes(s) && !carolHere()) || (s === JINGLE && cur !== 'xmascafe') || (WALTZ.includes(s) && cur !== 'rink')) songStop(); }, 500);
-  addEventListener('v3close', carolStop);
+  setInterval(() => {
+    if (cur === 'xmascafe' && !window.v3Away) preload([...CAROLS, JINGLE]); else if (cur === 'rink' && !window.v3Away) preload(WALTZ);   // 들어오면 미리 녹음
+    if (!now) return; const s = now.s;
+    if (document.hidden || window.v3Away || (CAROLS.includes(s) && !carolHere()) || (s === JINGLE && cur !== 'xmascafe') || (WALTZ.includes(s) && cur !== 'rink')) songStop(); }, 500);
+  addEventListener('v3close', () => { sledding = false; songStop(); });   // 건물 나가면 음악 끄기
   document.addEventListener('visibilitychange', () => { if (document.hidden) carolStop(); else if (carolHere()) carolStart(); });
   addEventListener('pointerdown', () => { if (!sledding && carolHere()) { audio(); carolStart(); } }, true);   // 소리는 처음 누를 때부터 켜질 수 있어요
   // 루돌프 썰매: 친구 2명을 태우고 썰매(루돌프)를 누르면 오른쪽으로 쭉 달려가 → 뒤돌아 왼쪽으로 돌아와 → 다시 원래 방향 (노래 한 번 길이)
