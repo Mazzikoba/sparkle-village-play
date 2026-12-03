@@ -3890,10 +3890,35 @@ ${[0, 1, 2, 3].map(i => cupG(i, pos(0, i))).join('')}`);
     Object.entries(d.chars || {}).forEach(([id, p]) => v3Pic(id, p));
     looksV++;
   }
+  // ---------- 친구 꾸미기 = 버전3 꾸미기 화면 ----------
+  // 사람 버튼(예전 👗)·친구 만들기 칸·친구 카드의 꾸미기 → 바깥 꾸미기 화면을 열어요 (버전2 친구 꾸미기 창은 안 써요)
+  openMaker = id => { setTray(false); cardEl.classList.remove('show'); try { parent.postMessage({ v3: 'maker', id: id || null }, '*'); } catch (e) {} };
+  const V3_ICON = '<svg viewBox="0 0 100 100" aria-hidden="true" style="width:64%;height:64%;display:block;margin:auto"><circle cx="50" cy="30" r="15" fill="#fff"/><path d="M28 90V68q0-16 22-16t22 16v22q0 5-5 5H33q-5 0-5-5Z" fill="#fff"/></svg>';
+  const v3Icon = () => root.querySelectorAll('.dv-mkbtn').forEach(b => { b.innerHTML = V3_ICON; b.style.background = '#9B7BE0'; b.title = '친구 꾸미기'; b.setAttribute('aria-label', '친구 꾸미기'); });
+  // 꾸미기에서 만든 친구(id m…) = 버전2의 '만든 친구'(S.custom, v3:1 표시)로 넣고, 그림은 꾸미기 부품 PNG
+  const v3IsMade = id => /^m/.test(id || '') && (S.custom || []).some(c => c.id === id && c.v3);
+  const v3CharSVG = charSVG;
+  charSVG = (c, pose, face, dO) => { const id = c.cid || c.id, ak = 'char/' + id;
+    if (!dO && !c.costume && ART[ak] && v3IsMade(id)) return artImg(pose === 'sit' && ART[ak + '/sit'] ? ak + '/sit' : ak, ''); return v3CharSVG(c, pose, face, dO); };
+  function v3Made(list) {
+    if (!list) return; S.custom = S.custom || []; const ids = new Set(list.map(m => m.id));
+    S.custom.filter(c => c.v3 && !ids.has(c.id)).forEach(c => Object.values(S.chars).filter(x => x.cid === c.id).forEach(x => { if (els[x.id]) { els[x.id].remove(); delete els[x.id]; } delete S.chars[x.id]; }));
+    S.custom = S.custom.filter(c => !c.v3 || ids.has(c.id));
+    list.forEach(m => { let c = S.custom.find(x => x.id === m.id);
+      if (!c) { c = { id: m.id, v3: 1, kind: 'kid', size: 72, skin: SKINS[1], hair: 'long', hc: HAIR_COLORS[1], outfit: 0, acc: 'none', style: 'dress', glasses: false, body: BODIES[0], ears: 'bunny' }; S.custom.push(c); }
+      c.name = m.name; });
+  }
   window.addEventListener('message', e => {
     const d = e.data || {};
     if (d.v3dress) { v3Pics(d); if (cur) layout(); if (trayOpen) renderTray(); persist(); return; }
+    if (d.v3sync) {   // 꾸미기 화면에서 돌아왔어요: 바뀐 모습·만든 친구 반영, 새 친구는 지금 건물로
+      v3Made(d.made); v3Pics(d); v3Icon();
+      if (d.add && cur && !charsHere().some(c => c.cid === d.add)) { const o = newChar(d.add, (cam + W * .5) / WW, clamp(floorY() + .3, 0, .95)); layout(); animEl(els[o.id], 'dv-pop'); nameTag(o); G_.fireworks(false); G_.sfx('win'); }
+      else if (cur) layout();
+      if (trayOpen) renderTray(); persist(); flush(); return;
+    }
     if (!d.v3open) return;
+    v3Made(d.made); v3Icon();
     // 꾸미기에서 만든 내 캐릭터를 규나 그림 자리에 넣어요 (서 있는 모습 / 앉은 모습)
     if (d.stand) v3Pics(d);
     const m = V3_MAP[d.v3open]; if (!m) return;
@@ -3913,9 +3938,9 @@ ${[0, 1, 2, 3].map(i => cupG(i, pos(0, i))).join('')}`);
   T.vanity.onSeat = c => { c.face = 'happy'; fxAt(c, '💖'); G_.sfx('magic'); };
   // 드레스룸(탈의실): 규나와 친구 4명은 꾸미기 옷 중 하나로 옷만 갈아입어요 (엄마·아빠·작은 친구는 버전2 그대로)
   const v3Change = changeClothes;
-  const V3_DRESS = ['gyuna', 'serin', 'ria', 'deunhae', 'rayul'];   // 꾸미기 부품으로 그린 친구들
+  const V3_DRESS = ['gyuna', 'serin', 'ria', 'deunhae', 'rayul'];   // 꾸미기 부품으로 그린 친구들 (+ 꾸미기에서 만든 친구)
   changeClothes = (c, h) => {
-    const who = c.cid || c.id; if (!V3_DRESS.includes(who)) return v3Change(c, h);
+    const who = c.cid || c.id; if (!V3_DRESS.includes(who) && !v3IsMade(who)) return v3Change(c, h);
     if (fitBusy.has(h.id)) return; fitBusy.add(h.id); fitClosed.add(h.id); setOver(h); G_.sfx('tick');
     setTimeout(() => {
       fitBusy.delete(h.id); fitClosed.delete(h.id); setOver(h);

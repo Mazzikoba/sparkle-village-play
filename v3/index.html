@@ -47,6 +47,21 @@ body{background:var(--bg);color:var(--ink);font-family:var(--font);background-im
 .grp.wear{background:var(--wear)}.panel.g-wear{background:var(--wearSoft)}
 .done{position:absolute;left:8px;top:8px;z-index:2;width:58px;height:58px;border-radius:50%;border:3px solid var(--ink);background:#7ed07a;cursor:pointer;display:grid;place-items:center}
 .done::after{content:"";width:14px;height:26px;border:solid #fff;border-width:0 7px 7px 0;transform:translateY(-3px) rotate(45deg)}
+/* ---------- 친구 줄 (꾸밀 사람 고르기) ---------- */
+.who{position:absolute;left:76px;right:4px;top:8px;z-index:3;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px}
+.who::-webkit-scrollbar{display:none}.who[hidden]{display:none}
+.wb{width:54px;height:54px;flex:none;border-radius:50%;border:3px solid var(--ink);background:#fff;padding:0;overflow:hidden;cursor:pointer}
+.wb canvas,.wb svg{width:100%;height:100%;display:block}
+.wb.on{border-color:var(--pick);box-shadow:0 0 0 3px var(--pick)}
+.del{position:absolute;left:8px;top:74px;z-index:3;width:50px;height:50px;border-radius:50%;border:3px solid var(--ink);background:#fff;cursor:pointer;padding:8px}
+.del svg{width:100%;height:100%;display:block}.del.sure{background:#ff8a7a;animation:pop .3s ease}.del[hidden]{display:none}
+.nameBox{position:absolute;inset:0;z-index:6;display:none;place-items:center;background:rgba(59,44,63,.35)}
+.nameBox.on{display:grid}
+.nameBox div{display:flex;gap:10px;align-items:center;background:#fff;border:3px solid var(--ink);border-radius:999px;padding:10px 10px 10px 24px}
+#nameIn{font:inherit;font-size:28px;width:7em;border:0;outline:0;background:transparent;color:var(--ink)}
+#nameOk{width:54px;height:54px;border-radius:50%;border:3px solid var(--ink);background:#7ed07a;cursor:pointer;display:grid;place-items:center}
+#nameOk::after{content:"";width:12px;height:22px;border:solid #fff;border-width:0 6px 6px 0;transform:translateY(-3px) rotate(45deg)}
+@media (max-height:500px),(orientation:portrait) and (max-width:500px){.wb{width:44px;height:44px}.who{left:66px}}
 /* ---------- 작은 지구 ---------- */
 .world{position:absolute;inset:0;z-index:5;display:none;overflow:hidden;background:#dff3fb;border-radius:inherit}
 .world.on{display:block}
@@ -69,7 +84,7 @@ body{background:var(--bg);color:var(--ink);font-family:var(--font);background-im
 @media (max-height:500px),(orientation:portrait) and (max-width:500px){.rbtn,.jump{width:48px;height:48px}#vname{font-size:19px}}
 </style>
 <div class="app">
-  <div class="stage"><button class="done" id="done" type="button" aria-label="완성"></button><canvas id="view" aria-label="규나"></canvas></div>
+  <div class="stage"><button class="done" id="done" type="button" aria-label="완성"></button><div class="who" id="who" hidden></div><button class="del" id="del" type="button" aria-label="이 친구 지우기" hidden><svg viewBox="0 0 100 100"><g stroke="#3b2c3f" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M22 30h56M40 30V20h20v10M28 30l5 52h34l5-52"/><path d="M44 44v26M56 44v26"/></g></svg></button><canvas id="view" aria-label="규나"></canvas></div>
   <div class="panel" id="panel"><div class="grid" id="grid"></div><div class="slide" id="slideBox"><input type="range" id="tone" min="-40" max="40" value="0" aria-label="밝기 조절"></div></div>
   <div class="tabs" id="tabs"></div>
   <div class="world" id="world">
@@ -79,6 +94,7 @@ body{background:var(--bg);color:var(--ink);font-family:var(--font);background-im
     <div class="plate" id="plate"><span id="vname"></span><input id="vinput" maxlength="10" aria-label="마을 이름"><button id="vedit" type="button" aria-label="이름 바꾸기"></button></div>
     <div class="room" id="room"></div>
   </div>
+  <div class="nameBox" id="nameBox"><div><input id="nameIn" maxlength="6" placeholder="이름" aria-label="새 친구 이름"><button id="nameOk" type="button" aria-label="이름 정하기"></button></div></div>
 </div>
 <script>// 버전3: PNG 그림의 피부색·머리색만 바꿔 칠하기 (그림은 그대로, SVG 그림 없음)
 // 원리: 각 픽셀이 "기준색 × 밝기"에 가까우면 그 칸으로 보고, 새 색 × 같은 밝기로 바꾼다.
@@ -220,6 +236,7 @@ function crop(name,s){
 }
 let SAVED=0,S={body:'kid',face:'basic',skin:SKINS[0],eyes:'basic',mouth:'basic',brows:'none',marks:'blush',hair:'long',hairc:HAIRS[0],
   outfit:'none',back:'none',hat:'none',glasses:'none',tone:{skin:0,hairc:0}},cur='face';
+const DEF=JSON.parse(JSON.stringify(S));   // 처음 모습(새 친구도 여기서 시작)
 try{const v=JSON.parse(localStorage.getItem('v3char')||'null');if(v&&v.body){S={...S,...v,tone:{...S.tone,...(v.tone||{})}};SAVED=1;}}catch(e){}
 // 어른 꾸미기는 뺐어요(2026-12-02): 예전에 어른으로 저장했으면 아이로, 어른 옷은 비슷한 아이 옷으로
 if(S.body!=='kid'){S.body='kid';const o=S.outfit,A={a_dress:'dress',suit:'tux'};
@@ -293,16 +310,57 @@ function applySet(s,o){if(o==='none'){s.outfit='none';s.hat='none';s.back='none'
   const t=PARTS.sets[o];s.outfit=t.outfit;s.hat=t.hat;s.back=t.back;return s;}
 function curSet(s){for(const [o,t] of Object.entries(PARTS.sets))if(s.outfit===t.outfit&&s.hat===t.hat&&s.back===t.back)return o;
   return s.outfit==='none'&&s.hat==='none'&&s.back==='none'?'none':'';}
-function save(){try{localStorage.setItem('v3char',JSON.stringify(S));}catch(e){}}
-function all(anim){drawMain(anim);drawTabs();drawPanel();}
+// ---------- 친구 꾸미기: 같은 화면으로 친구도 꾸며요 ----------
+// 지금 꾸미는 사람 WHO: 'me'(내 캐릭터) · 기본 친구 id(세린 등) · 만든 친구 id(m…) · 'new'(새 친구, 완성 때 이름 정하고 저장)
+// 저장: 내 캐릭터 v3char · 기본 친구 v3frlook(드레스룸 옷은 v3friends) · 만든 친구 v3made [{id,name,cfg}]
+let WHO='me',ME=S,BACK=0;
+const ld=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d;}catch(e){return d;}};
+const st=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}};
+let FRLOOK=ld('v3frlook',{}),MADE=ld('v3made',[]);
+const FRIEND_IDS=()=>Object.keys(window.FRIENDS||{});
+const madeOf=id=>MADE.find(m=>m.id===id);
+const fill=c=>({...DEF,...c,tone:{...DEF.tone,...((c&&c.tone)||{})}});
+function cfgOf(id){
+  if(id==='me')return ME;const m=madeOf(id);if(m)return fill(m.cfg);
+  const w=ld('v3friends',{});return {...fill({...(window.FRIENDS||{})[id],...(FRLOOK[id]||{})}),...(w[id]?{outfit:w[id]}:{})};
+}
+function save(){
+  if(WHO==='me')return st('v3char',S);if(WHO==='new')return;
+  const m=madeOf(WHO);if(m){m.cfg=S;return st('v3made',MADE);}
+  FRLOOK[WHO]=S;st('v3frlook',FRLOOK);const w=ld('v3friends',{});if(w[WHO]){delete w[WHO];st('v3friends',w);}   // 꾸미기에서 고른 옷이 먼저
+}
+// 위쪽 친구 줄: 나 · 세린 · 리아 · 든해 · 라율 · 만든 친구들 · ＋
+const PLUS='<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="50" fill="#ffd6e3"/><path d="M50 28v44M28 50h44" stroke="#ff6f9a" stroke-width="11" stroke-linecap="round"/></svg>';
+function headOf(b,cfg){let cv=b.querySelector('canvas');if(!cv){b.innerHTML='';cv=document.createElement('canvas');b.appendChild(cv);}draw(cv,cfg,sq(crop('head',cfg)),96);}
+function drawWho(){
+  const box=$('who');box.hidden=!SAVED;$('del').hidden=!madeOf(WHO);$('del').classList.remove('sure');if(!SAVED)return;box.innerHTML='';
+  ['me',...FRIEND_IDS(),...MADE.map(m=>m.id),'new'].forEach(id=>{const b=document.createElement('button');b.type='button';b.className='wb'+(id===WHO?' on':'');b.dataset.id=id;
+    b.setAttribute('aria-label',id==='new'?'새 친구':id==='me'?'나':(madeOf(id)||{}).name||id);
+    if(id==='new'&&WHO!=='new')b.innerHTML=PLUS;else headOf(b,id===WHO?S:cfgOf(id));
+    b.onclick=()=>pick(id);box.appendChild(b);});
+  const on=box.querySelector('.on');if(on)on.scrollIntoView({block:'nearest',inline:'nearest'});
+}
+function pick(id){if(id===WHO)return;WHO=id;S=id==='me'?ME:id==='new'?fill({}):cfgOf(id);cur=TABS.some(t=>t.id===cur)?cur:'face';all(true);drawWho();}
+function all(anim){drawMain(anim);drawTabs();drawPanel();const b=document.querySelector('.wb.on');if(b)headOf(b,S);}
+// 건물 안에서 사람 버튼으로 열기 (id: 건물 안 친구 id, 없으면 새 친구)
+window.dressFor=(id,room)=>{BACK=room?1:0;const k=id==='gyuna'?'me':!id?'new':(FRIEND_IDS().includes(id)||madeOf(id))?id:'me';WHO='';pick(k);};
+window.cfgOf=cfgOf;window.madeList=()=>MADE.map(m=>({id:m.id,name:m.name}));window.reloadMade=()=>{MADE=ld('v3made',[]);};
+function finish(add){const room=BACK;WHO='me';S=ME;BACK=0;SAVED=1;all(false);drawWho();World.open(room?{room:1,add}:null);}
+// 새 친구: 완성을 누르면 이름을 적고 친구로 저장
+$('nameOk').onclick=()=>{const n=$('nameIn').value.trim()||'새 친구',id='m'+Date.now().toString(36);
+  MADE.push({id,name:n.slice(0,6),cfg:S});st('v3made',MADE);$('nameBox').classList.remove('on');$('nameIn').value='';finish(id);};
+$('nameIn').addEventListener('keydown',e=>{if(e.key==='Enter')$('nameOk').click();});
+// 만든 친구 지우기: 두 번 누르면 지워요
+$('del').onclick=()=>{const b=$('del');if(!b.classList.contains('sure')){b.classList.add('sure');return;}
+  MADE=MADE.filter(m=>m.id!==WHO);st('v3made',MADE);WHO='';pick('me');};
 let tt;$('tone').addEventListener('input',e=>{S.tone[cur]=+e.target.value;drawMain();clearTimeout(tt);tt=setTimeout(drawTabs,120);});
 $('tone').addEventListener('change',()=>{save();drawPanel();});
 // 완성: 지금 캐릭터를 저장하고 크게 보여 줌 (게임이 생기면 여기서 게임으로 넘어감)
 // 완성: 저장하고 작은 지구로 (다음에 켜면 지구에서 바로 시작)
-$('done').onclick=()=>{save();World.open();};
+$('done').onclick=()=>{if(WHO==='new'){$('nameBox').classList.add('on');setTimeout(()=>$('nameIn').focus(),50);return;}save();finish();};
 (async()=>{
   await Promise.all(Object.entries(IMG).map(async([k,src])=>{const im=new Image();im.src=src;await im.decode();imgs[k]=im;}));
-  all(false);
+  all(false);drawWho();
   const go=()=>window.World?World.open():setTimeout(go,30);   // 지구 화면 코드가 아직 안 읽혔으면 잠깐 기다려요
   if(SAVED)go();
 })();
@@ -604,31 +662,41 @@ window.World = (() => {
   const send = () => { if (want && frame && frame._ok) { frame.contentWindow.postMessage(want, '*'); want = null; } };
   function enter(p) {
     const r = $('room'); r.classList.add('on');
-    want = { v3open: p.id, ...charPics(), chars: allFriends() };
+    want = { v3open: p.id, ...charPics(), chars: allFriends(), made: madeList() };
     if (!frame) { frame = document.createElement('iframe'); frame.id = 'roomFrame'; frame.title = '건물 안';
       frame.onload = () => { frame._ok = 1; send(); }; frame.src = 'rooms.html'; r.appendChild(frame); }
     send();
   }
   const charPics = () => ({ stand: pad(charImg, 1, 100 / 130), sit: pad(charImg, .78, 100 / 112) });
-  // 친구들(세린·리아·든해·라율)도 꾸미기 부품으로 그려서 넘겨요. 갈아입은 옷은 'v3friends'에 저장
-  const FR = window.FRIENDS || {}, BASE = { body: 'kid', face: 'basic', skin: '#fed8c5', eyes: 'basic', mouth: 'basic', brows: 'none', marks: 'blush',
-    hair: 'long', hairc: '#714b42', outfit: 'none', back: 'none', hat: 'none', glasses: 'none', tone: { skin: 0, hairc: 0 } };
-  let wear = {}; try { wear = JSON.parse(localStorage.getItem('v3friends')) || {}; } catch (er) {}
-  const frCfg = id => ({ ...BASE, ...FR[id], tone: { skin: 0, hairc: 0 }, ...(wear[id] ? { outfit: wear[id] } : {}) });
+  // 친구들(세린·리아·든해·라율 + 꾸미기에서 만든 친구)도 꾸미기 부품으로 그려서 넘겨요.
+  // 모습은 꾸미기 화면의 cfgOf(id) (기본 친구 v3frlook · 만든 친구 v3made · 드레스룸 옷 v3friends)
+  const FR = window.FRIENDS || {};
+  const frCfg = id => cfgOf(id);
+  const friendIds = () => [...Object.keys(FR), ...madeList().map(m => m.id)];
   const frCache = {};
   function frPics(id) {
     const cfg = frCfg(id), k = JSON.stringify(cfg); if (frCache[id] && frCache[id].k === k) return frCache[id].p;
     const c = document.createElement('canvas'); draw(c, cfg, wideCrop(cfg));
     const p = { stand: pad(c, 1, 100 / 130), sit: pad(c, .78, 100 / 112) }; frCache[id] = { k, p }; return p;
   }
-  const allFriends = () => Object.fromEntries(Object.keys(FR).map(id => [id, frPics(id)]));
+  const allFriends = () => Object.fromEntries(friendIds().map(id => [id, frPics(id)]));
+  // 꾸미기 화면에서 돌아올 때: 바뀐 그림 전부 + 만든 친구 목록(새 친구는 add로 지금 건물에 데려와요)
+  const sync = add => { if (frame && frame._ok) frame.contentWindow.postMessage({ v3sync: 1, ...charPics(), chars: allFriends(), made: madeList(), add }, '*'); };
   // 드레스룸: 꾸미기 옷(아이 옷) 중 지금과 다른 하나를 골라요
   const pickOutfit = cur => { const l = Object.keys(PARTS.outfit.kid).filter(o => o !== cur); return l[Math.floor(Math.random() * l.length)] || cur; };
   addEventListener('message', e => {
     const d = e.data || {};
     if (d.v3 === 'close') { $('room').classList.remove('on'); kick(); }
     // 옷가게 탈의실: 꾸미기에 있는 옷 중 하나를 골라 입고(저장), 새 그림을 건물 안으로 돌려보내요
-    if (d.v3 === 'dress' && FR[d.id]) {          // 친구: 옷만 바꿔 저장하고 새 그림을 보내요
+    // 건물 안 사람 버튼(친구 꾸미기) → 꾸미기 화면 (끝나면 그 건물로 돌아와요)
+    if (d.v3 === 'maker') { $('room').classList.remove('on'); el.classList.remove('on'); dressFor(d.id, true); return; }
+    const made = madeList().some(m => m.id === d.id);
+    if (d.v3 === 'dress' && made) {              // 만든 친구: 꾸미기 저장(v3made)의 옷만 바꿔요
+      const all_ = JSON.parse(localStorage.getItem('v3made') || '[]'), m = all_.find(x => x.id === d.id);
+      if (m) { m.cfg.outfit = pickOutfit(m.cfg.outfit); try { localStorage.setItem('v3made', JSON.stringify(all_)); } catch (er) {} reloadMade(); }
+      if (frame) frame.contentWindow.postMessage({ v3dress: 1, id: d.id, ...frPics(d.id) }, '*');
+    } else if (d.v3 === 'dress' && FR[d.id]) {          // 친구: 옷만 바꿔 저장하고 새 그림을 보내요
+      const wear = (() => { try { return JSON.parse(localStorage.getItem('v3friends')) || {}; } catch (er) { return {}; } })();
       wear[d.id] = pickOutfit(frCfg(d.id).outfit); try { localStorage.setItem('v3friends', JSON.stringify(wear)); } catch (er) {}
       if (frame) frame.contentWindow.postMessage({ v3dress: 1, id: d.id, ...frPics(d.id) }, '*');
     } else if (d.v3 === 'dress') {               // 내 캐릭터(규나)
@@ -641,10 +709,11 @@ window.World = (() => {
 
   // ---------- 열기 ----------
   function charSnap() { const c = document.createElement('canvas'); draw(c, S, wideCrop(S)); return c; }
-  async function open() {
+  async function open(o) {
     await ready; el.classList.add('on'); size(); charImg = charSnap();
     const head = $('toDress').querySelector('canvas'); draw(head, S, sq(crop('head', S)), 120);
     jumpBtns(); shown = ''; kick();
+    if (o && o.room && frame) { $('room').classList.add('on'); sync(o.add); }   // 건물에서 꾸미러 왔으면 그 건물로
   }
   addEventListener('resize', () => { if (el.classList.contains('on')) { size(); kick(); } });
   return { open };
