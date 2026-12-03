@@ -934,7 +934,10 @@ window.World = (() => {
     c.width = Math.round(Math.max(w, src.width)); c.height = Math.round(c.width / ratio);
     c.getContext('2d').drawImage(src, 0, 0, src.width, h, (c.width - src.width) / 2, c.height - h, src.width, h); return c.toDataURL('image/png'); }
   let frame = null, want = null;
-  const send = () => { if (want && frame && frame._ok) { frame.contentWindow.postMessage(want, '*'); want = null; } };
+  // 건물 안·네일 파일 주소에 버전을 붙여요: 휴대폰 브라우저가 예전 rooms.html을 기억하고 있어도 새 파일을 받아요 (새 건물이 빈 하늘색 화면으로 보이던 문제)
+  const V3_BUILD = '20261203b';
+  let lastOpen = null;
+  const send = () => { if (want && frame && frame._ok) { if (want.v3open) lastOpen = want; frame.contentWindow.postMessage(want, '*'); want = null; } };
   // ---------- 눈놀이 광장 = 마음대로눈싸움 (따로 있는 게임을 그대로 빌려 보여 줘요. 눈싸움 파일은 고치지 않아요) ----------
   // 같은 사이트(mazzikoba.github.io)라서 주소만 넣으면 돼요. 🌍 버튼은 마을이 게임 위에 얹고, 나가면 게임을 닫아 소리·화면을 멈춰요.
   const SNOW_GAME = '/snowballz-3d/topdown/';
@@ -952,7 +955,7 @@ window.World = (() => {
     const r = $('room'); r.classList.add('on');
     want = { v3open: p.id, ...charPics(), chars: allFriends(), made: madeList() };
     if (!frame) { frame = document.createElement('iframe'); frame.id = 'roomFrame'; frame.title = '건물 안';
-      frame.onload = () => { frame._ok = 1; send(); }; frame.src = 'rooms.html'; r.appendChild(frame); }
+      frame.onload = () => { frame._ok = 1; send(); }; frame.src = 'rooms.html?v=' + V3_BUILD; r.appendChild(frame); }
     send();
   }
   const charPics = () => ({ stand: pad(charImg, 1, 100 / 130), sit: pad(charImg, .78, 100 / 112) });
@@ -974,6 +977,11 @@ window.World = (() => {
   const pickOutfit = cur => { const l = Object.keys(PARTS.outfit.kid).filter(o => o !== cur); return l[Math.floor(Math.random() * l.length)] || cur; };
   addEventListener('message', e => {
     const d = e.data || {};
+    if (d.v3 === 'unknown') {   // 건물 안 파일이 이 건물을 모르면(예전 파일) 새로 받아서 한 번 더 열어요
+      if (frame && !frame._rb && lastOpen) { frame._rb = 1; frame._ok = 0; want = lastOpen; frame.src = 'rooms.html?v=' + V3_BUILD + '-' + Date.now(); }
+      else { $('room').classList.remove('on'); kick(); }
+      return;
+    }
     if (d.v3 === 'close') { $('room').classList.remove('on'); kick(); }
     if (d.v3 === 'beauty') { beauty(d); return; }
     if (d.v3 === 'nail') { openNail(d.mode); return; }
@@ -1047,7 +1055,7 @@ window.World = (() => {
   // 네일 작업대: 따로 만든 화면(nail.html)을 위에 얹어요. 나가면 iframe을 지워서 메모리를 돌려줘요
   function openNail(mode) {
     const n = $('nail'); n.classList.add('on'); let f = n.querySelector('iframe');
-    const src = 'nail.html?q=' + ((window.V3Q || {}).level || 'mid') + (mode === 'gallery' ? '&gallery=1' : '');
+    const src = 'nail.html?v=' + V3_BUILD + '&q=' + ((window.V3Q || {}).level || 'mid') + (mode === 'gallery' ? '&gallery=1' : '');
     if (!f) { f = document.createElement('iframe'); f.id = 'nailFrame'; f.title = '네일 작업대'; n.appendChild(f); }
     f.src = src; setTimeout(() => { try { f.focus(); } catch (e) {} }, 300);
   }

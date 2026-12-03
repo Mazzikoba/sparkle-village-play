@@ -3921,7 +3921,7 @@ ${[0, 1, 2, 3].map(i => cupG(i, pos(0, i))).join('')}`);
     v3Made(d.made); v3Icon();
     // 꾸미기에서 만든 내 캐릭터를 규나 그림 자리에 넣어요 (서 있는 모습 / 앉은 모습)
     if (d.stand) v3Pics(d);
-    const m = V3_MAP[d.v3open]; if (!m) return;
+    const m = V3_MAP[d.v3open]; if (!m) { try { parent.postMessage({ v3: 'unknown', id: d.v3open }, '*'); } catch (e) {} return; }
     const b = root.querySelector('[data-a=map]'); if (b) { b.textContent = '🌍'; b.title = '작은 지구로'; b.onclick = v3Close; }
     if (m[0] === 'g') { v3Game = true; openGame({ game: m[1] }); }
     else { v3Game = false; if (gameCur) v3CloseGame(true); enterBuilding(BMAP[m[1]]); }
