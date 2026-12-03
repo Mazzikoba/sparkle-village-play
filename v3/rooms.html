@@ -3963,6 +3963,78 @@ ${[0, 1, 2, 3].map(i => cupG(i, pos(0, i))).join('')}`);
   };
   // 꾸미기 캐릭터 그림은 긴 머리가 안 잘리게 옆으로 1.5배 넓게 와요 → 1.5배 넓혀 그려서 키는 원래대로
   document.head.insertAdjacentHTML('beforeend', '<style>.dv-art[src^="data:image/png"]{width:150%;max-width:none;margin-left:-25%}</style>');
+
+  // ---------- 엘리베이터 타고 내리기 (버전3만, 2026-12-03) ----------
+  // 평소 문 닫힘 → 캐릭터를 끌어 가까이 가면 문 열림 → 놓으면 안에 쏙(3명까지, c.el = 자리 0~2)
+  // 층 누르면 문 닫힘 → 숫자 옆 ▲▼ 깜빡·흔들림 → 도착 "띵" 문 열림 → 한 명씩 앞으로 걸어 나와요
+  const EV = { busy: false, hover: false, tap: 0 };
+  const evRoom = () => cur && ROOMS[cur] && ROOMS[cur].elev && curB && curB.rooms.length > 1;
+  const evX = () => ROOMS[cur].elev / ROOMS[cur].w0 * WW;
+  const riders = () => evRoom() ? charsHere().filter(c => c.el != null) : [];
+  const nearEv = o => { if (!evRoom()) return false; const fy = ROOMS[cur].floor * H;
+    return Math.abs(o.x * WW - evX()) < 50 * U && o.y * H > fy - 140 * U && o.y * H < fy + 60 * U; };
+  const evOpen = () => EV.busy ? !!EV.open : (riders().length > 0 || EV.hover || EV.tap > Date.now());
+  const v3PosOf = posOf;
+  posOf = o => {
+    if (o.el != null && isChar(o) && evRoom() && !o.on) return { px: evX() + (o.el - 1) * 20 * U, py: ROOMS[cur].floor * H - 4 * U, s: .78, z: 5, pose: 'stand' };
+    return v3PosOf(o);
+  };
+  const v3Lift = liftOff;
+  liftOff = o => { if (o.el != null) { const p = posOf(o); o.el = null; o.x = p.px / WW; o.y = p.py / H; } v3Lift(o); };
+  const v3Move = moveDragTo;
+  moveDragTo = (cx, cy) => { v3Move(cx, cy); const o = drag && byId(drag.id);
+    const h = !!(o && isChar(o) && nearEv(o) && riders().length < 3);
+    if (h !== EV.hover) { EV.hover = h; if (h && !evOpenNow()) G_.sfx('ding'); layout(); } };
+  const evOpenNow = () => { const e = world.querySelector('.dv-elev'); return e && !e.classList.contains('closed'); };
+  const v3Drop = drop;
+  drop = (o, e) => {
+    const was = EV.hover; EV.hover = false;
+    if (isChar(o) && was && nearEv(o) && !EV.busy) {
+      const used = riders().map(c => c.el), k = [1, 0, 2].find(i => !used.includes(i));
+      if (k != null) { o.el = k; o.on = null; o.face = 'happy'; G_.sfx('place'); setTimeout(() => els[o.id] && animEl(els[o.id], 'dv-bounce'), 30); return; }
+    }
+    v3Drop(o, e);
+  };
+  const v3Layout = layout;
+  layout = () => {
+    v3Layout();
+    const ev = world.querySelector('.dv-elev'); if (!ev) return;
+    const open = evOpen(); ev.classList.toggle('closed', !open); elevClosed = !open;
+    if (!ev._v3) { ev._v3 = 1; ev.querySelector('.fr').addEventListener('click', () => { if (EV.busy || riders().length) return; EV.tap = Date.now() + 1600; G_.sfx('tick'); layout(); setTimeout(layout, 1700); }); }
+    charsHere().forEach(c => { const el = els[c.id]; if (el) { el.classList.toggle('v3hid', c.el != null && !open); el.classList.toggle('v3in', c.el != null); } });
+  };
+  rideElevator = i => {
+    if (EV.busy || !curB) return;
+    const idx = curB.rooms.indexOf(cur), rs = riders();
+    if (i === idx) { EV.tap = Date.now() + 1600; G_.sfx('tick'); layout(); setTimeout(layout, 1700); return; }
+    if (!rs.length) { S.cams[cur] = cam; persist(); enterBuilding(curB, i, { elev: true }); return; }   // 아무도 안 타면 화면만 그 층으로
+    EV.busy = true; EV.open = false; G_.sfx('tick'); layout();
+    const ev = world.querySelector('.dv-elev'), num = ev && ev.querySelector('.num');
+    setTimeout(() => {   // 문 닫힘 → 움직이는 중
+      if (num) { num.textContent = (i > idx ? '▲ ' : '▼ ') + (idx + 1); num.classList.add('v3go'); }
+      if (ev) ev.classList.add('v3shake'); G_.sfx('magic');
+      setTimeout(() => { if (num) num.textContent = (i > idx ? '▲ ' : '▼ ') + (i + 1); }, 750);
+      setTimeout(() => {   // 도착: 그 층으로 (문은 닫힌 채)
+        const target = curB.rooms[i];
+        rs.forEach(c => { allHere().forEach(x => { if (x.on === c.id) x.on = null; }); c.place = target; });
+        S.cams[cur] = cam; persist(); enterBuilding(curB, i, { elev: true });
+        setTimeout(() => {
+          EV.open = true; layout(); G_.sfx('ding');   // 띵, 문 열림
+          const out = riders(), n = out.length;
+          out.forEach((c, k) => setTimeout(() => {   // 한 명씩 앞으로 걸어 나오기
+            const p = posOf(c), el = els[c.id]; c.el = null; c.x = p.px / WW; c.y = p.py / H; layout();
+            if (el) el.style.transition = 'left .7s ease-out,top .7s ease-out,width .7s ease-out';
+            requestAnimationFrame(() => { c.x = (evX() + (k - (n - 1) / 2) * 40 * U) / WW; c.y = ROOMS[cur].floor + .14; layout(); if (el) animEl(el, 'dv-bounce'); });
+            setTimeout(() => { if (el) el.style.transition = ''; }, 750);
+          }, 450 + k * 380));
+          setTimeout(() => { EV.busy = false; EV.open = false; layout(); persist(); }, 450 + n * 380 + 900);   // 다 나오면 문 닫힘
+        }, 380);
+      }, 1500);
+    }, 560);
+  };
+  document.head.insertAdjacentHTML('beforeend', '<style>.dv-obj.v3in{transition:opacity .3s .3s}.dv-obj.v3in.v3hid{opacity:0;pointer-events:none;transition:opacity .25s}' +
+    '.dv-elev .num.v3go{animation:v3blink .5s steps(2) infinite}@keyframes v3blink{50%{color:#fff}}' +
+    '.dv-elev.v3shake{animation:v3shake .18s linear 8}@keyframes v3shake{25%{transform:translateY(-1.5px)}75%{transform:translateY(1.5px)}}</style>');
   // ---------- 버전3 Base 4 「눈 마을」 (build_rooms.py가 v2hook.js 뒤에 끼워 넣음) ----------
   // 건물 4채: 크리스마스 카페 · 눈놀이 광장 · 스케이트장 · 따뜻한 온천. 모두 버전2 방·물건 방식 그대로 (끌어다 놓기·누르기).
   // 물건 그림은 지금은 SVG. 나중에 VILLAGE_ART['thing/<이름>'] PNG가 생기면 useThingArt로 바꿔 끼우면 돼요.
