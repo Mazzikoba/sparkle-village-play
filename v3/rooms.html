@@ -4195,7 +4195,7 @@ ${[0, 1, 2, 3, 4, 5].map(i => `<path d="M${6 + i * 23} 22q11.5 12 23 0" fill="${
 <path d="M20 160Q210 150 400 160" stroke="#fff" stroke-width="8" fill="none" stroke-linecap="round" opacity=".8"/>`);
   T.sleigh.tap = o => { if (els[o.id] && els[o.id]._run) return; sledO = o; sledSong(); rideGo(o); setTimeout(() => fx(o, '🔔'), 300); };
   // 썰매는 그림(썰매·루돌프) 위만 눌려요. 빈 네모 칸을 눌러도 안 눌리게
-  document.head.insertAdjacentHTML('beforeend', '<style>.dv-obj:has(.slgHit){pointer-events:none}.dv-obj .slgHit{pointer-events:visiblePainted}</style>');
+  document.head.insertAdjacentHTML('beforeend', '<style>.dv-obj:has(.slgHit),.dv-obj:has(.rkHit){pointer-events:none}.dv-obj .slgHit,.dv-obj .rkHit{pointer-events:visiblePainted}</style>');
 
   // ---------- 2. 눈놀이 광장 ----------
   // 눈덩이: 누를 때마다 데굴데굴 커져요(3단계). 친구에게 끌어다 놓으면 눈싸움 「퍽!」. 만들기 자리에 놓으면 작품이 한 단계 자라요
@@ -4271,9 +4271,10 @@ ${[0, 1, 2, 3].map(i => `<circle class="sb" r="8" fill="${SNOWC}" ${B4O} opacity
       const e = u < .75 ? u / .75 : 1, jump = u > .75 ? Math.sin((u - .75) / .25 * Math.PI) : 0;
       return [0, 1, 2].map(i => { const a = 2 * Math.PI * (e * 2 + i / 3);
         return [230 + 150 * Math.cos(a), 118 + 14 * Math.sin(a) - 60 * jump, t ? 12 * Math.sin(t * 5 + i) + (u > .75 ? 20 * Math.sin((u - .75) / .25 * Math.PI * 4) : 0) : 0, 1]; }); } },   // 미끄러지며 살랑살랑 → 마지막에 점프하며 흔들흔들
-    `<ellipse cx="230" cy="122" rx="226" ry="28" fill="#E4F6FF" ${B4O}/><ellipse cx="230" cy="120" rx="200" ry="18" fill="#F4FCFF"/><path d="M90 118q60-8 120 0M250 126q60 8 110 0" stroke="#B9E3F7" stroke-width="3" fill="none" stroke-linecap="round"/>
+    `<ellipse class="rkHit" cx="230" cy="122" rx="226" ry="28" fill="#E4F6FF" ${B4O}/><ellipse cx="230" cy="120" rx="200" ry="18" fill="#F4FCFF"/><path d="M90 118q60-8 120 0M250 126q60 8 110 0" stroke="#B9E3F7" stroke-width="3" fill="none" stroke-linecap="round"/>
 ${[30, 430].map(x => `<rect x="${x - 4}" y="70" width="8" height="54" fill="#FF5C6B" ${B4O}/><circle cx="${x}" cy="66" r="7" fill="#FFE45C" ${B4O}/>`).join('')}<path d="M30 92Q230 76 430 92" stroke="#FF5C6B" stroke-width="4" fill="none" stroke-dasharray="10 8"/>`);
   T.iceRink.seats.forEach(s => { s.pose = 'stand'; });
+  T.iceRink.layer = 'rug';   // 바닥에 깔린 얼음판: 옆·뒤에 선 친구가 얼음판에 가려지지 않고 먼저 눌려요
   T.iceRink.onSeat = (c, o) => { fx(o, '⛸️'); G_.sfx('whoosh'); animEl(els[c.id], 'dv-bounce'); };
   T.iceRink.tap = o => { rideGo(o); if (!ridersOf(o).length) G_.toast('⛸️ 친구를 얼음판에 세운 다음 눌러 봐요!'); };
 
