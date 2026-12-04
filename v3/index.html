@@ -1,4 +1,5 @@
-<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>마음대로월드2</title>
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>마음대로월드2</title>
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#bfe6ff"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="마음대로마을2"><link rel="apple-touch-icon" href="art/icon-192.png">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
 <style>
@@ -6,6 +7,9 @@
 :root{--bg:#e6f2f8;--dot:#d0e5ef;--ink:#3b2c3f;--card:#fff;--body:#ffd76a;--bodySoft:#fff6d8;--face:#7fded3;--faceSoft:#dcf7f3;--hair:#c9a4f0;--hairSoft:#f1e6fd;--wear:#f7b49a;--wearSoft:#fde9e1;--pick:#ef8a62;
   --font:"Jua","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;color-scheme:light}
 html,body{height:100%}
+/* 화면 고정 (2026-12): 끌어도 페이지가 움직이지 않게 → 주소창·아래 막대가 튀어나오거나 당겨서 새로고침되는 일 막기 */
+html,body{position:fixed;inset:0;width:100%;margin:0;overflow:hidden;overscroll-behavior:none;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+.panel,.tabs,.who{overscroll-behavior:contain}
 body{background:var(--bg);color:var(--ink);font-family:var(--font);background-image:radial-gradient(var(--dot) 2px,transparent 2.5px);background-size:28px 28px}
 .app{position:relative;height:100%;box-sizing:border-box;display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);grid-template-rows:minmax(0,1fr) auto;gap:10px;
   padding-block:10px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));max-width:1100px;margin:0 auto}
@@ -128,6 +132,15 @@ body{background:var(--bg);color:var(--ink);font-family:var(--font);background-im
 .mbtn.off{opacity:.6}
 #tMusic{right:2%;top:3%;width:6.4em;height:6.4em;font-size:inherit;border-width:.35em}#tMusic span{font-size:3.2em}
 #wMusic{left:64px;bottom:14px;opacity:.85;z-index:1}
+#wExit{left:116px;bottom:14px;opacity:.85;z-index:1}#wFull{left:168px;bottom:14px;opacity:.85;z-index:1}#wFull[hidden]{display:none}
+#tExit{left:2%;top:3%;width:6.4em;height:6.4em;font-size:inherit;border-width:.35em}#tExit span{font-size:3.2em}
+#tOut{position:absolute;left:2%;top:calc(3% + 7.4em);font-family:var(--font);font-size:2.4em;background:#fee500;color:#3b2a22;border:.14em solid #3b2a22;border-radius:999px;padding:.25em .7em;cursor:pointer}#tOut[hidden]{display:none}
+.byeBox{position:absolute;inset:0;z-index:60;display:none;place-items:center;background:rgba(59,44,63,.45);font-family:var(--font)}
+.byeBox.on{display:grid}
+.byeBox div{background:#fff;border:4px solid var(--ink);border-radius:28px;padding:18px 22px;text-align:center;color:var(--ink);font-size:22px;max-width:86%}
+.byeBox p{margin:0 0 14px}
+.byeBox button{font:inherit;font-size:22px;border:3px solid var(--ink);border-radius:999px;padding:8px 20px;margin:4px;cursor:pointer;background:#ff8a7a;color:#fff}
+.byeBox button.no{background:#fff;color:var(--ink)}
 @media (prefers-reduced-motion:reduce){#title.move .tLogo span,#title.move #tStart{animation:none}}
 </style>
 <div class="app">
@@ -142,6 +155,8 @@ body{background:var(--bg);color:var(--ink);font-family:var(--font);background-im
     <div class="room" id="room"></div>
     <button class="rbtn qbtn" id="qBtn" type="button" aria-label="화질"></button>
     <button class="mbtn" id="wMusic" type="button" aria-label="음악 켜기·끄기"><span>🎵</span></button>
+    <button class="mbtn" id="wExit" type="button" aria-label="처음 화면으로 나가기"><span>🚪</span></button>
+    <button class="mbtn" id="wFull" type="button" aria-label="화면 크게" hidden><span>⛶</span></button>
     <div class="room nail" id="nail"></div>
     <div class="room snow" id="snow"><button type="button" id="snowExit" title="작은 지구로" aria-label="작은 지구로">🌍</button></div>
   </div>
@@ -158,6 +173,9 @@ body{background:var(--bg);color:var(--ink);font-family:var(--font);background-im
     <h1 class="tLogo" aria-label="마음대로마을 2"><span>마</span><span>음</span><span>대</span><span>로</span><span>마</span><span>을</span><span class="two">2</span></h1>
     <button type="button" id="tStart">시작!</button>
     <button type="button" class="mbtn" id="tMusic" aria-label="음악 켜기·끄기"><span>🎵</span></button>
+    <button type="button" class="mbtn" id="tExit" aria-label="게임 끄기"><span>🚪</span></button>
+    <button type="button" id="tOut" hidden>크롬에서 크게 열기</button>
+    <div class="byeBox" id="byeBox"><div><p id="byeMsg">게임을 끌까요?</p><button type="button" id="byeYes">끄기</button><button type="button" class="no" id="byeNo">더 놀래요</button></div></div>
   </div>
   <div class="nameBox" id="nameBox"><div><input id="nameIn" maxlength="6" placeholder="이름" aria-label="새 친구 이름"><button id="nameOk" type="button" aria-label="이름 정하기"></button></div></div>
 </div>
@@ -1002,7 +1020,7 @@ window.World = (() => {
     c.getContext('2d').drawImage(src, 0, 0, src.width, h, (c.width - src.width) / 2, c.height - h, src.width, h); return c.toDataURL('image/png'); }
   let frame = null, want = null;
   // 건물 안·네일 파일 주소에 버전을 붙여요: 휴대폰 브라우저가 예전 rooms.html을 기억하고 있어도 새 파일을 받아요 (새 건물이 빈 하늘색 화면으로 보이던 문제)
-  const V3_BUILD = '20261204g';
+  const V3_BUILD = '20261204h';
   let lastOpen = null;
   const send = () => { if (want && frame && frame._ok) { if (want.v3open) lastOpen = want; frame.contentWindow.postMessage(want, '*'); want = null; } };
   // ---------- 눈놀이 광장 = 마음대로눈싸움 (따로 있는 게임을 그대로 빌려 보여 줘요. 눈싸움 파일은 고치지 않아요) ----------
@@ -1250,6 +1268,47 @@ window.BGM = (() => {
   return { play, unlock, bind, sfx, preload, hold(h) { held = !!h; play(); } };
 })();
 
+// ---------- 화면 (2026-12): 전체 화면 · 가로 고정 · 끌어도 페이지가 안 움직이게 · 게임 끄기 ----------
+window.V3Screen = (() => {
+  const ua = navigator.userAgent || '', D = document, E = D.documentElement;
+  const kakao = /KAKAOTALK/i.test(ua);
+  const standalone = () => matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || navigator.standalone === true;
+  const fsEl = () => D.fullscreenElement || D.webkitFullscreenElement || null;
+  const canFull = !!(E.requestFullscreen || E.webkitRequestFullscreen);
+  function lock() { try { const o = screen.orientation; if (o && o.lock) o.lock('landscape').catch(() => {}); } catch (e) {} }
+  function full() {   // 손가락으로 누를 때만 불러야 해요
+    if (fsEl() || standalone()) { lock(); return; }
+    try { const r = E.requestFullscreen ? E.requestFullscreen({ navigationUI: 'hide' }) : E.webkitRequestFullscreen && E.webkitRequestFullscreen();
+      if (r && r.then) r.then(lock, () => {}); else lock(); } catch (e) {}
+  }
+  function exit() { if (!fsEl()) return; try { const r = D.exitFullscreen ? D.exitFullscreen() : D.webkitExitFullscreen && D.webkitExitFullscreen(); if (r && r.catch) r.catch(() => {}); } catch (e) {} }
+  function openOutside() { location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.href); }
+  function quit() {
+    exit();
+    if (kakao) { location.href = 'kakaotalk://inappbrowser/close'; return; }
+    try { window.close(); } catch (e) {}
+    // 창을 못 닫는 브라우저면 들어오기 전 페이지로 돌아가요
+    setTimeout(() => { if (!D.hidden) { if (history.length > 1) history.back(); else location.href = 'about:blank'; } }, 300);
+  }
+  // ⛶ 버튼: 전체 화면이 풀렸을 때만 보여요 (뒤로 가기 버튼으로 풀린 경우 다시 크게)
+  function sync() { const b = D.getElementById('wFull'); if (b) b.hidden = !canFull || !!fsEl() || standalone(); }
+  D.addEventListener('fullscreenchange', sync); D.addEventListener('webkitfullscreenchange', sync);
+  sync(); { const b = D.getElementById('wFull'); if (b) b.onclick = e => { e.stopPropagation(); full(); }; }
+  // 끌기 막기: 스스로 스크롤되는 칸(꾸미기 칸 등) 밖에서 손가락을 끌면 페이지가 움직이지 않게 해요
+  function canScroll(el) {
+    for (; el && el !== D.body && el !== E; el = el.parentElement) {
+      const cs = getComputedStyle(el);
+      if (/(auto|scroll)/.test(cs.overflowY) && el.scrollHeight > el.clientHeight + 1) return true;
+      if (/(auto|scroll)/.test(cs.overflowX) && el.scrollWidth > el.clientWidth + 1) return true;
+    }
+    return false;
+  }
+  D.addEventListener('touchmove', e => { if (e.touches.length > 1 || !canScroll(e.target)) { if (e.cancelable) e.preventDefault(); } }, { passive: false });
+  D.addEventListener('gesturestart', e => e.preventDefault());   // iOS 두 손가락 확대 막기
+  D.addEventListener('dblclick', e => e.preventDefault());
+  return { full, exit, quit, openOutside, kakao, canFull, isFull: () => !!fsEl() };
+})();
+
 // ---------- 타이틀 화면 ----------
 // 그림이 오면 ART에 주소를 넣어요 (예: bg:'art/title/bg.jpg', logo:'art/title/logo.png'). 비어 있으면 코드로 그린 화면.
 (() => {
@@ -1268,7 +1327,7 @@ window.BGM = (() => {
   let going = false;
   document.getElementById('tStart').onclick = () => {
     if (going) return; going = true;
-    BGM.unlock(); BGM.sfx('tap'); T.classList.add('go');
+    V3Screen.full(); BGM.unlock(); BGM.sfx('tap'); T.classList.add('go');
     setTimeout(() => { BGM.play('village', true); T.classList.add('bye'); }, 350);
     setTimeout(() => { T.hidden = true; T.querySelectorAll('canvas').forEach(c => { c.width = c.height = 1; }); }, 350 + 1000);
   };
@@ -1280,6 +1339,21 @@ window.BGM = (() => {
     if (id && typeof cfgOf === 'function') { const c = cfgOf(id); draw(T.querySelector('.tChar.fr'), c, crop('full', c), size); }
   } catch (e) {} };
   if (window.MAKER_READY) titleChars();
+  // 🚪 (작은 지구 왼쪽 아래): 전체 화면을 풀고 타이틀로 돌아와요
+  window.backToTitle = () => {
+    V3Screen.exit(); going = false; T.hidden = false; T.classList.remove('go', 'bye');
+    BGM.play('title', true); titleChars();
+  };
+  document.getElementById('wExit').onclick = e => { e.stopPropagation(); BGM.sfx('tap'); backToTitle(); };
+  // 🚪 (타이틀 왼쪽 위): 게임 끄기 — 물어본 뒤 브라우저를 닫거나 뒤로 가요
+  const bye = document.getElementById('byeBox');
+  document.getElementById('tExit').onclick = e => { e.stopPropagation(); bye.classList.add('on'); };
+  document.getElementById('byeNo').onclick = e => { e.stopPropagation(); bye.classList.remove('on'); };
+  document.getElementById('byeYes').onclick = e => { e.stopPropagation(); bye.classList.remove('on'); V3Screen.quit(); };
+  bye.addEventListener('pointerdown', e => e.stopPropagation());
+  // 카카오톡 안에서 열었으면: 크롬(기본 브라우저)으로 옮겨 여는 버튼 — 거기선 전체 화면·홈 화면 추가가 잘 돼요
+  const out = document.getElementById('tOut');
+  if (V3Screen.kakao) { out.hidden = false; out.onclick = e => { e.stopPropagation(); V3Screen.openOutside(); }; }
 })();
 </script>
 </html>
