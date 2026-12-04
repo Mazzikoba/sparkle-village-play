@@ -92,8 +92,10 @@ body{background:var(--bg);color:var(--ink);font-family:var(--font);background-im
 #snowExit{position:absolute;left:8px;top:50%;transform:translateY(-50%);z-index:1;width:44px;height:44px;border-radius:50%;border:3px solid var(--ink);background:#fff;font-size:24px;line-height:1;padding:0;cursor:pointer;opacity:.9}
 @media (max-height:500px),(orientation:portrait) and (max-width:500px){.rbtn,.jump{width:48px;height:48px}#vname{font-size:19px}}
 /* ---------- 타이틀 화면 (2026-12): 켤 때마다 맨 처음. 그림이 오기 전엔 코드로 그린 임시 화면 ---------- */
-#title{position:fixed;inset:0;z-index:50;overflow:hidden;background:linear-gradient(#bfe6ff 0%,#dff3ff 55%,#fff3f8 100%);font-size:10px;transition:opacity .35s;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
-#title.bye{opacity:0;pointer-events:none}#title[hidden]{display:none}
+#title{position:fixed;inset:0;z-index:50;overflow:hidden;background:linear-gradient(#bfe6ff 0%,#dff3ff 55%,#fff3f8 100%);font-size:10px;transition:opacity 1s ease,transform 1s ease;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#title.bye{opacity:0;transform:scale(1.06);pointer-events:none}
+#title.go{pointer-events:none}#title.go #tStart{animation:tGo .35s ease-out forwards}
+@keyframes tGo{40%{transform:translateX(-50%) scale(.9)}100%{transform:translateX(-50%) scale(1.12)}}#title[hidden]{display:none}
 #title.art{background-size:cover;background-position:center}#title.art .tScene{display:none}
 .tScene,.tScene *,.tChar{position:absolute}.tScene{inset:0}
 .tCloud{background:#fff;border:.4em solid #3b2a22;border-radius:999px;width:16em;height:5.4em}
@@ -1133,11 +1135,13 @@ window.World = (() => {
 </script>
 <script>// ---------- 배경 음악 (2026-12) ----------
 // 휴대폰은 손가락으로 한 번 누르기 전엔 소리를 못 내요 → 타이틀 화면을 처음 누를 때 켜요.
-// 음악 파일이 생기면 FILES에 주소만 넣으면 돼요 (예: 'music/village.mp3'). 비어 있으면 코드로 만든 오르골 음악을 틀어요.
-// 끄기: 🎵 버튼(저장 v3bgm). 건물 안 🔊로 소리를 꺼도(v3_rooms.soundEnabled) 음악이 같이 꺼져요.
+// 음악 파일은 FILES에 주소를 넣어요. 비어 있으면 코드로 만든 오르골 음악을 틀어요.
+// 파일도 Web Audio로 미리 풀어 두고 틀어요: 반복할 때 틈이 없고, 곡이 바뀔 때 서서히 겹쳐 바뀌어요(iOS에서도).
+// 끄기: 🎵 버튼(저장 v3bgm). 건물 안 🔊로 소리를 꺼도(v3_rooms.soundEnabled) 음악·터치 소리가 같이 꺼져요.
 window.BGM = (() => {
-  const FILES = { title: '', village: '' };
-  const VOL = .45;
+  const FILES = { title: 'music/title.mp3', village: '' };
+  const SFX_FILES = { tap: 'music/tap.mp3' };
+  const VOL = { title: .32, village: 1 }, FADE = 1.4;
   // 오르골 임시 음악: 한 칸 = 8분음표, '-' = 쉼. 마디마다 화음 하나(낮은 소리)
   const TRACKS = {
     title: { bpm: 92, chords: ['C3', 'G2', 'A2', 'F2', 'C3', 'F2', 'G2', 'C3'], mel:
@@ -1150,43 +1154,71 @@ window.BGM = (() => {
   const f = n => { const m = /^([A-G])([b#]?)(\d)$/.exec(n); if (!m) return 0;
     const s = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0);
     return 440 * Math.pow(2, (12 * (+m[3] + 1) + s - 69) / 12); };
-  let want = '', cur = '', unlocked = false, held = false, el = null, ctx = null, out = null, timer = 0;
-  const musicOn = () => { try { if (localStorage.getItem('v3bgm') === '0') return false;
-    const r = JSON.parse(localStorage.getItem('v3_rooms') || '{}') || {}; return r.soundEnabled !== false; } catch (e) { return true; } };
+  let want = '', unlocked = false, held = false, ctx = null, out = null, cur = null;
+  const bufs = {}, loading = {};
+  const soundOn = () => { try { const r = JSON.parse(localStorage.getItem('v3_rooms') || '{}') || {}; return r.soundEnabled !== false; } catch (e) { return true; } };
+  const musicOn = () => { try { if (localStorage.getItem('v3bgm') === '0') return false; } catch (e) {} return soundOn(); };
   function ac() { if (ctx) return ctx; const C = window.AudioContext || window.webkitAudioContext; if (!C) return null;
-    try { ctx = new C(); out = ctx.createGain(); out.gain.value = .7; out.connect(ctx.destination); } catch (e) { ctx = null; } return ctx; }
-  function tone(fr, t, d, type, v) { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.frequency.value = fr;
+    try { ctx = new C(); out = ctx.createGain(); out.gain.value = .8; out.connect(ctx.destination); } catch (e) { ctx = null; } return ctx; }
+  // 파일 읽어서 풀어 두기 (예전 브라우저도 되게 XHR + 콜백 방식)
+  function load(url, done) {
+    if (bufs[url]) { done(bufs[url]); return; } if (bufs[url] === null) { done(null); return; }
+    if (loading[url]) { loading[url].push(done); return; } loading[url] = [done];
+    const fin = b => { bufs[url] = b; const l = loading[url]; delete loading[url]; l.forEach(fn => fn(b)); };
+    const a = ac(); if (!a) { fin(null); return; }
+    const x = new XMLHttpRequest(); x.open('GET', url); x.responseType = 'arraybuffer';
+    x.onload = () => { if (x.status >= 400 || !x.response) { fin(null); return; }
+      try { const p = a.decodeAudioData(x.response, b => fin(b), () => fin(null)); if (p && p.catch) p.catch(() => fin(null)); } catch (e) { fin(null); } };
+    x.onerror = () => fin(null); x.send();
+  }
+  function tone(dest, fr, t, d, type, v) { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.frequency.value = fr;
     g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + .012); g.gain.exponentialRampToValueAtTime(.0001, t + d);
-    o.connect(g); g.connect(out); o.start(t); o.stop(t + d + .03); }
-  function synth(name) {
-    const T = TRACKS[name], a = ac(); if (!T || !a) return;
-    const mel = T.mel.trim().split(/\s+/), step = 60 / T.bpm / 2; let i = 0, t = a.currentTime + .15;
-    timer = setInterval(() => {
-      if (a.state !== 'running') return;
-      if (t < a.currentTime) t = a.currentTime + .05;          // 화면이 멈췄다 돌아오면 박자를 새로 잡아요
-      while (t < a.currentTime + .5) {
+    o.connect(g); g.connect(dest); o.start(t); o.stop(t + d + .03); }
+  function synth(name, dest) {
+    const T = TRACKS[name]; const mel = T.mel.trim().split(/\s+/), step = 60 / T.bpm / 2; let i = 0, t = ctx.currentTime + .1;
+    const id = setInterval(() => {
+      if (ctx.state !== 'running') return;
+      if (t < ctx.currentTime) t = ctx.currentTime + .05;          // 화면이 멈췄다 돌아오면 박자를 새로 잡아요
+      while (t < ctx.currentTime + .5) {
         const n = mel[i % mel.length], bar = Math.floor((i % mel.length) / 8), b = i % 8;
-        if (n !== '-') { tone(f(n), t, step * 2.6, 'triangle', .09); tone(f(n) * 2, t, step * .8, 'sine', .015); }   // 오르골 소리
-        if (b === 0 || b === 4) { const r = f(T.chords[bar]); tone(b ? r * 1.5 : r, t, step * 3, 'sine', .11); }
+        if (n !== '-') { tone(dest, f(n), t, step * 2.6, 'triangle', .09); tone(dest, f(n) * 2, t, step * .8, 'sine', .015); }   // 오르골 소리
+        if (b === 0 || b === 4) { const r = f(T.chords[bar]); tone(dest, b ? r * 1.5 : r, t, step * 3, 'sine', .11); }
         i++; t += step;
       }
     }, 120);
+    return () => clearInterval(id);
   }
-  function stop() { cur = ''; clearInterval(timer); timer = 0; if (el) { try { el.pause(); } catch (e) {} el.removeAttribute('src'); el = null; } }
-  function play(name) {
+  // 지금 곡을 서서히 줄이고 끄기
+  function fadeOut(c, d) { if (!c) return; const t = ctx.currentTime;
+    try { c.g.gain.cancelScheduledValues(t); c.g.gain.setValueAtTime(c.g.gain.value, t); c.g.gain.linearRampToValueAtTime(0, t + d); } catch (e) {}
+    setTimeout(() => { c.stop(); try { c.g.disconnect(); } catch (e) {} }, d * 1000 + 80); }
+  function start(name, d) {
+    const g = ctx.createGain(), t = ctx.currentTime; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(VOL[name] || 1, t + d); g.connect(out);
+    const c = { name, g, stop() {} }; cur = c;
+    const synthGo = () => { if (cur === c) c.stop = synth(name, g); };
+    if (!FILES[name]) { synthGo(); return; }
+    load(FILES[name], b => {
+      if (cur !== c) return; if (!b) { synthGo(); return; }   // 파일이 없거나 못 읽으면 오르골로
+      const s = ctx.createBufferSource(); s.buffer = b; s.loop = true; s.connect(g); s.start(0);
+      c.stop = () => { try { s.stop(0); } catch (e) {} };
+    });
+  }
+  function play(name, slow) {
     if (name) want = name;
-    if (!unlocked || held || !musicOn() || document.hidden) { stop(); return; }
-    if (cur === want) return; stop(); cur = want;
-    if (FILES[want]) {
-      const a = new Audio(FILES[want]); a.loop = true; a.volume = VOL; el = a;
-      a.onerror = () => { if (el === a) { el = null; synth(cur); } };   // 파일이 없으면 오르골로
-      const p = a.play(); if (p && p.catch) p.catch(() => {});
-    } else synth(want);
+    if (!ctx) return;
+    if (!unlocked || held || !musicOn()) { if (cur) { fadeOut(cur, .4); cur = null; } return; }
+    if (cur && cur.name === want) return;
+    const old = cur; cur = null; fadeOut(old, slow ? FADE : .3); start(want, old && slow ? FADE : .6);
   }
   function unlock() {   // 손가락으로 누를 때 불러야 해요 (iOS)
-    unlocked = true; const a = ac(); if (a && a.state === 'suspended' && a.resume) a.resume();
-    if (a) { try { const b = a.createBuffer(1, 1, 22050), s = a.createBufferSource(); s.buffer = b; s.connect(a.destination); s.start(0); } catch (e) {} }
+    const a = ac(); if (!a) return; unlocked = true;
+    if (a.state === 'suspended' && a.resume) a.resume();
+    try { const b = a.createBuffer(1, 1, 22050), s = a.createBufferSource(); s.buffer = b; s.connect(a.destination); s.start(0); } catch (e) {}
     play();
+  }
+  function sfx(name) {   // 짧은 효과음 (건물 안 🔊를 따라요)
+    if (!soundOn() || !SFX_FILES[name] || !ac()) return;
+    load(SFX_FILES[name], b => { if (!b) return; const s = ctx.createBufferSource(), g = ctx.createGain(); g.gain.value = .9; s.buffer = b; s.connect(g); g.connect(ctx.destination); s.start(0); });
   }
   const btns = [];
   function show() { const on = musicOn(); btns.forEach(b => { b.classList.toggle('off', !on); b.firstChild.textContent = on ? '🎵' : '🔇'; }); }
@@ -1199,8 +1231,11 @@ window.BGM = (() => {
   }
   function bind(b) { btns.push(b); if (!b.firstChild) b.textContent = '🎵'; b.addEventListener('click', e => { e.stopPropagation(); toggle(); }); show(); }
   addEventListener('storage', e => { if (e.key === 'v3_rooms' || e.key === 'v3bgm') { show(); play(); } });   // 건물 안 🔊 버튼
-  document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); else play(); });
-  return { play, unlock, bind, hold(h) { held = !!h; play(); } };
+  document.addEventListener('visibilitychange', () => { if (!ctx) return;   // 앱을 내려 두면 멈췄다가 돌아오면 이어서
+    try { if (document.hidden) ctx.suspend(); else if (unlocked) ctx.resume(); } catch (e) {} });
+  // 미리 읽어 두기: 처음 누르자마자 바로 나오게 (소리는 누른 뒤에만 나요)
+  function preload() { if (!ac()) return; if (FILES.title) load(FILES.title, () => {}); Object.keys(SFX_FILES).forEach(k => load(SFX_FILES[k], () => {})); }
+  return { play, unlock, bind, sfx, preload, hold(h) { held = !!h; play(); } };
 })();
 
 // ---------- 타이틀 화면 ----------
@@ -1214,12 +1249,16 @@ window.BGM = (() => {
   const fit = () => { const w = T.offsetWidth, h = T.offsetHeight; T.style.fontSize = Math.min(w / 100, h / 56.25) + 'px'; };
   fit(); addEventListener('resize', fit);
   BGM.bind(document.getElementById('tMusic')); BGM.bind(document.getElementById('wMusic'));
-  BGM.play('title');
+  BGM.preload(); BGM.play('title');
   T.addEventListener('pointerdown', () => BGM.unlock());           // 아무 데나 처음 눌러도 음악 시작
   T.addEventListener('touchend', () => BGM.unlock());              // 예전 iOS(pointer 없음)
+  // 시작: 띠리링 → 타이틀이 천천히 사라지며 게임이 드러나고, 음악도 서서히 마을 음악으로 겹쳐 바뀌어요
+  let going = false;
   document.getElementById('tStart').onclick = () => {
-    BGM.unlock(); BGM.play('village'); T.classList.add('bye');
-    setTimeout(() => { T.hidden = true; T.querySelectorAll('canvas').forEach(c => { c.width = c.height = 1; }); }, 380);
+    if (going) return; going = true;
+    BGM.unlock(); BGM.sfx('tap'); T.classList.add('go');
+    setTimeout(() => { BGM.play('village', true); T.classList.add('bye'); }, 350);
+    setTimeout(() => { T.hidden = true; T.querySelectorAll('canvas').forEach(c => { c.width = c.height = 1; }); }, 350 + 1000);
   };
   // 내 캐릭터(+친구 하나)를 타이틀에 세워요: 꾸미기 그림이 다 읽힌 뒤에 그려요
   window.titleChars = () => { if (T.hidden) return; try {
