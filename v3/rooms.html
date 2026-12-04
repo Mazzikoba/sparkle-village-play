@@ -218,13 +218,13 @@ body.dv-full #app{max-width:none!important;max-height:none!important;width:100%!
 .dv-fab{position:absolute;bottom:10px;z-index:21;border:3px solid #fff;border-radius:22px;padding:7px 13px;font-size:.88rem;color:#fff;box-shadow:0 4px 10px rgba(0,0,0,.2);cursor:pointer;transition:bottom .15s}
 .dv-place.trayopen .dv-fab{bottom:130px}
 .dv-fab.drop{transform:scale(1.2);box-shadow:0 0 0 6px rgba(255,179,71,.5)}
-/* 2026-12: 친구·물건을 집으면 화면 가운데에 동그란 가방이 떠요 → 거기 놓으면 가방에 쏙 */
-.dv-bagzone{position:absolute;left:50%;top:40%;width:124px;height:124px;margin:-62px 0 0 -62px;border-radius:50%;z-index:23;pointer-events:none;
+/* 2026-12: 친구·물건을 집으면 화면 가운데 아래에 동그란 가방이 떠요 → 거기 놓으면 가방에 쏙 */
+.dv-bagzone{position:absolute;left:50%;bottom:8px;width:87px;height:87px;margin-left:-43.5px;transform-origin:50% 100%;border-radius:50%;z-index:23;pointer-events:none;
   background:radial-gradient(circle,rgba(255,240,214,.45) 0 57%,#FFB347 58%);border:4px dashed #fff;box-shadow:0 6px 18px rgba(0,0,0,.22);
-  display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:3px 0 7px;box-sizing:border-box;color:#fff;font-size:.72rem;white-space:nowrap;text-shadow:0 1px 2px rgba(150,80,0,.6);
-  opacity:0;transform:scale(.4);transition:opacity .15s,transform .15s}
-.dv-bagzone b{font-size:1.45rem;line-height:1;text-shadow:none}
-.dv-bagzone span{background:#FF9F1C;border-radius:10px;padding:1px 7px}
+  display:flex;align-items:center;justify-content:center;box-sizing:border-box;
+  opacity:0;transform:scale(.4);transition:opacity .15s,transform .15s,bottom .15s}
+.dv-bagzone b{font-size:1.9rem;line-height:1}
+.dv-place.trayopen .dv-bagzone{bottom:128px}
 .dv-bagzone.show{opacity:.92;transform:scale(1)}
 .dv-bagzone.drop{opacity:1;transform:scale(1.22);border-style:solid;box-shadow:0 0 0 10px rgba(255,179,71,.45),0 6px 18px rgba(0,0,0,.25)}
 .dv-bagzone.drop b{animation:dvBagJig .5s ease infinite}
@@ -1595,7 +1595,7 @@ ${[['#FFB3D1', '#FFD6E7', 36], ['#4B3D9C', '#6B5BC4', 70], ['#9EE6C4', '#C9F2DE'
     const r = BR(scene);
     o.x = clamp((cx - r.left + cam - drag.ox) / WW, 0, 1);
     o.y = clamp((cy - r.top - drag.oy) / H, .05, 1.25);
-    if (!bagZone.classList.contains('show')) { bagZone.querySelector('span').textContent = isChar(o) ? '쉬러 가요' : '가방에 쏙'; bagZone.classList.add('show'); }
+    bagZone.classList.add('show');
     const t = dropTarget(cx, cy); trayEl.classList.toggle('drop', t === trayEl); fabBag.classList.toggle('drop', t === fabBag || t === bagZone); bagZone.classList.toggle('drop', t === bagZone);
     layout();
   }
@@ -4851,7 +4851,7 @@ ${[[19, 20, -6], [30, 14, -2], [41, 16, 3], [52, 24, 12]].map(([x, y, a], i) => 
   <div class="dv-hud"><button class="dv-btn" data-a="map" title="마을 지도">🗺️</button><div class="dv-mid"><div class="dv-title"></div><div class="dv-mid dv-rooms"></div></div><div class="dv-right"><button class="dv-btn dv-mkbtn" style="background:#C7A6FF" title="친구 꾸미기">👗</button><button class="dv-btn dv-sun" style="background:#FFB347"></button></div></div>
   <button class="dv-fab" data-t="things" style="left:10px;background:#7DB8FF">🛋️ 물건</button>
   <button class="dv-fab dv-bagbtn" data-t="bag" style="left:112px;background:#FFB347">🎒 가방</button>
-  <div class="dv-bagzone"><b>🎒</b><span></span></div>
+  <div class="dv-bagzone"><b>🎒</b></div>
   <button class="dv-fab" data-t="friends" style="right:10px;background:#FF8FB1">👧 친구들</button>
   <div class="dv-tray"><div class="dv-trayhead"><span class="dv-ttl"></span><button class="dv-close">✕</button></div><div class="dv-row"></div></div>
 </div>
