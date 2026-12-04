@@ -4423,10 +4423,10 @@ ${[30, 430].map(x => `<rect x="${x - 4}" y="70" width="8" height="54" fill="#FF5
   const B5O = `stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"`, B5T = `stroke="${INK}" stroke-width="2" stroke-linejoin="round"`;
   const sparkle = (x, y, r, c = '#FFE45C') => `<path transform="translate(${x} ${y}) scale(${r / 10})" d="M0-10Q1-1 10 0Q1 1 0 10Q-1 1-10 0Q-1-1 0-10Z" fill="${c}" ${B5T}/>`;
   const bulbs = (pts) => pts.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="4.2" fill="#FFF6C2" ${B5T}/>`).join('');
-  BUILDINGS.push({ id: 'salon', zone: 'town', name: '반짝 뷰티살롱', icon: '💅', desc: '미용 의자 · 메이크업 화장대 · 네일 아트', rooms: ['salon'],
+  BUILDINGS.push({ id: 'salon', zone: 'town', name: '샘뷰티#', icon: '💅', desc: '미용 의자 · 메이크업 화장대 · 네일 아트', rooms: ['salon'],
     shop: ['sChair', 'sMirror', 'sWash', 'sPerm', 'sCart', 'sBook', 'sPole', 'sVanity', 'sRing', 'sCosme', 'sFaceWash', 'sPhoto', 'sNailDesk', 'sPolishWall', 'sNailArt', 'sNailMenu', 'sStool', 'sofa', 'plant', 'rug'] });
   BMAP.salon = BUILDINGS[BUILDINGS.length - 1];
-  ROOMS.salon = R('반짝 뷰티살롱', 2200, .44, [
+  ROOMS.salon = R('샘뷰티#', 2200, .44, [
     { to: .36, wall: 'repeating-linear-gradient(90deg,#FFE3EE 0 26px,#FFD3E3 26px 52px)', ground: 'conic-gradient(#fff 25%,#F9D7E5 0 50%,#fff 0 75%,#F9D7E5 0) 0 0/48px 48px' },
     { to: .67, wall: 'radial-gradient(circle,#fff 2.5px,transparent 3.5px) 0 0/30px 30px,#EADCFF', ground: 'repeating-linear-gradient(90deg,#F6E8FF 0 60px,#EEDCFB 60px 62px)', post: 1 },
     { to: 1, wall: 'radial-gradient(circle,rgba(255,255,255,.85) 3px,transparent 4px) 0 0/34px 34px,#D6F4EA', ground: 'conic-gradient(#fff 25%,#D3F0E6 0 50%,#fff 0 75%,#D3F0E6 0) 0 0/44px 44px', post: 1 }]);
@@ -4597,10 +4597,21 @@ ${[0, 1, 2].map(r => ['#FF5C93', '#FF9F86', '#FFE27A', '#7FCF9A', '#6FB8E0', '#B
     sPolish: { name: '매니큐어', w: 16, h: 28, small: true, key: o => o.c || 0,
       svg: o => { const c = ['#FF5C93', '#FF9F86', '#FFE27A', '#7FCF9A', '#6FB8E0', '#B48CFF', '#C8102E', '#FFB3CF'][(o.c || 0) % 8]; return sv(16, 28, `<rect x="2" y="11" width="12" height="16" rx="4" fill="${c}" ${B5T}/><rect x="4.5" y="2" width="7" height="10" rx="2" fill="${INK}"/><path d="M5 16q0-2 2-2" stroke="#fff" stroke-width="2" stroke-linecap="round" fill="none"/>`); },
       tap: o => { o.c = ((o.c || 0) + 1) % 8; layout(); G_.sfx('tick'); persist(); } },
-    sNailArt: { name: '네일 작품 액자', w: 150, h: 96, layer: 'wall', key: () => nailStamp,
-      svg: () => { const w = nailWorks().slice(-3).reverse(); return sv(150, 96, `<rect x="3" y="3" width="144" height="90" rx="10" fill="#FFE45C" ${B5O}/><rect x="10" y="10" width="130" height="64" rx="6" fill="#FFF8E6" ${B5T}/>
-${[0, 1, 2].map(i => `<rect x="${16 + i * 42}" y="16" width="34" height="52" rx="5" fill="#fff" ${B5T}/>${w[i] ? miniHand(33 + i * 42, 50, w[i]) : `<text x="${33 + i * 42}" y="48" font-size="16" text-anchor="middle" fill="#D9C9A8">?</text>`}`).join('')}
-<text x="75" y="87" font-size="11" text-anchor="middle" fill="${INK}" font-family="Jua,sans-serif">우리 가게 작품 ${nailWorks().length}개</text>`); },
+    sNailArt: { name: '네일 갤러리 액자', w: 210, h: 132, layer: 'wall', key: () => nailStamp,
+      // 완성 사진(nail.html이 저장한 w.pic) 세 장을 금테 액자에 걸어요. 사진이 없는 예전 작품은 작은 손 그림으로.
+      svg: () => { const all = nailWorks(), w = all.slice(-3).reverse(), X = [22, 79, 136];
+        const cell = (i) => { const x = X[i], y = 34, k = w[i];
+          return `<rect x="${x - 3}" y="${y - 3}" width="58" height="58" rx="3" fill="#E9CF8E" stroke="#B08A3E" stroke-width="1.2"/>` + (k && k.pic
+            ? `<clipPath id="b5ph${i}"><rect x="${x}" y="${y}" width="52" height="52" rx="2"/></clipPath><image href="${k.pic}" x="${x}" y="${y}" width="52" height="52" preserveAspectRatio="xMidYMid slice" clip-path="url(#b5ph${i})"/>`
+            : `<rect x="${x}" y="${y}" width="52" height="52" rx="2" fill="#FFF8EE"/>` + (k ? miniHand(x + 26, y + 34, k) : `<text x="${x + 26}" y="${y + 32}" font-size="15" text-anchor="middle" fill="#D9C9A8" font-family="Jua,sans-serif">NEW</text>`)); };
+        return sv(210, 132, `<defs><linearGradient id="b5gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FBE7A6"/><stop offset=".45" stop-color="#D9AE52"/><stop offset=".7" stop-color="#F6DD92"/><stop offset="1" stop-color="#B8893A"/></linearGradient>
+<radialGradient id="b5glow" cx=".5" cy="0" r="1"><stop offset="0" stop-color="#FFF6D6" stop-opacity=".85"/><stop offset="1" stop-color="#FFF6D6" stop-opacity="0"/></radialGradient></defs>
+<path d="M60 18L150 18L190 120L20 120Z" fill="url(#b5glow)"/>
+<rect x="6" y="16" width="198" height="112" rx="6" fill="url(#b5gold)" ${B5O}/><rect x="13" y="23" width="184" height="98" rx="3" fill="#FFFDF7" stroke="#B08A3E" stroke-width="1.5"/>
+${[0, 1, 2].map(cell).join('')}
+<text x="105" y="102" font-size="12" text-anchor="middle" fill="#7A5A22" font-family="Jua,sans-serif">샘뷰티# 네일 갤러리</text>
+<text x="105" y="114" font-size="7" letter-spacing="1.6" text-anchor="middle" fill="#B08A3E" font-family="sans-serif">BEST NAIL COLLECTION · ${all.length}</text>
+<rect x="80" y="4" width="50" height="8" rx="4" fill="#D9AE52" ${B5T}/><path d="M105 12v6" stroke="${INK}" stroke-width="2"/>`); },
       tap: o => { anim(o, 'dv-wiggle'); G_.sfx('magic'); try { parent.postMessage({ v3: 'nail', mode: 'gallery' }, '*'); } catch (e) {} } },
     sNailMenu: { name: '네일 메뉴판', w: 96, h: 110, layer: 'wall',
       svg: () => sv(96, 110, `<path d="M48 4v12" stroke="${INK}" stroke-width="2.5"/><rect x="6" y="14" width="84" height="92" rx="10" fill="#FFF" ${B5O}/><rect x="6" y="14" width="84" height="22" rx="10" fill="#7FD8C0" ${B5O}/>
@@ -4609,9 +4620,9 @@ ${[['💖', '하트 아트'], ['⭐', '별빛 아트'], ['🌸', '꽃 아트'], 
       tap: o => { anim(o, 'dv-wiggle'); G_.toast('💅 네일 테이블을 누르면 손님이 와요! 주문대로 칠하고 그리고 스티커를 붙여 봐요'); } },
     sStool: { name: '동글 의자', w: 54, h: 62, seats: [{ dx: 0, dy: -36, pose: 'sit' }],
       svg: () => sv(54, 62, `<ellipse cx="27" cy="18" rx="24" ry="9" fill="#FF9EC4" ${B5O}/><path d="M3 18v6q24 12 48 0v-6" fill="#FF7AA8" ${B5O}/><rect x="23" y="28" width="8" height="26" fill="#D9D6E3" ${B5T}/><ellipse cx="27" cy="57" rx="18" ry="4" fill="#C9C2D6" ${B5T}/>`) },
-    sSign: { name: '반짝 뷰티살롱 간판', w: 200, h: 70, layer: 'wall',
+    sSign: { name: '샘뷰티# 간판', w: 200, h: 70, layer: 'wall',
       svg: () => sv(200, 70, `<rect x="4" y="8" width="192" height="56" rx="28" fill="#fff" ${B5O}/><rect x="12" y="15" width="176" height="42" rx="21" fill="#FFE3EE"/>
-<text x="100" y="45" font-size="22" text-anchor="middle" fill="#E85A92" font-family="Jua,sans-serif">반짝 뷰티살롱</text>${sparkle(22, 20, 8)}${sparkle(180, 52, 7, '#B48CFF')}${sparkle(186, 18, 5, '#7FD8C0')}`) },
+<text x="100" y="45" font-size="22" text-anchor="middle" fill="#E85A92" font-family="Jua,sans-serif">샘뷰티#</text>${sparkle(22, 20, 8)}${sparkle(180, 52, 7, '#B48CFF')}${sparkle(186, 18, 5, '#7FD8C0')}`) },
   });
   document.head.insertAdjacentHTML('beforeend', `<style>.dv-bwig{animation:dvBWig .9s ease}@keyframes dvBWig{20%{transform:rotate(-5deg)}40%{transform:rotate(5deg)}60%{transform:rotate(-4deg)}80%{transform:rotate(3deg)}}
 .b5pole{animation:b5Pole 1.6s linear infinite}@keyframes b5Pole{to{transform:translateY(14px)}}
@@ -4642,7 +4653,7 @@ ${[['💖', '하트 아트'], ['⭐', '별빛 아트'], ['🌸', '꽃 아트'], 
   { const hc = T.hairChair.onSeat, vn = T.vanity.onSeat;
     T.hairChair.onSeat = (c, h) => v3Who(c) ? beautyGo(c, h, 'hair') : hc(c, h);
     T.vanity.onSeat = (c, h) => v3Who(c) ? beautyGo(c, h, 'makeup') : vn(c, h); }
-  addEventListener('message', e => { if ((e.data || {}).v3open === 'salon') setTimeout(() => G_.toast('💖 반짝 뷰티살롱에 어서 오세요! 친구를 의자에 앉혀 봐요'), 500); });
+  addEventListener('message', e => { if ((e.data || {}).v3open === 'salon') setTimeout(() => G_.toast('💖 샘뷰티#에 어서 오세요! 친구를 의자에 앉혀 봐요'), 500); });
   // ---------- 2026-12 뷰티살롱 꾸밈 2탄: 분위기 소품 + 바닥 그림자 (코드 그림, PNG 0개) ----------
   const b5Shadow = (w, h) => `<ellipse cx="${w / 2}" cy="${h - 4}" rx="${w * 0.42}" ry="4.5" fill="rgba(59,42,34,.13)"/>`;
   ['sChair', 'sMirror', 'sWash', 'sPerm', 'sCart', 'sVanity', 'sCosme', 'sFaceWash', 'sNailDesk', 'sStool', 'sRing', 'sBook'].forEach(k => {   // 바닥에 닿는 큰 가구에 살짝 그림자
