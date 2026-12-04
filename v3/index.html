@@ -92,8 +92,12 @@ body{background:var(--bg);color:var(--ink);font-family:var(--font);background-im
 #nailFrame{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}
 .qbtn{position:absolute;left:12px;bottom:14px;width:44px;height:44px;font-size:22px;line-height:1;background:#fff;opacity:.85;overflow:visible}
 .qbtn::before{content:"⚙"}
-.qbtn::after{content:attr(data-l);position:absolute;left:52px;top:50%;transform:translateY(-50%);background:#fff;border:3px solid var(--ink);border-radius:999px;padding:4px 12px;font-size:17px;white-space:nowrap;opacity:0;transition:opacity .2s;pointer-events:none}
-.qbtn.show::after{opacity:1}
+.qbtn.on{opacity:1;box-shadow:0 0 0 3px var(--pick)}
+/* 화질 고르기 (2026-12): ⚙를 누르면 위로 펼쳐져요 — 음악·나가기 버튼과 안 겹치게 */
+.qMenu{position:absolute;left:8px;bottom:66px;z-index:4;display:none;flex-direction:column-reverse;gap:6px;background:#fff;border:3px solid var(--ink);border-radius:22px;padding:6px;font-family:var(--font)}
+.qMenu.on{display:flex}
+.qMenu button{font:inherit;font-size:18px;color:var(--ink);background:#fff;border:2px solid transparent;border-radius:999px;padding:5px 14px;cursor:pointer;white-space:nowrap}
+.qMenu button.on{background:var(--pick);color:#fff;border-color:var(--ink)}
 #snowExit{position:absolute;left:8px;top:50%;transform:translateY(-50%);z-index:1;width:44px;height:44px;border-radius:50%;border:3px solid var(--ink);background:#fff;font-size:24px;line-height:1;padding:0;cursor:pointer;opacity:.9}
 @media (max-height:500px),(orientation:portrait) and (max-width:500px){.rbtn,.jump{width:48px;height:48px}#vname{font-size:19px}}
 /* ---------- 타이틀 화면 (2026-12): 켤 때마다 맨 처음. 그림이 오기 전엔 코드로 그린 임시 화면 ---------- */
@@ -155,7 +159,8 @@ body{background:var(--bg);color:var(--ink);font-family:var(--font);background-im
     <div id="jumps"></div>
     <div class="plate" id="plate"><span id="vname"></span><input id="vinput" maxlength="10" aria-label="마을 이름"><button id="vedit" type="button" aria-label="이름 바꾸기"></button></div>
     <div class="room" id="room"></div>
-    <button class="rbtn qbtn" id="qBtn" type="button" aria-label="화질"></button>
+    <button class="rbtn qbtn" id="qBtn" type="button" aria-label="화질" aria-expanded="false"></button>
+    <div class="qMenu" id="qMenu" role="menu" aria-label="화질 고르기"></div>
     <button class="mbtn" id="wMusic" type="button" aria-label="음악 켜기·끄기"><span>🎵</span></button>
     <button class="mbtn" id="wExit" type="button" aria-label="처음 화면으로 나가기"><span>🚪</span></button>
     <button class="mbtn" id="wFull" type="button" aria-label="화면 크게" hidden><span>⛶</span></button>
@@ -1009,12 +1014,18 @@ window.World = (() => {
     if (m > 40) { Q.set(Q.level === 'high' ? 'mid' : 'low', true); size(); qLabel(); }
   }
   // ⚙ 화질 버튼: 누를 때마다 높음 → 보통 → 낮음 → 자동
-  function qLabel(show) { const b = $('qBtn'), Q = window.V3Q; if (!b || !Q) return; b.dataset.l = Q.auto ? '자동' : Q.names[Q.level];
-    if (show) { b.classList.add('show'); clearTimeout(b._t); b._t = setTimeout(() => b.classList.remove('show'), 1600); } }
-  $('qBtn').onclick = () => { const Q = window.V3Q, order = ['high', 'mid', 'low'];
-    if (Q.auto) Q.set('high'); else if (Q.level === 'low') Q.set(Q.guess, true); else Q.set(order[order.indexOf(Q.level) + 1]);
-    size(); kick(); qLabel(true); };
-  qLabel();
+  // ⚙ 화질 버튼: 누르면 위로 자동·높음·보통·낮음이 펼쳐지고, 하나 고르면 닫혀요
+  const qMenu = $('qMenu'), qOpts = [['auto', '자동'], ['high', '높음'], ['mid', '보통'], ['low', '낮음']];
+  function qMark() { const Q = window.V3Q; if (!Q) return; const cur = Q.auto ? 'auto' : Q.level;
+    qMenu.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.q === cur)); }
+  function qOpen(on) { qMenu.classList.toggle('on', on); $('qBtn').classList.toggle('on', on); $('qBtn').setAttribute('aria-expanded', on); if (on) qMark(); }
+  qOpts.forEach(([k, t]) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.q = k; b.textContent = t; b.setAttribute('role', 'menuitemradio');
+    b.onclick = e => { e.stopPropagation(); const Q = window.V3Q; if (k === 'auto') Q.set(Q.guess, true); else Q.set(k); size(); kick(); qOpen(false); };
+    qMenu.appendChild(b); });
+  $('qBtn').onclick = e => { e.stopPropagation(); qOpen(!qMenu.classList.contains('on')); };
+  qMenu.addEventListener('pointerdown', e => e.stopPropagation());   // 지구가 돌지 않게
+  document.addEventListener('pointerdown', e => { if (qMenu.classList.contains('on') && e.target !== $('qBtn') && !qMenu.contains(e.target)) qOpen(false); }, true);
+  const qLabel = qMark;
   function snap() { const v = nearest(); const d = wrap(v.at - st.theta); if (Math.abs(d) > .05) { target = v.at; kick(); } }
   const nearest = () => W0.villages.reduce((b, v) => Math.abs(wrap(v.at - st.theta)) < Math.abs(wrap(b.at - st.theta)) ? v : b);
   function goTo(a, f) { vel = 0; target = a; onArrive = f || null; kick(); }
@@ -1062,7 +1073,7 @@ window.World = (() => {
     c.getContext('2d').drawImage(src, 0, 0, src.width, h, (c.width - src.width) / 2, c.height - h, src.width, h); return c.toDataURL('image/png'); }
   let frame = null, want = null;
   // 건물 안·네일 파일 주소에 버전을 붙여요: 휴대폰 브라우저가 예전 rooms.html을 기억하고 있어도 새 파일을 받아요 (새 건물이 빈 하늘색 화면으로 보이던 문제)
-  const V3_BUILD = '20261204s';
+  const V3_BUILD = '20261204t';
   let lastOpen = null;
   const send = () => { if (want && frame && frame._ok) { if (want.v3open) lastOpen = want; frame.contentWindow.postMessage(want, '*'); want = null; } };
   // ---------- 눈놀이 광장 = 마음대로눈싸움 (따로 있는 게임을 그대로 빌려 보여 줘요. 눈싸움 파일은 고치지 않아요) ----------
