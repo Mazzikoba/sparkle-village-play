@@ -737,15 +737,11 @@ ${[[110, 40], [118, 30], [60, 90]].map(([x, y]) => `<circle cx="${x}" cy="${y}" 
     ridersOf(h).forEach(c => { const ki = els[c.id] && els[c.id].firstChild; if (!ki) return; ki.style.setProperty('--amp', amp + 'px'); playAnim(ki, c.slot === 0 ? 'dv-seeL' : 'dv-seeR', ms); });
     G_.sfx('plop'); setTimeout(() => G_.sfx('plop'), 800);
   }
-  // 회전목마: 말이 번갈아 오르내리고 음악이 나와요
-  function carouselGo(h) {
-    const he = els[h.id]; if (!he) return;
-    const ms = 6000, bob = 8 * unit(h, 200);
-    playAnim(he.firstChild, 'run', ms);
-    ridersOf(h).forEach(c => { const ki = els[c.id] && els[c.id].firstChild; if (!ki) return; ki.style.setProperty('--bob', bob + 'px'); playAnim(ki, c.slot === 0 ? 'dv-rideA' : 'dv-rideB', ms); });
-    clearInterval(he._mus); let k = 0; he._mus = setInterval(() => { G_.sfx('note'); if (++k > 12) clearInterval(he._mus); }, 450);
-    fx(h, '🎵');
-  }
+  // 회전목마 (2026-12): 말 두 마리가 기둥을 빙글빙글 돌며 오르내려요. 탄 친구도 말과 같이 돌아요 (움직임은 아래 두근두근 놀이기구의 rideGo로)
+  // a: 돈 각도, i: 말 번호 → [x, 아래위, 크기(앞은 크게 뒤는 작게), 앞쪽인지]
+  const czPos = (a, i) => { const b = a + i * Math.PI - Math.PI / 2, c = Math.cos(b);
+    return [100 + 50 * Math.sin(b), 6 * c - 8 * Math.max(0, Math.sin(a * 3 + i * 1.7)), .84 + .16 * c, c >= 0]; };
+  const czT = (a, i) => { const [x, y, s, front] = czPos(a, i); return `translate(${x} ${112 + y}) scale(${front ? s : -s} ${s}) translate(0 -112)`; };   // 뒤쪽을 지날 땐 반대쪽을 보며 가요
   const horse = (x, cls, body, mane) => `<g class="${cls}"><path d="M${x} 46V150" stroke="#FFD84D" stroke-width="4"/>
 <ellipse cx="${x}" cy="112" rx="24" ry="12" fill="${body}" stroke="#7A6A8A" stroke-width="2"/><path d="M${x + 16} 108Q${x + 22} 86 ${x + 34} 84Q${x + 40} 88 ${x + 34} 98L${x + 24} 112Z" fill="${body}" stroke="#7A6A8A" stroke-width="2" stroke-linejoin="round"/>
 <path d="M${x + 22} 88Q${x + 14} 92 ${x + 16} 104" stroke="${mane}" stroke-width="5" fill="none" stroke-linecap="round"/><circle cx="${x + 32}" cy="90" r="1.8" fill="#3B2A22"/>
@@ -758,12 +754,12 @@ ${[[110, 40], [118, 30], [60, 90]].map(([x, y]) => `<circle cx="${x}" cy="${y}" 
       onSeat: (c, h) => setTimeout(() => seesawGo(h), 80), tap: o => seesawGo(o) },
     carousel: { name: '회전목마', w: 200, h: 176, seats: [{ dx: -50, dy: -74, pose: 'sit' }, { dx: 50, dy: -74, pose: 'sit' }],
       svg: () => sv(200, 176, `<ellipse cx="100" cy="160" rx="96" ry="14" fill="#C7A6FF" stroke="#9B7BE0" stroke-width="3"/><ellipse cx="100" cy="156" rx="88" ry="10" fill="#E6DAFF"/>
-<rect x="96" y="30" width="8" height="128" fill="#FFD84D" stroke="#E0A800" stroke-width="1.5"/>
-${horse(50, 'dv-hA', '#fff', '#FF8FB1')}${horse(150, 'dv-hB', '#FFE3EC', '#9B7BE0')}
+<rect class="cpole" x="96" y="30" width="8" height="128" fill="#FFD84D" stroke="#E0A800" stroke-width="1.5"/>
+${horse(0, 'cz', '#fff', '#FF8FB1').replace('<g class="cz">', `<g class="cz" data-i="0" transform="${czT(0, 0)}">`)}${horse(0, 'cz', '#FFE3EC', '#9B7BE0').replace('<g class="cz">', `<g class="cz" data-i="1" transform="${czT(0, 1)}">`)}
 <path d="M6 46Q100-10 194 46Z" fill="#FF8FB1" stroke="#E0607F" stroke-width="3" stroke-linejoin="round"/>${[0, 1, 2, 3].map(i => `<path d="M${30 + i * 40} 46Q${46 + i * 40} 14 ${50 + i * 40} 46Z" fill="#fff" opacity=".7"/>`).join('')}
 <path d="M6 46H194V56H6Z" fill="#FFD84D" stroke="#E0A800" stroke-width="2"/>${Array.from({ length: 9 }, (_, i) => `<circle class="dv-lt" cx="${16 + i * 21}" cy="51" r="3.2" fill="${i % 2 ? '#fff' : '#FF5C8D'}"/>`).join('')}
 <path d="M100 18V0" stroke="#E0607F" stroke-width="3"/><path d="M100 0l16 5-16 5Z" fill="#7DB8FF"/>`),
-      onSeat: (c, h) => setTimeout(() => carouselGo(h), 80), tap: o => carouselGo(o) },
+      onSeat: (c, h) => setTimeout(() => rideGo(h), 80), tap: o => rideGo(o) },
     jungleGym: { name: '정글짐', w: 170, h: 150, seats: [{ dx: -50, dy: -46, pose: 'sit' }, { dx: 0, dy: -98, pose: 'sit' }, { dx: 50, dy: -46, pose: 'sit' }],
       svg: () => { const C = ['#FF6B6B', '#FFD36E', '#7DB8FF', '#7BD67B'];
         let s = ''; [10, 50, 90, 130, 160].forEach((x, i) => { const top = x === 90 || x === 50 || x === 130 ? 50 : 102; s += `<path d="M${x} 150V${x === 90 ? 50 : top}" stroke="${C[i % 4]}" stroke-width="7" stroke-linecap="round"/>`; });
@@ -805,12 +801,6 @@ ${horse(50, 'dv-hA', '#fff', '#FF8FB1')}${horse(150, 'dv-hB', '#FFE3EC', '#9B7BE
 .dv-in.dv-seeL{animation:dvSeeL 1.6s ease-in-out 4}.dv-in.dv-seeR{animation:dvSeeR 1.6s ease-in-out 4}
 @keyframes dvSeeL{0%,100%{transform:none}25%{transform:translateY(calc(var(--amp) * -1))}75%{transform:translateY(var(--amp))}}
 @keyframes dvSeeR{0%,100%{transform:none}25%{transform:translateY(var(--amp))}75%{transform:translateY(calc(var(--amp) * -1))}}
-.run .dv-hA{animation:dvUpDn .9s ease-in-out infinite}.run .dv-hB{animation:dvUpDn .9s ease-in-out -.45s infinite}
-@keyframes dvUpDn{50%{transform:translateY(-8px)}}
-.run .dv-lt{animation:dvTw .5s steps(2) infinite}
-@keyframes dvTw{50%{opacity:.25}}
-.dv-in.dv-rideA{animation:dvRide .9s ease-in-out infinite}.dv-in.dv-rideB{animation:dvRide .9s ease-in-out -.45s infinite}
-@keyframes dvRide{50%{transform:translateY(calc(var(--bob) * -1))}}
 `);
   // ---------- 딸기 농장: 씨 심기 → 물 주기 → 자라기 → 따서 바구니 (→ 빵집에서 딸기 케이크) ----------
   // 바구니에 모은 딸기 수는 S.berries. 화단 단계는 o.st(0 흙 · 1 씨앗 · 2 이후는 물 준 시각 o.gt 로 자동 성장)
@@ -3691,6 +3681,19 @@ ${[0, 1, 2, 3].map(i => cupG(i, pos(0, i))).join('')}`);
 <circle cx="${PX}" cy="${PY}" r="10" fill="#FFD36E" ${O}/>`);
   }
 
+  // 놀이터 회전목마도 같은 방법으로 돌아요 (자리: 말 안장 위)
+  RIDE.carousel = { xy: [[50, 102], [150, 102]], dur: 8, music: .45, face: 'happy',
+    frame: (t, q, u) => {
+      const a = 4 * Math.PI * ease(u), pole = q('.cpole')[0];
+      q('.dv-lt').forEach((l, k) => l.setAttribute('opacity', t && Math.floor(t * 4 + k) % 2 ? .35 : 1));
+      return q('.cz').sort((g, h) => g.getAttribute('data-i') - h.getAttribute('data-i')).map((g, i) => {
+        const [x, y, s, front] = czPos(a, i); tf(g, czT(a, i));
+        if (pole && (front ? g.compareDocumentPosition(pole) & 4 : pole.compareDocumentPosition(g) & 4)) pole.parentNode.insertBefore(g, front ? pole.nextSibling : pole);
+        return [x, 102 + y + 12 * (1 - s), 0, s];
+      });
+    } };
+  // 큰 회전목마도 친구가 타면 바로 돌아요
+  T.rCarousel.onSeat = (c, o) => setTimeout(() => rideGo(o), 80);
   const RIDES = ['rCarousel', 'rFerris', 'rCoaster', 'rBumper', 'rTeacup', 'rViking'];
   BUILDINGS.push({ id: 'rides', zone: 'fun', name: '두근두근 놀이기구', icon: '🎢', desc: '회전목마 · 대관람차 · 롤러코스터 · 범퍼카 · 회전 찻잔 · 바이킹', rooms: ['rides'], shop: [...RIDES, 'bench', 'balloon', 'plant'].filter(t => T[t]) });
   BMAP.rides = BUILDINGS[BUILDINGS.length - 1];

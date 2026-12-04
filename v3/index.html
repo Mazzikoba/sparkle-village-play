@@ -126,6 +126,7 @@ body{background:var(--bg);color:var(--ink);font-family:var(--font);background-im
   text-shadow:.04em .04em 0 #3b2a22,-.04em .04em 0 #3b2a22,.04em -.04em 0 #3b2a22,-.04em -.04em 0 #3b2a22}
 #tStart::before{content:"";display:inline-block;width:0;height:0;border-style:solid;border-width:.32em 0 .32em .5em;border-color:transparent transparent transparent #fff;margin-right:.3em;vertical-align:.02em;filter:drop-shadow(0 0 .04em #3b2a22) drop-shadow(0 0 .02em #3b2a22)}
 #title.move #tStart{animation:tPulse 1.6s ease-in-out infinite}
+#title.wait #tStart{animation:none;background:#c9b8d8;font-size:3.6em}#title.wait #tStart::before{display:none}
 @keyframes tPulse{50%{transform:translateX(-50%) scale(1.06)}}
 #tStart:active{box-shadow:0 .04em 0 #3b2a22;margin-bottom:-.08em}
 .mbtn{position:absolute;width:44px;height:44px;border-radius:50%;border:3px solid var(--ink);background:#fff;padding:0;font-size:22px;line-height:1;cursor:pointer}
@@ -690,8 +691,16 @@ $('tone').addEventListener('change',()=>{save();drawPanel();});
 // 완성: 저장하고 작은 지구로 (다음에 켜면 지구에서 바로 시작)
 $('done').onclick=()=>{if(WHO==='new'){$('nameBox').classList.add('on');setTimeout(()=>$('nameIn').focus(),50);return;}save();finish();};
 (async()=>{
-  await Promise.all(Object.entries(IMG).map(async([k,src])=>{const im=new Image();im.src=src;try{await im.decode();}catch(e){await new Promise(ok=>{if(im.complete)return ok();im.onload=im.onerror=ok;});}if(im.naturalWidth)imgs[k]=im;}));   // 그림 하나가 안 읽혀도 멈추지 않게
-  all(false);drawWho();window.MAKER_READY=1;if(window.titleChars)titleChars();
+  // 2026-12: 꾸미기 그림(약 7MB)을 다 받기 전에 시작!을 누르면 빈 꾸미기 화면이 보였어요 → 몇 % 받았는지 알려 주고(v3prog), 다 받으면 v3ready.
+  // 그림 하나가 너무 오래 걸려도(20초) 멈추지 않고 넘어가요. 늦게 온 그림은 오는 대로 다시 그려요.
+  const ents=Object.entries(IMG);let got=0,late=0;window.MAKER_PROG=0;
+  await Promise.all(ents.map(async([k,src])=>{const im=new Image();
+    im.addEventListener('load',()=>{if(!imgs[k]&&im.naturalWidth&&window.MAKER_READY){imgs[k]=im;clearTimeout(late);late=setTimeout(()=>{try{all(false);drawWho();}catch(e){}},300);}});
+    im.src=src;
+    const loaded=(async()=>{try{await im.decode();}catch(e){await new Promise(ok=>{if(im.complete)return ok();im.onload=im.onerror=ok;});}})();
+    await Promise.race([loaded,new Promise(ok=>setTimeout(ok,20000))]);
+    if(im.naturalWidth)imgs[k]=im;window.MAKER_PROG=++got/ents.length;dispatchEvent(new Event('v3prog'));}));   // 그림 하나가 안 읽혀도 멈추지 않게
+  all(false);drawWho();window.MAKER_READY=1;dispatchEvent(new Event('v3ready'));if(window.titleChars)titleChars();
   const go=()=>window.World?World.open():setTimeout(go,30);   // 지구 화면 코드가 아직 안 읽혔으면 잠깐 기다려요
   if(SAVED)go();
 })();
@@ -1020,7 +1029,7 @@ window.World = (() => {
     c.getContext('2d').drawImage(src, 0, 0, src.width, h, (c.width - src.width) / 2, c.height - h, src.width, h); return c.toDataURL('image/png'); }
   let frame = null, want = null;
   // 건물 안·네일 파일 주소에 버전을 붙여요: 휴대폰 브라우저가 예전 rooms.html을 기억하고 있어도 새 파일을 받아요 (새 건물이 빈 하늘색 화면으로 보이던 문제)
-  const V3_BUILD = '20261204h';
+  const V3_BUILD = '20261204i';
   let lastOpen = null;
   const send = () => { if (want && frame && frame._ok) { if (want.v3open) lastOpen = want; frame.contentWindow.postMessage(want, '*'); want = null; } };
   // ---------- 눈놀이 광장 = 마음대로눈싸움 (따로 있는 게임을 그대로 빌려 보여 줘요. 눈싸움 파일은 고치지 않아요) ----------
@@ -1325,11 +1334,21 @@ window.V3Screen = (() => {
   T.addEventListener('touchend', () => BGM.unlock());              // 예전 iOS(pointer 없음)
   // 시작: 띠리링 → 타이틀이 천천히 사라지며 게임이 드러나고, 음악도 서서히 마을 음악으로 겹쳐 바뀌어요
   let going = false;
-  document.getElementById('tStart').onclick = () => {
-    if (going) return; going = true;
-    V3Screen.full(); BGM.unlock(); BGM.sfx('tap'); T.classList.add('go');
+  const startBtn = document.getElementById('tStart'), startLabel = startBtn.textContent;
+  const goOn = () => {
+    startBtn.textContent = startLabel; T.classList.remove('wait'); T.classList.add('go');
     setTimeout(() => { BGM.play('village', true); T.classList.add('bye'); }, 350);
     setTimeout(() => { T.hidden = true; T.querySelectorAll('canvas').forEach(c => { c.width = c.height = 1; }); }, 350 + 1000);
+  };
+  // 꾸미기 그림을 아직 받는 중이면 버튼에 「준비 중 ○%」를 보여 주고, 다 받으면 저절로 들어가요 (빈 화면이 보이지 않게)
+  const prog = () => { if (T.classList.contains('wait')) startBtn.textContent = '준비 중 ' + Math.round((window.MAKER_PROG || 0) * 100) + '%'; };
+  addEventListener('v3prog', prog);
+  startBtn.onclick = () => {
+    if (going) return; going = true;
+    V3Screen.full(); BGM.unlock(); BGM.sfx('tap');
+    if (window.MAKER_READY) { goOn(); return; }
+    T.classList.add('wait'); prog();
+    addEventListener('v3ready', () => { if (going && T.classList.contains('wait')) goOn(); }, { once: true });
   };
   // 내 캐릭터(+친구 하나)를 타이틀에 세워요: 꾸미기 그림이 다 읽힌 뒤에 그려요
   window.titleChars = () => { if (T.hidden) return; try {
@@ -1341,7 +1360,7 @@ window.V3Screen = (() => {
   if (window.MAKER_READY) titleChars();
   // 🚪 (작은 지구 왼쪽 아래): 전체 화면을 풀고 타이틀로 돌아와요
   window.backToTitle = () => {
-    V3Screen.exit(); going = false; T.hidden = false; T.classList.remove('go', 'bye');
+    V3Screen.exit(); going = false; T.hidden = false; T.classList.remove('go', 'bye', 'wait'); startBtn.textContent = startLabel;
     BGM.play('title', true); titleChars();
   };
   document.getElementById('wExit').onclick = e => { e.stopPropagation(); BGM.sfx('tap'); backToTitle(); };
