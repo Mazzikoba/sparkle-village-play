@@ -4289,20 +4289,24 @@ ${[0, 1, 2, 3, 4, 5].map(i => `<path d="M${6 + i * 23} 22q11.5 12 23 0" fill="${
   }
   const preload = list => list.reduce((p, s) => p.then(() => songBuf(s)), Promise.resolve());   // 하나씩 차례로 (폰이 버겁지 않게)
   // 곡 한 번 틀기. 길이(ms)를 돌려줘요. onEnd: 끝까지 다 나오면 (멈추면 안 불려요)
+  // 바깥(마을 화면)에 노래가 나오는지 알려 줘요 → 마을 음악이 잠깐 쉬어서 두 곡이 겹치지 않아요
+  let told = false;
+  const tell = on => { if (told === on) return; told = on; try { parent.postMessage({ v3music: on }, '*'); } catch (e) {} };
   function songPlay(s, onEnd) {
     songStop(); const len = songLen(s), a = audio(); if (!a) return len;
     const me = { s }; now = me;
     songBuf(s).then(buf => {
       if (now !== me || !buf) return;
-      const src = a.createBufferSource(), out = a.createGain(); src.buffer = buf; out.gain.value = .9; src.connect(out); out.connect(a.destination);
-      me.src = src; me.out = out; me.t = setTimeout(() => { if (now === me) { now = null; if (onEnd) onEnd(); } }, len + 600);
+      const src = a.createBufferSource(), out = a.createGain(); src.buffer = buf; const t0 = a.currentTime; out.gain.setValueAtTime(0, t0); out.gain.linearRampToValueAtTime(.9, t0 + 1.4); src.connect(out);   // 서서히 커지며 시작 (뚝 끊기지 않게) out.connect(a.destination);
+      tell(true);
+      me.src = src; me.out = out; me.t = setTimeout(() => { if (now === me) { now = null; tell(false); if (onEnd) onEnd(); } }, len + 600);
       src.onended = () => { try { out.disconnect(); } catch (e) {} };
       src.start();
     });
     return len;
   }
-  function songStop() { if (!now) return; const p = now; now = null; clearTimeout(p.t);
-    if (p.out) try { p.out.gain.setTargetAtTime(0, p.out.context.currentTime, .06); p.src.stop(p.out.context.currentTime + .4); } catch (e) {} }
+  function songStop() { if (!now) return; const p = now; now = null; clearTimeout(p.t); tell(false);
+    if (p.out) try { const t = p.out.context.currentTime; p.out.gain.cancelScheduledValues(t); p.out.gain.setValueAtTime(p.out.gain.value, t); p.out.gain.linearRampToValueAtTime(0, t + 1.4); p.src.stop(t + 1.5); } catch (e) {} }   // 서서히 작아지며 끝
   const isCarol = () => now && CAROLS.includes(now.s);
   // 축음기에서 고른 캐롤을 처음부터 (이미 그 곡이 나오고 있으면 그대로). 끝나면 다시 처음부터. 썰매가 달리는 동안은 쉬어요
   function carolStart() {
@@ -4321,7 +4325,8 @@ ${[0, 1, 2, 3, 4, 5].map(i => `<path d="M${6 + i * 23} 22q11.5 12 23 0" fill="${
     if (cur === 'xmascafe' && !window.v3Away) preload([...CAROLS, JINGLE]); else if (cur === 'rink' && !window.v3Away) preload(WALTZ);   // 들어오면 미리 녹음
     if (!now) return; const s = now.s;
     if (document.hidden || window.v3Away || (CAROLS.includes(s) && !carolHere()) || (s === JINGLE && cur !== 'xmascafe') || (WALTZ.includes(s) && cur !== 'rink')) songStop(); }, 500);
-  addEventListener('v3close', () => { sledding = false; songStop(); });   // 건물 나가면 음악 끄기
+  addEventListener('v3close', () => { sledding = false; songStop(); });
+  addEventListener('message', e => { if ((e.data || {}).v3hush) { window.v3Away = true; sledding = false; songStop(); } });   // 바깥에서 「조용히」   // 건물 나가면 음악 끄기
   document.addEventListener('visibilitychange', () => { if (document.hidden) carolStop(); else if (carolHere()) carolStart(); });
   addEventListener('pointerdown', () => { if (!sledding && carolHere()) { audio(); carolStart(); } }, true);   // 소리는 처음 누를 때부터 켜질 수 있어요
   // 루돌프 썰매: 친구 2명을 태우고 썰매(루돌프)를 누르면 오른쪽으로 쭉 달려가 → 뒤돌아 왼쪽으로 돌아와 → 다시 원래 방향 (노래 한 번 길이)

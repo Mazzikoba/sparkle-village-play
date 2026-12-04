@@ -1098,14 +1098,16 @@ window.World = (() => {
     c.getContext('2d').drawImage(src, 0, 0, src.width, h, (c.width - src.width) / 2, c.height - h, src.width, h); return c.toDataURL('image/png'); }
   let frame = null, want = null;
   // 건물 안·네일 파일 주소에 버전을 붙여요: 휴대폰 브라우저가 예전 rooms.html을 기억하고 있어도 새 파일을 받아요 (새 건물이 빈 하늘색 화면으로 보이던 문제)
-  const V3_BUILD = '20261204z9';
+  const V3_BUILD = '20261204za';
   let lastOpen = null;
   const send = () => { if (want && frame && frame._ok) { if (want.v3open) lastOpen = want; frame.contentWindow.postMessage(want, '*'); want = null; } };
   // ---------- 눈놀이 광장 = 마음대로눈싸움 (따로 있는 게임을 그대로 빌려 보여 줘요. 눈싸움 파일은 고치지 않아요) ----------
   // 같은 사이트(mazzikoba.github.io)라서 주소만 넣으면 돼요. 🌍 버튼은 마을이 게임 위에 얹고, 나가면 게임을 닫아 소리·화면을 멈춰요.
   const SNOW_GAME = '/snowballz-3d/topdown/';
+  // 건물 화면을 거치지 않고 다른 곳(눈싸움·타이틀)으로 가면 건물 안 노래도 꺼 줘요
+  window.v3Hush = () => { const f = $('roomFrame'); if (f && $('room').classList.contains('on')) { try { f.contentWindow.postMessage({ v3hush: 1 }, '*'); } catch (e) {} } };
   function openSnow() {
-    const s = $('snow'); s.classList.add('on');
+    v3Hush(); const s = $('snow'); s.classList.add('on');
     if (s.querySelector('iframe')) return;
     const f = document.createElement('iframe'); f.id = 'snowFrame'; f.title = '마음대로눈싸움'; f.src = SNOW_GAME;
     f.allow = 'autoplay; fullscreen'; s.insertBefore(f, s.firstChild); if (window.BGM) BGM.hold(true);   // 눈싸움은 자기 소리가 있어서 음악은 잠깐 쉬어요
@@ -1138,8 +1140,15 @@ window.World = (() => {
   const sync = add => { if (frame && frame._ok) frame.contentWindow.postMessage({ v3sync: 1, ...charPics(), chars: allFriends(), made: madeList(), add }, '*'); };
   // 드레스룸: 꾸미기 옷(아이 옷) 중 지금과 다른 하나를 골라요
   const pickOutfit = cur => { const l = Object.keys(PARTS.outfit.kid).filter(o => o !== cur); return l[Math.floor(Math.random() * l.length)] || cur; };
+  // 건물 안 노래(크리스마스 카페 캐롤·썰매 노래, 스케이트장 왈츠)가 나오면 마을 음악은 서서히 꺼지고, 노래가 끝나면 다시 천천히 나와요.
+  // 캐롤이 다음 곡으로 넘어가는 짧은 틈에 마을 음악이 잠깐 끼어들지 않게 1.5초 기다렸다 돌려놔요.
+  let roomSongT = 0;
+  const roomSong = on => { clearTimeout(roomSongT); if (!window.BGM) return;
+    if (on) BGM.hold(true, 'room'); else roomSongT = setTimeout(() => BGM.hold(false, 'room'), on === 0 ? 0 : 1500); };
   addEventListener('message', e => {
     const d = e.data || {};
+    if ('v3music' in d) { roomSong(!!d.v3music); return; }
+    if (d.v3 === 'close' || d.v3 === 'maker' || d.v3 === 'unknown') roomSong(0);   // 건물을 나가면 바로 마을 음악으로
     if (d.v3 === 'unknown') {   // 건물 안 파일이 이 건물을 모르면(예전 파일) 새로 받아서 한 번 더 열어요
       if (frame && !frame._rb && lastOpen) { frame._rb = 1; frame._ok = 0; want = lastOpen; frame.src = 'rooms.html?v=' + V3_BUILD + '-' + Date.now(); }
       else { $('room').classList.remove('on'); kick(); }
@@ -1262,8 +1271,10 @@ window.BGM = (() => {
   const f = n => { const m = /^([A-G])([b#]?)(\d)$/.exec(n); if (!m) return 0;
     const s = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0);
     return 440 * Math.pow(2, (12 * (+m[3] + 1) + s - 69) / 12); };
-  let want = '', unlocked = false, held = false, ctx = null, out = null, cur = null;
+  let want = '', unlocked = false, ctx = null, out = null, cur = null;
   const bufs = {}, loading = {};
+  // 잠깐 쉬기: 눈싸움(snow)·건물 안 노래(room, 캐롤·왈츠)가 나오는 동안은 마을 음악을 서서히 줄여 꺼요 → 한 번에 한 곡만
+  const holds = {}; const held = () => Object.keys(holds).some(k => holds[k]);
   const soundOn = () => { try { const r = JSON.parse(localStorage.getItem('v3_rooms') || '{}') || {}; return r.soundEnabled !== false; } catch (e) { return true; } };
   const musicOn = () => { try { if (localStorage.getItem('v3bgm') === '0') return false; } catch (e) {} return soundOn(); };
   function ac() { if (ctx) return ctx; const C = window.AudioContext || window.webkitAudioContext; if (!C) return null;
@@ -1314,9 +1325,9 @@ window.BGM = (() => {
   function play(name, slow) {
     if (name) want = name;
     if (!ctx || !want) return;
-    if (!unlocked || held || !musicOn()) { if (cur) { fadeOut(cur, .4); cur = null; } return; }
+    if (!unlocked || held() || !musicOn()) { if (cur) { fadeOut(cur, held() ? FADE : .4); cur = null; } return; }
     if (cur && cur.name === want) return;
-    const old = cur; cur = null; fadeOut(old, slow ? FADE : .3); start(want, old && slow ? FADE : .6);
+    const old = cur; cur = null; fadeOut(old, slow ? FADE : .3); start(want, (old && slow) || back ? FADE : .6); back = false;
   }
   function unlock() {   // 손가락으로 누를 때 불러야 해요 (iOS)
     const a = ac(); if (!a) return; unlocked = true;
@@ -1347,7 +1358,10 @@ window.BGM = (() => {
     if (ctx.state === 'running') { unlocked = true; play(); }
     try { ctx.onstatechange = () => { if (ctx.state === 'running' && unlocked) play(); }; } catch (e) {} if (FILES.title) load(FILES.title, () => {}); Object.keys(SFX_FILES).forEach(k => load(SFX_FILES[k], () => {})); }
   const wake = () => { if (unlocked && ctx && ctx.state === 'running') return; unlock(); };   // 아직 소리가 안 켜졌을 때만
-  return { play, unlock, wake, bind, sfx, preload, hold(h) { held = !!h; play(); } };
+  // hold(true/false, 이유): 이유마다 따로 기억해요. 쉬던 음악이 다시 나올 땐 천천히 커져요
+  let back = false;
+  function hold(h, why) { why = why || 'snow'; if (!!holds[why] === !!h) return; holds[why] = !!h; if (!h && !held()) back = true; play(); }
+  return { play, unlock, wake, bind, sfx, preload, hold, now: () => (cur && cur.name) || '' };
 })();
 
 // ---------- 화면 (2026-12): 전체 화면 · 가로 고정 · 끌어도 페이지가 안 움직이게 · 게임 끄기 ----------
@@ -1443,7 +1457,7 @@ window.V3Screen = (() => {
   if (window.MAKER_READY) titleChars();
   // 🚪 (작은 지구 왼쪽 아래): 전체 화면을 풀고 타이틀로 돌아와요
   window.backToTitle = () => {
-    V3Screen.exit(); going = false; T.hidden = false; T.classList.remove('go', 'bye', 'wait'); startBtn.textContent = startLabel;
+    if (window.v3Hush) v3Hush(); V3Screen.exit(); going = false; T.hidden = false; T.classList.remove('go', 'bye', 'wait'); startBtn.textContent = startLabel;
     BGM.play('title', true); titleChars();
   };
   document.getElementById('wExit').onclick = e => { e.stopPropagation(); BGM.sfx('tap'); backToTitle(); };
