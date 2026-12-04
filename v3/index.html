@@ -556,7 +556,7 @@ const PLUS='<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50
 function headOf(b,cfg){let cv=b.querySelector('canvas');if(!cv){b.innerHTML='';cv=document.createElement('canvas');b.appendChild(cv);}draw(cv,cfg,sq(crop('head',cfg)),96);}
 function drawWho(){
   const box=$('who');box.hidden=!SAVED;$('del').hidden=!madeOf(WHO);$('del').classList.remove('sure');if(!SAVED)return;box.innerHTML='';
-  ['me',...FRIEND_IDS(),...MADE.map(m=>m.id),'new'].forEach(id=>{const b=document.createElement('button');b.type='button';b.className='wb'+(id===WHO?' on':'');b.dataset.id=id;
+  ['new','me',...FRIEND_IDS(),...MADE.map(m=>m.id)].forEach(id=>{const b=document.createElement('button');b.type='button';b.className='wb'+(id===WHO?' on':'');b.dataset.id=id;
     b.setAttribute('aria-label',id==='new'?'새 친구':id==='me'?'나':(madeOf(id)||{}).name||id);
     if(id==='new'&&WHO!=='new')b.innerHTML=PLUS;else headOf(b,id===WHO?S:cfgOf(id));
     b.onclick=()=>pick(id);box.appendChild(b);});
