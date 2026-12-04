@@ -1396,7 +1396,8 @@ window.V3Screen = (() => {
     const size = (window.V3Q || {}).snap || 520;
     draw(T.querySelector('.tChar.me'), S, crop('full', S), size);
     const id = Object.keys(window.FRIENDS || {})[0];
-    if (id && window.MAKER_READY && typeof cfgOf === 'function') {   // 친구 그림이 다 오면 그려요 (덜 온 채로 그리면 머리가 없어 보여요) const c = cfgOf(id); draw(T.querySelector('.tChar.fr'), c, crop('full', c), size); }
+    // 친구 그림이 다 오면 그려요 (덜 온 채로 그리면 머리가 없어 보여요)
+    if (id && window.MAKER_READY && typeof cfgOf === 'function') { const c = cfgOf(id); draw(T.querySelector('.tChar.fr'), c, crop('full', c), size); }
   } catch (e) {} };
   if (window.MAKER_READY) titleChars();
   // 🚪 (작은 지구 왼쪽 아래): 전체 화면을 풀고 타이틀로 돌아와요
