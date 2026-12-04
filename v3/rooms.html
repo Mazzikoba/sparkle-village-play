@@ -4772,6 +4772,43 @@ ${[[19, 20, -6], [30, 14, -2], [41, 16, 3], [52, 24, 12]].map(([x, y, a], i) => 
   }
   const b5aLoad = load;
   load = () => { b5aLoad(); if (!S.b5a) { S.b5a = 1; b5Art(); persist(); } };
+  // ---------- 2026-12 하트 포토존 찰칵 → 벽 액자에 사진 (Nojam 요청) ----------
+  // 포토존에 친구를 세우면 포즈 → 찰칵(번쩍) → 그 친구 사진을 같은 방에서 가장 가까운 액자(frame)에 끼워요.
+  // 사진은 작은 JPEG(o.pic)로 액자 물건에 저장돼요. 액자 그림 PNG의 안쪽 그림 칸(43,42 ~ 238,233 / 281×275) 위에 덮어 그려요.
+  const FR = T.frame, frBase = FR.svg, frKey = FR.key, frIn = FR._art ? [15.6, 15.5, 69.2, 69.3] : [14, 15, 72, 70];
+  FR.key = o => (o.pic ? 'p' + (o.pv || 0) : '') + (frKey ? frKey(o) : '');
+  const frArt = ART['thing/frame'], frSz = ART_SIZE['thing/frame'] || [281, 275];
+  FR.svg = o => o.pic ? `<div style="position:relative;width:100%${FR._art ? `;aspect-ratio:${frSz[0]}/${frSz[1]}` : ''}">${FR._art ? `<img src="${frArt}" alt="" draggable="false" style="display:block;width:100%;height:100%;pointer-events:none">` : frBase(o)}<img src="${o.pic}" alt="" draggable="false" style="position:absolute;left:${frIn[0]}%;top:${frIn[1]}%;width:${frIn[2]}%;height:${frIn[3]}%;object-fit:cover;border-radius:2px;pointer-events:none"></div>` : frBase(o);
+  const loadImg = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
+  async function snapChar(c) {   // 친구 그림(PNG 또는 코드 SVG) → 캔버스에 하트 배경과 같이 그려 JPEG로
+    const box = els[c.id] && els[c.id].firstChild; if (!box) return null;
+    let src, img = box.querySelector('img'), sv0 = box.querySelector('svg');
+    if (img) src = img.currentSrc || img.src;
+    else if (sv0) { const s = sv0.cloneNode(true), vb = (s.getAttribute('viewBox') || '0 0 100 130').split(/[\s,]+/).map(Number);
+      s.setAttribute('xmlns', 'http://www.w3.org/2000/svg'); s.setAttribute('width', vb[2] * 4); s.setAttribute('height', vb[3] * 4);
+      src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(s)); }
+    if (!src) return null;
+    const im = await loadImg(src), W = 200, H = 196, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
+    const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#FFF0F6'); bg.addColorStop(1, '#FFD3E5'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    g.save(); g.translate(W / 2, 18); g.scale(1.25, 1.25); g.beginPath(); g.moveTo(0, 130); g.bezierCurveTo(-70, 84, -74, 24, -40, 2); g.bezierCurveTo(-20, -10, -6, 0, 0, 14); g.bezierCurveTo(6, 0, 20, -10, 40, 2); g.bezierCurveTo(74, 24, 70, 84, 0, 130); g.closePath();
+    g.fillStyle = '#FFC6DD'; g.fill(); g.lineWidth = 4; g.strokeStyle = '#fff'; g.stroke(); g.restore();
+    [[22, 30], [178, 40], [30, 150], [172, 140], [100, 14]].forEach(([x, y], i) => { g.fillStyle = i % 2 ? '#FFE45C' : '#fff'; g.beginPath(); g.arc(x, y, 5, 0, 7); g.fill(); });
+    // 친구: 머리부터 무릎쯤까지 크게 (꾸미기 PNG는 옆으로 1.5배 넓게 와서 가운데만 써요)
+    const wide = /^data:image\/png/.test(src), iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height;
+    const sx = wide ? iw / 6 : 0, sw = wide ? iw * 2 / 3 : iw, sh = ih * .86, dh = H * 1.02, dw = dh * sw / sh;
+    g.drawImage(im, sx, 0, sw, sh, (W - dw) / 2, H - dh + 6, dw, dh);
+    return cv.toDataURL('image/jpeg', .82);
+  }
+  function photoToFrame(h, c) {
+    const fr = (S.rooms[cur] || []).filter(o => o.t === 'frame').sort((a, b) => Math.abs(a.x - h.x) - Math.abs(b.x - h.x))[0];
+    if (!fr) { G_.toast('🖼️ 벽에 액자를 걸면 찍은 사진이 들어가요!'); return; }
+    snapChar(c).then(pic => { if (!pic) return; fr.pic = pic; fr.pv = (fr.pv || 0) + 1; layout(); anim(fr, 'dv-wiggle'); fx(fr, '🖼️'); G_.sfx('ding'); G_.toast('📸 찰칵! 사진이 액자에 걸렸어요'); persist(); })
+      .catch(() => {});
+  }
+  const SP = T.sPhoto, photoGo = h => { const c = charsHere().find(x => x.on === h.id); if (!poseGo(h)) return false;
+    setTimeout(() => { if (cur && charsHere().includes(c) && c.on === h.id) photoToFrame(h, c); }, 1200); return true; };
+  SP.onSeat = (c, h) => setTimeout(() => photoGo(h), 80);
+  SP.tap = o => { if (!photoGo(o)) G_.toast('📸 예쁘게 꾸민 친구를 포토존에 세워 봐요!'); };
   // ---------- 연결 ----------
   return {
     mount(el) {
