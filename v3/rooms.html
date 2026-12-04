@@ -1746,7 +1746,17 @@ ${[['#FFB3D1', '#FFD6E7', 36], ['#4B3D9C', '#6B5BC4', 70], ['#9EE6C4', '#C9F2DE'
   }
   function addByTap(p) {
     if (!cur) return;
-    const x = (cam + W * (.3 + Math.random() * .4)) / WW, y = clamp(floorY() + .15 + Math.random() * (.95 - floorY() - .15), floorY() + .08, .96);
+    // 2026-12: 서랍(친구·물건 줄)이 열려 있으면 그 위, 보이는 바닥 가운데(양옆 버튼 피해서)에만 나와요. 예전엔 바닥 아래쪽(최대 96%)에 나와서
+    //   가로 폰에선 서랍·버튼 뒤에 몸이 가려져 머리만 보였어요. 다른 친구랑 겹치지 않는 자리를 골라요.
+    const bot = clamp(((trayOpen ? BR(trayEl).top - BR(scene).top : H - 52) - 6) / H, floorY() + .1, .96), top = floorY() + .08;
+    let x = 0, y = 0, best = -1;
+    for (let k = 0; k < 8; k++) {
+      const tx = (cam + W * (.25 + Math.random() * .5)) / WW, ty = top + Math.random() * (bot - top);
+      let d = Math.min(9, ...charsHere().map(c => { const q = posOf(c); return Math.hypot(q.px - tx * WW, (q.py - ty * H) * 2) / (60 * U); }));
+      const sx = tx * WW - cam, sy = ty * H - 40 * U;   // 몸 가운데가 앞쪽 가구(의자 등)에 가려지면 피해요
+      if (thingsHere().some(o => { const dd = def(o); if (!dd || dd.layer || o.on || !els[o.id] || posOf(o).py <= ty * H) return false; const r = BR(els[o.id]), sr = BR(scene); return sx > r.left - sr.left && sx < r.right - sr.left && sy > r.top - sr.top && sy < r.bottom - sr.top; })) d -= 5;
+      if (d > best) { best = d; x = tx; y = ty; }
+    }
     if (p.kind === 'char') {
       const has = charsHere().find(c => c.cid === p.id);
       if (has) { removeChar(has); renderTray(); persist(); return; } // 이미 나와 있으면 다시 누를 때 쉬러 가요
