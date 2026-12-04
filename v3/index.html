@@ -625,7 +625,7 @@ window.WORLD = {
   places: [
     { id: 'home',       v: 'base1', at: -32, label: '집',           shape: 'house', wall: '#ffd1e0', roof: '#f58fb8', icon: 'heart' },
     { id: 'school',     v: 'base1', at: -16, label: '학교',         shape: 'house', wall: '#fff3b0', roof: '#ff9f5a', icon: 'bell', roofType: 'tower' },
-    { id: 'salon',      v: 'base1', at: 0,   label: '뷰티살롱',     shape: 'salon' },   // 2026-12 뷰티살롱 (헤어·메이크업·네일). 마을 1 가운데 = 처음 보이는 자리
+    { id: 'salon',      v: 'base1', at: 0,   label: '뷰티살롱',     shape: 'salon', scale: 1.3 },   // 2026-12 뷰티살롱 (헤어·메이크업·네일). 마을 1 가운데 = 처음 보이는 자리
     { id: 'playground', v: 'base1', at: 16,  label: '놀이터',       shape: 'slide' },
     { id: 'cafe',       v: 'base1', at: 32,  label: '카페',         shape: 'house', wall: '#ffe0c2', roof: '#c98a5a', icon: 'cup', roofType: 'awning' },
 
@@ -831,7 +831,7 @@ window.World = (() => {
     // 건물: 가운데에 가까운 것을 나중에(앞에) 그림
     hits = [];
     W0.places.map(p => [p, Math.abs(wrap(p.at - st.theta))]).sort((a, b) => b[1] - a[1]).forEach(([p]) => {
-      const im = img[p.id], k = Math.min(H * .3 * .95 / im.width, H * .3 / im.height), w = im.width * k, h = im.height * k;  // PNG·SVG 모두 비율 그대로 칸에 맞춤
+      const im = img[p.id], k = Math.min(H * .3 * .95 / im.width, H * .3 / im.height) * (p.scale || 1), w = im.width * k, h = im.height * k;  // PNG·SVG 모두 비율 그대로 칸에 맞춤
       at(p.at, bld, ph => { ctx.drawImage(img[p.id], -w / 2, -h, w, h);
         const m = ctx.getTransform(); hits.push({ p, x: (m.e + m.c * (-h / 2)) / dpr, y: (m.f + m.d * (-h / 2)) / dpr, r: h * .45 }); });
     });
@@ -935,7 +935,7 @@ window.World = (() => {
     c.getContext('2d').drawImage(src, 0, 0, src.width, h, (c.width - src.width) / 2, c.height - h, src.width, h); return c.toDataURL('image/png'); }
   let frame = null, want = null;
   // 건물 안·네일 파일 주소에 버전을 붙여요: 휴대폰 브라우저가 예전 rooms.html을 기억하고 있어도 새 파일을 받아요 (새 건물이 빈 하늘색 화면으로 보이던 문제)
-  const V3_BUILD = '20261204d';
+  const V3_BUILD = '20261204e';
   let lastOpen = null;
   const send = () => { if (want && frame && frame._ok) { if (want.v3open) lastOpen = want; frame.contentWindow.postMessage(want, '*'); want = null; } };
   // ---------- 눈놀이 광장 = 마음대로눈싸움 (따로 있는 게임을 그대로 빌려 보여 줘요. 눈싸움 파일은 고치지 않아요) ----------
