@@ -81,6 +81,7 @@ button:active{transform:scale(.94)}
 .sw.on{outline:3px solid var(--pink);outline-offset:2px}
 /* 더 많은 색: 옆으로 밀어서 고르는 큰 팔레트 + 꼼꼼하게 고르는 막대 */
 .more{display:grid;grid-auto-flow:column;grid-template-rows:repeat(6,40px);grid-auto-columns:40px;gap:7px;overflow-x:auto;overflow-y:hidden;padding:4px 4px 10px;margin:0 -2px 8px;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;touch-action:pan-x pan-y;scrollbar-width:thin;scrollbar-color:#FFB3CF transparent}
+#pane,.more,#galGrid,.card{touch-action:none}  /* 밀기는 v3DragScroll이 직접 해요 (돌린 화면에서도 되게) */
 .more::-webkit-scrollbar{height:8px}
 .more::-webkit-scrollbar-thumb{background:#FFB3CF;border-radius:4px}
 .more .sw{width:40px;height:40px;box-shadow:0 2px 0 var(--ink)}
@@ -1025,6 +1026,37 @@ function previews() {
 }
 function applyNails(fn, paint) { push(); var L = S.all ? [0, 1, 2, 3, 4] : [S.sel]; L.forEach(function (i, k) { var pv = S.hand.nails[i].base ? S.hand.nails[i].base.c : null; fn(S.hand.nails[i], i); if (paint) paintFx(i, pv, k); }); changed(); }
 function paintFx(i, prev, k) { setTimeout(function () { fillFx(i, prev); var p = nailScreen(i); burst(p.x, p.y, 6, 's'); dirty = true; }, (k || 0) * 70); }
+// 손가락으로 밀어서 스크롤 (화면을 90° 돌려 보여 줄 때는 폰이 손가락 방향을 거꾸로 읽어서 기본 스크롤이 안 돼요 → 직접 움직여요)
+// sel에 맞는 칸 안에서 끌면: 가로로 넘치는 칸은 옆으로, 세로로 넘치는 칸은 위아래로. 손을 떼면 살짝 미끄러져요. 끈 다음의 클릭은 무시해요.
+function v3DragScroll(host, sel) {
+  var ks = null, noClick = 0, fling = 0;
+  var over = function (el, ax) { return ax === 'x' ? el.scrollWidth > el.clientWidth + 1 : el.scrollHeight > el.clientHeight + 1; };
+  var pick = function (t, ax) { for (var el = t; el && el !== host.parentNode; el = el.parentElement) if (el.matches && el.matches(sel) && over(el, ax) && getComputedStyle(el)['overflow' + ax.toUpperCase()] !== 'hidden') return el; return null; };
+  host.addEventListener('pointerdown', function (e) {
+    if (e.button > 0 || (e.target.closest && e.target.closest('input,canvas'))) return;
+    cancelAnimationFrame(fling);
+    var hx = pick(e.target, 'x'), hy = pick(e.target, 'y'); if (!hx && !hy) return;
+    ks = { pid: e.pointerId, sx: e.clientX, sy: e.clientY, hx: hx, hy: hy, l0: hx ? hx.scrollLeft : 0, t0: hy ? hy.scrollTop : 0, moved: false, vx: 0, vy: 0, lx: e.clientX, ly: e.clientY, lt: Date.now() };
+  }, true);
+  host.addEventListener('pointermove', function (e) {
+    if (!ks || e.pointerId !== ks.pid) return;
+    var dx = e.clientX - ks.sx, dy = e.clientY - ks.sy;
+    if (!ks.moved && Math.sqrt(dx * dx + dy * dy) < 8) return;
+    ks.moved = true;
+    if (ks.hx) ks.hx.scrollLeft = ks.l0 - dx; if (ks.hy) ks.hy.scrollTop = ks.t0 - dy;
+    var now = Date.now(), dt = Math.max(1, now - ks.lt); ks.vx = .8 * (e.clientX - ks.lx) / dt + .2 * ks.vx; ks.vy = .8 * (e.clientY - ks.ly) / dt + .2 * ks.vy; ks.lx = e.clientX; ks.ly = e.clientY; ks.lt = now;
+    if (e.cancelable) e.preventDefault();
+  }, true);
+  var up = function (e) {
+    if (!ks || e.pointerId !== ks.pid) return; var k = ks; ks = null; if (!k.moved) return;
+    noClick = Date.now(); var vx = k.vx * 16, vy = k.vy * 16;
+    var step = function () { vx *= .93; vy *= .93; if (k.hx) k.hx.scrollLeft -= vx; if (k.hy) k.hy.scrollTop -= vy; if (Math.abs(vx) + Math.abs(vy) > .5) fling = requestAnimationFrame(step); };
+    if (Date.now() - k.lt < 90) fling = requestAnimationFrame(step);
+  };
+  host.addEventListener('pointerup', up, true); host.addEventListener('pointercancel', up, true);
+  host.addEventListener('click', function (e) { if (Date.now() - noClick < 350) { e.stopPropagation(); e.preventDefault(); } }, true);
+}
+v3DragScroll(document.body, '#pane,.more,#galGrid,.card');
 $('pane').onclick = function (e) {
   var b = e.target.closest('button'); if (!b) return; var d = b.dataset;
   if (d.need) { toast('🔒 ' + lockTxt(+d.need)); sfx('erase'); return; }
