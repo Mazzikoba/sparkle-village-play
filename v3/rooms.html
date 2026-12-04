@@ -231,6 +231,7 @@ body.dv-full #app{max-width:none!important;max-height:none!important;width:100%!
 .dv-trash.show{opacity:1;transform:scale(1)}
 .dv-trash.drop{transform:scale(1.22);border-style:solid;box-shadow:0 0 0 8px rgba(140,151,166,.45),0 4px 12px rgba(0,0,0,.25)}
 .dv-trash.drop b{animation:dvBagJig .5s ease infinite}
+.dv-chip.grab{transform:scale(1.12) translateY(-4px);box-shadow:0 6px 14px rgba(0,0,0,.2);transition:transform .12s}
 .dv-trayhead .dv-bagclear{display:none;margin-left:auto;margin-right:10px;font-size:.78rem;color:#fff;background:#A99A8F;border-radius:12px;padding:3px 10px}
 .dv-trayhead .dv-bagclear.on{display:block}.dv-trayhead .dv-bagclear.sure{background:#FF6B6B}
 .dv-place.trayopen .dv-bagzone{bottom:128px}
@@ -1628,8 +1629,8 @@ ${[['#FFB3D1', '#FFD6E7', 36], ['#4B3D9C', '#6B5BC4', 70], ['#9EE6C4', '#C9F2DE'
     if (pend && !drag && e.pointerId === pend.pid) {
       const dx = P(e).x - pend.sx, dy = P(e).y - pend.sy;
       if (Math.hypot(dx, dy) > 10) {
-        if (pend.mouse || (dy < 0 && Math.abs(dy) > Math.abs(dx))) startFromTray(e);
-        else { pend = null; trashEl.classList.remove('show', 'drop'); }   // 옆으로 밀면 목록 스크롤 → 🗑️ 숨겨요
+        if (pend.mouse || pend.grab || (dy < 0 && Math.abs(dy) > Math.abs(dx))) startFromTray(e);
+        else { pend.chip && pend.chip.classList.remove('grab'); pend = null; trashEl.classList.remove('show', 'drop'); }   // 옆으로 밀면 목록 스크롤 → 🗑️ 숨겨요
       }
     }
     if (!drag || e.pointerId !== drag.pid) return;
@@ -1648,7 +1649,7 @@ ${[['#FFB3D1', '#FFD6E7', 36], ['#4B3D9C', '#6B5BC4', 70], ['#9EE6C4', '#C9F2DE'
   }
   function onUp(e) {
     if (pan && e.pointerId === pan.pid) { pan = null; if (cur) S.cams[cur] = cam; return; }
-    if (pend && e.pointerId === pend.pid) { const tp = pend; pend = null; if (!drag) trashEl.classList.remove('show', 'drop'); if (e.type === 'pointerup' && !drag) addByTap(tp); }
+    if (pend && e.pointerId === pend.pid) { const tp = pend; pend = null; tp.chip && tp.chip.classList.remove('grab'); if (!drag) trashEl.classList.remove('show', 'drop'); if (e.type === 'pointerup' && !drag) addByTap(tp); }
     if (!drag || e.pointerId !== drag.pid) return;
     const d = drag; drag = null; trayEl.classList.remove('drop'); fabBag.classList.remove('drop');
     const o = byId(d.id); if (!o) { hideZones(); return; }
@@ -1735,7 +1736,11 @@ ${[['#FFB3D1', '#FFD6E7', 36], ['#4B3D9C', '#6B5BC4', 70], ['#9EE6C4', '#C9F2DE'
     trayEl.querySelector('.dv-ttl').textContent = { friends: '👧 누르면 나와요 · ✓ 다시 누르면 쉬러 가요', things: `🛋️ ${curB ? curB.name : ''} 물건`, bag: '🎒 가방' }[tab];
     const addChip = (html, label, data, cls = '') => {
       const c = document.createElement('div'); c.className = 'dv-chip ' + cls; c.innerHTML = html + `<span>${label}</span>`;
-      c.addEventListener('pointerdown', e => { if (e.button > 0) return; pend = { ...data, sx: P(e).x, sy: P(e).y, pid: e.pointerId, mouse: e.pointerType === 'mouse' }; if (data.kind === 'bag') trashEl.classList.add('show'); });   // 가방 물건은 누르자마자 🗑️가 떠요
+      c.addEventListener('pointerdown', e => { if (e.button > 0) return; pend = { ...data, sx: P(e).x, sy: P(e).y, pid: e.pointerId, mouse: e.pointerType === 'mouse', chip: c };
+        if (data.kind === 'bag') {   // 가방 물건은 누르자마자 🗑️가 떠요. 잠깐(0.18초) 누르고 있으면 쏙 집혀서 옆(🗑️ 쪽)으로 끌어도 스크롤 대신 끌려요
+          trashEl.classList.add('show'); const me = pend;
+          setTimeout(() => { if (pend === me && !drag) { me.grab = true; ks = null; c.classList.add('grab'); G_.sfx('pickup'); } }, 180);
+        } });
       c.addEventListener('dragstart', e => e.preventDefault());
       rowEl.appendChild(c); return c;
     };
@@ -1790,7 +1795,7 @@ ${[['#FFB3D1', '#FFD6E7', 36], ['#4B3D9C', '#6B5BC4', 70], ['#9EE6C4', '#C9F2DE'
     renderTray(); persist();
   }
   function startFromTray(e) {
-    const p = pend; pend = null;
+    const p = pend; pend = null; ks = null; p.chip && p.chip.classList.remove('grab');
     const r = BR(scene);
     const x = (P(e).x - r.left + cam) / WW, y = (P(e).y - r.top) / H;
     let o;
