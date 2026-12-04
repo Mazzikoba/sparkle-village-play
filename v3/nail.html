@@ -79,6 +79,18 @@ button:active{transform:scale(.94)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:7px;margin-bottom:12px}
 .sw{aspect-ratio:1;border-radius:50%;position:relative;box-shadow:0 2px 0 var(--ink)}
 .sw.on{outline:3px solid var(--pink);outline-offset:2px}
+/* 더 많은 색: 옆으로 밀어서 고르는 큰 팔레트 + 꼼꼼하게 고르는 막대 */
+.more{display:grid;grid-auto-flow:column;grid-template-rows:repeat(6,40px);grid-auto-columns:40px;gap:7px;overflow-x:auto;overflow-y:hidden;padding:4px 4px 10px;margin:0 -2px 8px;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;touch-action:pan-x pan-y;scrollbar-width:thin;scrollbar-color:#FFB3CF transparent}
+.more::-webkit-scrollbar{height:8px}
+.more::-webkit-scrollbar-thumb{background:#FFB3CF;border-radius:4px}
+.more .sw{width:40px;height:40px;box-shadow:0 2px 0 var(--ink)}
+.tune{display:grid;grid-template-columns:48px minmax(0,1fr);gap:10px 6px;align-items:center;margin-bottom:12px;padding-right:6px}
+.tune .now{width:48px;height:48px;border-radius:50%;border:2.5px solid var(--ink);box-shadow:0 2px 0 var(--ink);grid-row:1 / span 3;grid-column:1}
+.tune .bar{display:flex;align-items:center;gap:4px;font-size:12px;min-width:0;grid-column:2}
+.tune .bar span{flex:none;width:24px;text-align:center}
+.tune input[type=range]{-webkit-appearance:none;appearance:none;flex:1;min-width:0;height:26px;border-radius:13px;border:2.5px solid var(--ink);margin:0;padding:0;outline:none;touch-action:none}
+.tune input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:32px;height:32px;border-radius:50%;background:#fff;border:3px solid var(--ink);box-shadow:0 2px 0 var(--ink)}
+.tune input[type=range]::-moz-range-thumb{width:28px;height:28px;border-radius:50%;background:#fff;border:3px solid var(--ink)}
 .opt{aspect-ratio:1;border-radius:12px;position:relative;display:flex;align-items:center;justify-content:center;font-size:12px;flex-direction:column;box-shadow:0 2px 0 var(--ink);overflow:hidden}
 .opt canvas{width:100%;height:100%;display:block;pointer-events:none}
 .opt.on{background:#FFE3EE;outline:3px solid var(--pink);outline-offset:1px}
@@ -240,7 +252,35 @@ var PAL = [
   ['#E7C15A', 'gold', '골드', 3], ['#C9CCD6', 'silver', '실버', 3]];
 var FAM = { pink: '핑크', red: '빨강', coral: '코랄', orange: '주황', yellow: '노랑', green: '초록', sky: '하늘색', blue: '파랑', purple: '보라', nude: '누드톤', white: '하얀색', black: '검정', gold: '금색', silver: '은색' };
 var FAM_EMO = { pink: '💗', red: '❤️', coral: '🧡', orange: '🍊', yellow: '💛', green: '💚', sky: '🩵', blue: '💙', purple: '💜', nude: '🤎', white: '🤍', black: '🖤', gold: '✨', silver: '🪩' };
-var famOf = function (c) { for (var i = 0; i < PAL.length; i++) if (PAL[i][0].toLowerCase() === String(c).toLowerCase()) return PAL[i][1]; return null; };
+// 팔레트에 없는 색(더 많은 색·막대로 고른 색)은 가장 가까운 기본 색의 계열로 쳐요 (금·은은 반짝이 색이라 빼고)
+var famOf = function (c) {
+  c = String(c).toLowerCase(); for (var i = 0; i < PAL.length; i++) if (PAL[i][0].toLowerCase() === c) return PAL[i][1];
+  if (!/^#[0-9a-f]{6}$/.test(c)) return null;
+  var n = parseInt(c.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255, best = null, bd = 1e9;
+  PAL.forEach(function (p) { if (p[1] === 'gold' || p[1] === 'silver') return; var m = parseInt(p[0].slice(1), 16), dr = r - (m >> 16), dg = g - ((m >> 8) & 255), db = b - (m & 255), rm = (r + (m >> 16)) / 2;
+    var d = (2 + rm / 256) * dr * dr + 4 * dg * dg + (2 + (255 - rm) / 256) * db * db; if (d < bd) { bd = d; best = p[1]; } });
+  return best;
+};
+// 색 바꾸기 도우미 (h 0~360, s·l 0~100)
+function hsl2hex(h, s, l) {
+  s /= 100; l /= 100; var k = function (n) { return (n + h / 30) % 12; }, a = s * Math.min(l, 1 - l);
+  var f = function (n) { var v = l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1)); return ('0' + Math.round(v * 255).toString(16)).slice(-2); };
+  return ('#' + f(0) + f(8) + f(4)).toUpperCase();
+}
+function hex2hsl(c) {
+  var n = parseInt(String(c).slice(1), 16), r = (n >> 16) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+  var mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn, h = 0, s = 0;
+  if (d) { s = d / (1 - Math.abs(2 * l - 1)); h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h = (h * 60 + 360) % 360; }
+  return [Math.round(h), Math.round(s * 100), Math.round(l * 100)];
+}
+// 더 많은 색: 색깔 24줄(15°씩) + 살구·누드 줄 + 회색 줄, 줄마다 밝은색→진한색 6칸 = 156색
+var MORE = (function () {
+  var L = [[92, 90], [82, 88], [70, 85], [58, 80], [45, 78], [32, 72]], cols = [], h;
+  for (h = 0; h < 360; h += 15) cols.push(L.map(function (v) { return hsl2hex(h, v[1], v[0]); }));
+  cols.push(L.map(function (v) { return hsl2hex(25, 45, v[0]); }));
+  cols.push([100, 84, 66, 48, 30, 10].map(function (l) { return hsl2hex(0, 0, l); }));
+  return cols;
+})();
 var FIN = [['gloss', '반짝', 0], ['matte', '매트', 0], ['glitter', '글리터', 1], ['chrome', '크롬', 3], ['jelly', '젤리', 5]];
 var PAT = [['none', '없음', 0], ['french', '프렌치', 0], ['grad', '그라데이션', 0], ['dots', '물방울', 0], ['stripe', '줄무늬', 1], ['check', '체크', 2], ['zigzag', '지그재그', 3], ['half', '반반', 4], ['rainbow', '무지개', 6]];
 var SHAPES = [['round', '동글', 0], ['square', '네모', 0], ['almond', '아몬드', 2], ['coffin', '발레리나', 4]];
@@ -924,30 +964,52 @@ function swatches(cur, attr) {
   return '<div class="grid">' + PAL.map(function (p) { var lk = !unlocked(p[3]);
     return '<button class="sw' + (p[0] === cur ? ' on' : '') + (lk ? ' lock' : '') + '" style="background:' + p[0] + '" data-' + attr + '="' + p[0] + '"' + (lk ? ' data-need="' + p[3] + '"' : '') + ' aria-label="' + p[2] + '"></button>'; }).join('') + '</div>';
 }
+// 기본 색 + 옆으로 미는 더 많은 색 + 꼼꼼하게 고르는 막대(색깔·밝기·선명)
+function colorBlock(cur, attr) {
+  var c = String(cur).toLowerCase(), hsl = hex2hsl(cur);
+  var h = swatches(cur, attr);
+  h += '<div class="sec">🌈 더 많은 색 · 옆으로 밀어 봐요 👉</div><div class="more">' + MORE.map(function (col) { return col.map(function (x) {
+    return '<button class="sw' + (x.toLowerCase() === c ? ' on' : '') + '" style="background:' + x + '" data-' + attr + '="' + x + '" aria-label="' + x + '"></button>'; }).join(''); }).join('') + '</div>';
+  h += '<div class="sec">🎚️ 막대를 밀어서 꼼꼼하게</div><div class="tune" data-k="' + attr + '"><div class="now" style="background:' + cur + '"></div>' +
+    [['h', '🌈', 0, 359, hsl[0]], ['l', '☀️', 6, 96, hsl[2]], ['s', '💧', 0, 100, hsl[1]]].map(function (r) {
+      return '<div class="bar"><span>' + r[1] + '</span><input type="range" data-tune="' + r[0] + '" min="' + r[2] + '" max="' + r[3] + '" value="' + r[4] + '" aria-label="' + ({ h: '색깔', l: '밝기', s: '선명하게' })[r[0]] + '"></div>'; }).join('') + '</div>';
+  return h;
+}
+function tuneTracks(box) {
+  var v = {}; [].forEach.call(box.querySelectorAll('input[data-tune]'), function (i) { v[i.dataset.tune] = +i.value; });
+  var hs = []; for (var k = 0; k <= 360; k += 30) hs.push('hsl(' + k + ',' + Math.max(v.s, 45) + '%,' + Math.min(Math.max(v.l, 35), 70) + '%)');
+  box.querySelector('[data-tune=h]').style.background = 'linear-gradient(90deg,' + hs.join(',') + ')';
+  box.querySelector('[data-tune=l]').style.background = 'linear-gradient(90deg,hsl(' + v.h + ',' + v.s + '%,6%),hsl(' + v.h + ',' + v.s + '%,50%),hsl(' + v.h + ',' + v.s + '%,96%))';
+  box.querySelector('[data-tune=s]').style.background = 'linear-gradient(90deg,hsl(' + v.h + ',0%,' + v.l + '%),hsl(' + v.h + ',100%,' + v.l + '%))';
+  var c = hsl2hex(v.h, v.s, v.l); box.querySelector('.now').style.background = c; return c;
+}
 function pane() {
+  var P0 = $('pane'), mx = P0.querySelector('.more'); if (mx) S.moreX = mx.scrollLeft;
   [].forEach.call($('tabs').children, function (b) { b.classList.toggle('on', b.dataset.t === S.tab); });
   var h = '', P = $('pane');
   if (S.tab === 'color') {
-    h += '<div class="sec">💅 바탕색</div>' + swatches(S.color, 'c');
+    h += '<div class="sec">💅 바탕색</div>' + colorBlock(S.color, 'c');
     h += '<div class="sec">✨ 마감</div><div class="wide">' + FIN.map(function (f) { var lk = !unlocked(f[2]); return '<button class="' + (S.fin === f[0] ? 'on' : '') + (lk ? ' lock' : '') + '" style="position:relative" data-f="' + f[0] + '"' + (lk ? ' data-need="' + f[2] + '"' : '') + '>' + f[1] + '</button>'; }).join('') + '</div>';
     h += '<button class="toggle' + (S.all ? ' on' : '') + '" data-all="1">🖐️ 다섯 손톱 한 번에: ' + (S.all ? '켜짐' : '꺼짐') + '</button>';
   } else if (S.tab === 'pat') {
     h += '<div class="sec">✨ 무늬 (색은 아래에서)</div><div class="grid">' + PAT.map(function (p) { var lk = !unlocked(p[2]); return '<button class="opt' + (curPat() === p[0] ? ' on' : '') + (lk ? ' lock' : '') + '" data-p="' + p[0] + '"' + (lk ? ' data-need="' + p[2] + '"' : '') + '><canvas data-prev="pat:' + p[0] + '"></canvas><span class="nm">' + p[1] + '</span></button>'; }).join('') + '</div>';
-    h += '<div class="sec">🎨 무늬 색</div>' + swatches(S.art, 'a');
+    h += '<div class="sec">🎨 무늬 색</div>' + colorBlock(S.art, 'a');
     h += '<button class="toggle' + (S.all ? ' on' : '') + '" data-all="1">🖐️ 다섯 손톱 한 번에: ' + (S.all ? '켜짐' : '꺼짐') + '</button>';
   } else if (S.tab === 'draw') {
     h += '<div class="wide">' + [['brush', '🖌️ 붓'], ['dot', '⚪ 점'], ['erase', '🧽 지우개']].map(function (t) { return '<button class="' + (S.tool === t[0] ? 'on' : '') + '" data-tool="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>';
     h += '<div class="wide">' + SIZES.map(function (s, i) { return '<button class="' + (S.size === i ? 'on' : '') + '" data-size="' + i + '">' + ['•', '●', '⬤'][i] + ' ' + s + '</button>'; }).join('') + '</div>';
-    h += '<div class="sec">🎨 그림 색</div>' + swatches(S.art, 'a');
+    h += '<div class="sec">🎨 그림 색</div>' + colorBlock(S.art, 'a');
   } else if (S.tab === 'sticker') {
     h += '<div class="grid">' + STK_KEYS.map(function (k) { var d = STK[k], lk = !unlocked(d.need); return '<button class="opt' + (S.stk === k ? ' on' : '') + (lk ? ' lock' : '') + '" data-s="' + k + '"' + (lk ? ' data-need="' + d.need + '"' : '') + '><canvas data-prev="stk:' + k + '"></canvas><span class="nm">' + d.n + '</span></button>'; }).join('') + '</div>';
     h += '<div class="wide">' + SIZES.map(function (s, i) { return '<button class="' + (S.size === i ? 'on' : '') + '" data-size="' + i + '">' + ['작게', '보통', '크게'][i] + '</button>'; }).join('') + '</div>';
-    h += '<div class="sec">🎨 색 (하트·별·꽃·보석·나비·반짝이)</div>' + swatches(S.art, 'a');
+    h += '<div class="sec">🎨 색 (하트·별·꽃·보석·나비·반짝이)</div>' + colorBlock(S.art, 'a');
   } else if (S.tab === 'shape') {
     h += '<div class="sec">💖 손톱 모양 (다섯 손톱 모두)</div><div class="grid" style="grid-template-columns:repeat(4,1fr)">' + SHAPES.map(function (s) { var lk = !unlocked(s[2]); return '<button class="opt' + (S.hand.shape === s[0] ? ' on' : '') + (lk ? ' lock' : '') + '" data-shape="' + s[0] + '"' + (lk ? ' data-need="' + s[2] + '"' : '') + '><canvas data-prev="shape:' + s[0] + '"></canvas><span class="nm">' + s[1] + '</span></button>'; }).join('') + '</div>';
     h += '<div class="sec" style="margin-top:10px">💡 손님 주문을 잘 보고 꾸며 봐요. 주문에 없는 것도 마음껏 해도 돼요!</div>';
   }
   P.innerHTML = h; previews();
+  mx = P.querySelector('.more'); if (mx && S.moreX) mx.scrollLeft = S.moreX;
+  [].forEach.call(P.querySelectorAll('.tune'), tuneTracks);
 }
 function curPat() { var p = S.hand.nails[S.sel].pat; return p ? p.t : 'none'; }
 // 도구 미리보기 그림 (작은 캔버스, 한 번만)
@@ -981,6 +1043,22 @@ $('pane').onclick = function (e) {
   if (d.s) { S.stk = d.s; sfx('tick'); pane(); if (!S.zoom) setZoom(true); return; }
   if (d.shape) { push(); S.hand.shape = d.shape; changed(); sfx('pop'); pane(); return; }
 };
+// 막대: 미는 동안 손톱 색이 바로 바뀌고, 되돌리기 기록은 한 번만 남겨요
+var tuneDrag = null;
+$('pane').addEventListener('input', function (e) {
+  var t = e.target; if (!t.dataset || !t.dataset.tune) return;
+  var box = t.closest('.tune'), c = tuneTracks(box), k = box.dataset.k;
+  if (!tuneDrag) { push(); tuneDrag = { all: k === 'c' && !S.all && S.hand.nails.every(function (n) { return !n.base; }) }; }
+  [].forEach.call($('pane').querySelectorAll('.sw.on'), function (b) { b.classList.remove('on'); });
+  if (k === 'c') { S.color = c; (S.all || tuneDrag.all ? [0, 1, 2, 3, 4] : [S.sel]).forEach(function (i) { S.hand.nails[i].base = { c: c, f: S.fin }; }); }
+  else { S.art = c; if (S.tab === 'pat' && S.hand.nails[S.sel].pat) (S.all ? [0, 1, 2, 3, 4] : [S.sel]).forEach(function (i) { if (S.hand.nails[i].pat) S.hand.nails[i].pat.c = c; }); }
+  dirty = true;
+});
+$('pane').addEventListener('change', function (e) {
+  if (!e.target.dataset || !e.target.dataset.tune || !tuneDrag) return;
+  var k = e.target.closest('.tune').dataset.k; tuneDrag = null; changed(); sfx(k === 'c' ? 'paint' : 'tick');
+  if (S.tab === 'pat' || S.tab === 'sticker') previews();
+});
 // 아래 버튼
 $('undo').onclick = function () { if (!hist.length) { toast('되돌릴 게 없어요'); return; } S.hand = JSON.parse(hist.pop()); SEL = -1; sfx('erase'); changed(); pane(); };
 $('wipe').onclick = function () { var n = S.hand.nails[S.sel]; if (!n.base && !n.pat && !n.art.length) { toast('이미 깨끗해요'); return; } push(); S.hand.nails[S.sel] = emptyNail(); sfx('erase'); changed(); pane(); toast('🧽 ' + NAILN[S.sel] + ' 손톱을 지웠어요 (↩️로 되돌릴 수 있어요)'); };
