@@ -1669,7 +1669,7 @@ ${[['#FFB3D1', '#FFD6E7', 36], ['#4B3D9C', '#6B5BC4', 70], ['#9EE6C4', '#C9F2DE'
     const el = els[o.id];
     if (dropTarget(P(e).x, P(e).y)) {
       if (isChar(o)) removeChar(o);
-      else { S.bag.push({ t: o.t }); removeObj(o); G_.sfx('place'); G_.toast('🎒 가방에 쏙! 🎒 가방 버튼을 누르면 다시 꺼낼 수 있어요'); }
+      else { S.bag.push(o.pic ? { t: o.t, pic: o.pic, pv: o.pv } : { t: o.t }); removeObj(o); G_.sfx('place'); G_.toast('🎒 가방에 쏙! 🎒 가방 버튼을 누르면 다시 꺼낼 수 있어요'); }
       if (trayOpen) renderTray(); persist(); return;
     }
     const d = def(o);
@@ -1731,7 +1731,7 @@ ${[['#FFB3D1', '#FFD6E7', 36], ['#4B3D9C', '#6B5BC4', 70], ['#9EE6C4', '#C9F2DE'
     });
     if (tab === 'bag') {
       if (!S.bag.length) rowEl.innerHTML = '<div class="dv-empty">물건을 🎒 가방 버튼으로 끌어 놓으면 여기 들어가요. 다른 건물에서 꺼낼 수 있어요!</div>';
-      S.bag.forEach((b, i) => addChip(pic(T[b.t].svg({ lit: true })), T[b.t].name, { kind: 'bag', i, t: b.t }));
+      S.bag.forEach((b, i) => addChip(pic(T[b.t].svg({ lit: true, ...b })), T[b.t].name, { kind: 'bag', i, t: b.t, ex: b.pic ? { pic: b.pic, pv: b.pv } : {} }));
     }
   }
   function removeChar(c) {
@@ -1764,7 +1764,7 @@ ${[['#FFB3D1', '#FFD6E7', 36], ['#4B3D9C', '#6B5BC4', 70], ['#9EE6C4', '#C9F2DE'
     } else {
       if (p.kind === 'thing' && !acquire(p.t)) { renderTray(); return; }
       if (p.kind === 'bag') S.bag.splice(p.i, 1);
-      spawn(p.t, x, T[p.t].layer === 'wall' ? .25 : y); G_.sfx('place');
+      spawn(p.t, x, T[p.t].layer === 'wall' ? .25 : y, p.ex || {}); G_.sfx('place');
     }
     renderTray(); persist();
   }
@@ -1780,7 +1780,7 @@ ${[['#FFB3D1', '#FFD6E7', 36], ['#4B3D9C', '#6B5BC4', 70], ['#9EE6C4', '#C9F2DE'
     } else {
       if (p.kind === 'thing' && !acquire(p.t)) return;
       if (p.kind === 'bag') S.bag.splice(p.i, 1);
-      o = { id: newId(), t: p.t, x, y }; S.rooms[cur].push(o); makeEl(o);
+      o = { id: newId(), t: p.t, x, y, ...(p.ex || {}) }; S.rooms[cur].push(o); makeEl(o);
       if (T[p.t].over) { const ov = makeEl({ id: o.id + '~' }); ov.style.pointerEvents = 'none'; ov.firstChild.innerHTML = T[p.t].over(o); }
     }
     drag = { id: o.id, ox: 0, oy: 20 * U, sx: P(e).x, sy: P(e).y, cx: P(e).x, cy: P(e).y, moved: true, pid: e.pointerId, tray: true };
@@ -4837,6 +4837,216 @@ ${[[19, 20, -6], [30, 14, -2], [41, 16, 3], [52, 24, 12]].map(([x, y, a], i) => 
     setTimeout(() => { if (cur && charsHere().includes(c) && c.on === h.id) photoToFrame(h, c); }, 1200); return true; };
   SP.onSeat = (c, h) => setTimeout(() => photoGo(h), 80);
   SP.tap = o => { if (!photoGo(o)) G_.toast('📸 예쁘게 꾸민 친구를 포토존에 세워 봐요!'); };
+  // ---------- 2026-12 키즈카페 그림 그리기 → 벽에 전시 (Nojam 요청) ----------
+  // 노란 만들기 탁자(크레용 있는 종이)를 누르면 그림 종이가 열려요. 다 그리면 '내 그림' 액자(kidArt)로 벽에 걸려요.
+  // 그림은 작은 JPEG(o.pic)로 액자 물건 안에 저장 → 마을 저장(v3_rooms)에 같이 남아요. 걸린 그림을 누르면 이어 그릴 수 있어요.
+  // 다 그리기 전에 ✕로 닫으면 그리던 종이(v3_draw_draft)를 남겨 두었다가 다음에 이어서 열어요.
+  const DR_PAL = ['#FF5C93', '#FFB3CF', '#C8102E', '#FF7A6B', '#FFB347', '#FFE27A', '#9BE07A', '#2FA36B', '#7FD8E4', '#4A7FE0', '#C9AEFF', '#7A4FD0', '#F3E6CF', '#B07A5A', '#8A5A3C', '#9AA0AA', '#FFFFFF', '#2C2220'];
+  const hsl2hex = (h, s, l) => { s /= 100; l /= 100; const k = n => (n + h / 30) % 12, a = s * Math.min(l, 1 - l);
+    const f = n => ('0' + Math.round((l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1))) * 255).toString(16)).slice(-2); return ('#' + f(0) + f(8) + f(4)).toUpperCase(); };
+  const hex2hsl = c => { const n = parseInt(String(c).slice(1), 16), r = (n >> 16) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn; let h = 0, s = 0;
+    if (d) { s = d / (1 - Math.abs(2 * l - 1)); h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h = (h * 60 + 360) % 360; }
+    return [Math.round(h), Math.round(s * 100), Math.round(l * 100)]; };
+  // 네일 가게와 같은 '더 많은 색' 156색 (색깔 24줄 + 살구 줄 + 회색 줄, 줄마다 밝은색→진한색 6칸)
+  const DR_MORE = (() => { const L = [[92, 90], [82, 88], [70, 85], [58, 80], [45, 78], [32, 72]], cols = [];
+    for (let h = 0; h < 360; h += 15) cols.push(L.map(v => hsl2hex(h, v[1], v[0])));
+    cols.push(L.map(v => hsl2hex(25, 45, v[0]))); cols.push([100, 84, 66, 48, 30, 10].map(l => hsl2hex(0, 0, l))); return cols; })();
+  // 종이는 가로 2:1로 넓게(가로 폰 화면을 거의 다 써요). 도구는 왼쪽 얇은 줄에 접어 두고, 누르면 옆으로 펼쳐져요.
+  const DR_W = 960, DR_H = 480, DR_OW = 640, DR_OH = 320, DR_DRAFT = 'v3_draw_draft';
+  const DR_TOOLS = [['crayon', '🖍️', '크레용'], ['pen', '🖊️', '사인펜'], ['fill', '🪣', '채우기'], ['erase', '🧽', '지우개']];
+  const DR_SIZE = { crayon: [7, 14, 26], pen: [4, 9, 18], erase: [14, 28, 52] };
+  const DR = { el: null, cv: null, g: null, tool: 'crayon', size: 1, color: '#FF5C93', undo: [], edit: null, dirty: false, inked: false, pt: null, pid: null, pop: null, t0: 0 };
+  const DR_CSS = `
+.dv-draw{position:fixed;inset:0;z-index:9000;display:none;gap:6px;padding:6px max(6px,env(safe-area-inset-right)) 6px max(6px,env(safe-area-inset-left));box-sizing:border-box;
+  background:repeating-linear-gradient(90deg,#FFF3C4 0 40px,#FFE9A8 40px 80px);font-family:inherit;color:#3B2A22;user-select:none;-webkit-user-select:none;touch-action:none}
+.dv-draw.show{display:flex}
+.dv-draw *{box-sizing:border-box}
+.dd-rail{flex:none;width:54px;display:flex;flex-direction:column;gap:6px;align-items:center;z-index:2}
+.dd-rail .sp{flex:1}
+.dd-btn{border:2.5px solid #3B2A22;border-radius:14px;background:#fff;box-shadow:0 3px 0 #3B2A22;font:inherit;font-weight:800;font-size:13px;color:#3B2A22;height:44px;padding:0 8px;display:flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap;cursor:pointer;touch-action:manipulation}
+.dd-btn:active{transform:translateY(2px);box-shadow:0 1px 0 #3B2A22}
+.dd-rail .dd-btn{width:50px;height:44px;padding:0;font-size:21px;flex:none}
+.dd-rail .dd-btn.open{background:#FFD36E}
+.dd-dot{width:26px;height:26px;border-radius:50%;border:2.5px solid #3B2A22;display:block}
+.dd-rail .dd-done{height:62px;background:#8EE0B5;flex-direction:column;gap:0;font-size:20px;line-height:1.1}
+.dd-rail .dd-done small{font-size:11px;font-weight:900}
+.dd-paper{flex:1;min-width:0;min-height:0;display:flex;align-items:center;justify-content:center;position:relative}
+.dd-paper canvas{display:block;background:#fff;border:3px solid #3B2A22;border-radius:14px;box-shadow:0 4px 0 #3B2A22;touch-action:none;cursor:crosshair}
+.dd-pop{position:absolute;left:calc(max(6px,env(safe-area-inset-left)) + 60px);top:6px;bottom:6px;width:min(430px,calc(100% - 80px));display:none;flex-direction:column;z-index:3;
+  background:#FFFDF6;border:3px solid #3B2A22;border-radius:16px;box-shadow:0 4px 0 #3B2A22;padding:6px;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+.dd-pop.tool{bottom:auto}
+.dd-pop.show{display:block}
+.dd-row{display:flex;gap:6px;margin:4px 2px 8px}
+.dd-row .dd-btn{flex:1;flex-direction:column;height:56px;gap:0;font-size:12px;padding:0 2px}
+.dd-row .dd-btn b{font-size:22px;line-height:1.1}
+.dd-row .dd-btn.on{background:#FFD36E}
+.dd-sz .dd-btn{height:42px;flex-direction:row;gap:6px}
+.dd-sz i{display:block;border-radius:50%;background:currentColor}
+.dd-sec{font-size:12px;font-weight:800;margin:2px 4px 4px;opacity:.8}
+.dd-grid{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:6px;margin:0 2px 8px}
+.dd-sw{aspect-ratio:1;border-radius:50%;border:2.5px solid #3B2A22;box-shadow:0 2px 0 #3B2A22;padding:0;cursor:pointer;touch-action:manipulation;position:relative}
+.dd-sw.on::after{content:'';position:absolute;inset:-6px;border:3px solid #FF5C93;border-radius:50%}
+.dd-more{display:grid;grid-auto-flow:column;grid-template-rows:repeat(6,30px);grid-auto-columns:30px;gap:6px;overflow-x:auto;overflow-y:hidden;padding:6px 6px 10px;margin:0 2px 8px;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;touch-action:pan-x;scrollbar-width:thin;scrollbar-color:#FFB3CF transparent}
+.dd-more .dd-sw{width:30px;height:30px;border-width:2px}
+.dd-tune{display:grid;grid-template-columns:44px minmax(0,1fr);gap:8px 6px;align-items:center;margin:0 2px 6px;padding-right:6px}
+.dd-tune .now{width:44px;height:44px;border-radius:50%;border:2.5px solid #3B2A22;box-shadow:0 2px 0 #3B2A22;grid-row:1 / span 3;grid-column:1}
+.dd-tune .bar{display:flex;align-items:center;gap:4px;font-size:12px;grid-column:2;min-width:0}
+.dd-tune input[type=range]{-webkit-appearance:none;appearance:none;flex:1;min-width:0;height:24px;border-radius:12px;border:2.5px solid #3B2A22;margin:0;outline:none;touch-action:none}
+.dd-tune input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;border-radius:50%;background:#fff;border:3px solid #3B2A22}
+.dd-tune input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:#fff;border:3px solid #3B2A22}
+.dd-x{float:right;width:40px;height:36px;font-size:16px;margin:0 0 4px 6px}
+`;
+  function drBuild() {
+    if (DR.el) return;
+    const st = document.createElement('style'); st.textContent = DR_CSS; document.head.appendChild(st);
+    const el = DR.el = document.createElement('div'); el.className = 'dv-draw';
+    el.innerHTML = `<div class="dd-rail"><button class="dd-btn" data-a="close" title="닫기">✕</button><button class="dd-btn" data-pop="tool" title="도구"></button><button class="dd-btn" data-pop="color" title="색"><i class="dd-dot"></i></button><button class="dd-btn" data-a="undo" title="되돌리기">↩️</button><button class="dd-btn" data-a="clear" title="새 종이">🗑️</button><span class="sp"></span><button class="dd-btn dd-done" data-a="done">🖼️<small>다 했어요</small></button></div>
+<div class="dd-paper"><canvas width="${DR_W}" height="${DR_H}"></canvas></div><div class="dd-pop"></div>`;
+    document.body.appendChild(el);
+    DR.cv = el.querySelector('canvas'); DR.g = DR.cv.getContext('2d', { willReadFrequently: true });
+    el.addEventListener('click', drClick);
+    el.addEventListener('input', e => { const b = e.target.closest('.dd-tune'); if (!b) return; DR.color = drTune(b); drMark(); });
+    const cv = DR.cv;
+    cv.addEventListener('pointerdown', drDown); cv.addEventListener('pointermove', drMove);
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(k => cv.addEventListener(k, drUp));
+    ['pointerdown', 'pointermove', 'pointerup', 'touchmove'].forEach(k => el.addEventListener(k, e => e.stopPropagation()));
+    addEventListener('resize', drFit);
+  }
+  function drFit() {   // 종이를 남은 자리에 2:1로 꽉 차게
+    if (!DR.el || !DR.el.classList.contains('show')) return;
+    const box = DR.el.querySelector('.dd-paper'), bw = box.clientWidth, bh = box.clientHeight; if (!bw || !bh) return;
+    const w = Math.min(bw, bh * DR_W / DR_H); DR.cv.style.width = w + 'px'; DR.cv.style.height = w * DR_H / DR_W + 'px';
+  }
+  function drShowPop(k) {
+    DR.pop = DR.pop === k ? null : k; drPane();
+  }
+  function drPane() {
+    const pop = DR.el.querySelector('.dd-pop'), mx = pop.querySelector('.dd-more'), keepX = mx ? mx.scrollLeft : 0;
+    const t = DR_TOOLS.find(x => x[0] === DR.tool), c = DR.color.toLowerCase(), hsl = hex2hsl(DR.color);
+    DR.el.querySelector('[data-pop=tool]').textContent = t[1];
+    DR.el.querySelectorAll('[data-pop]').forEach(b => b.classList.toggle('open', b.dataset.pop === DR.pop));
+    pop.className = 'dd-pop' + (DR.pop ? ' show ' + DR.pop : '');
+    const sw = x => `<button class="dd-sw${x.toLowerCase() === c ? ' on' : ''}" style="background:${x}" data-c="${x}" aria-label="${x}"></button>`;
+    if (DR.pop === 'tool') pop.innerHTML = `<div class="dd-row">${DR_TOOLS.map(t => `<button class="dd-btn${DR.tool === t[0] ? ' on' : ''}" data-tool="${t[0]}"><b>${t[1]}</b>${t[2]}</button>`).join('')}</div>`
+      + `<div class="dd-sec">✏️ 굵기</div><div class="dd-row dd-sz">${[0, 1, 2].map(i => `<button class="dd-btn${DR.size === i ? ' on' : ''}" data-size="${i}"><i style="width:${[8, 14, 22][i]}px;height:${[8, 14, 22][i]}px"></i>${['가늘게', '보통', '굵게'][i]}</button>`).join('')}</div>`;
+    else if (DR.pop === 'color') pop.innerHTML = `<button class="dd-btn dd-x" data-a="shut">✕</button><div class="dd-sec">🎨 색 고르기</div><div class="dd-grid" style="clear:both">${DR_PAL.map(sw).join('')}</div>`
+      + `<div class="dd-sec">🌈 더 많은 색 · 옆으로 밀어 봐요 👉</div><div class="dd-more">${DR_MORE.map(col => col.map(sw).join('')).join('')}</div>`
+      + `<div class="dd-sec">🎚️ 막대를 밀어서 꼼꼼하게</div><div class="dd-tune"><div class="now" style="background:${DR.color}"></div>${[['h', '🌈', 0, 359, hsl[0]], ['l', '☀️', 6, 96, hsl[2]], ['s', '💧', 0, 100, hsl[1]]].map(r => `<div class="bar"><span>${r[1]}</span><input type="range" data-tune="${r[0]}" min="${r[2]}" max="${r[3]}" value="${r[4]}"></div>`).join('')}</div>`;
+    else pop.innerHTML = '';
+    const m2 = pop.querySelector('.dd-more'); if (m2) m2.scrollLeft = keepX;
+    const tn = pop.querySelector('.dd-tune'); if (tn) drTracks(tn);
+    drMark();
+  }
+  function drTracks(box) {
+    const v = {}; box.querySelectorAll('input').forEach(i => { v[i.dataset.tune] = +i.value; });
+    const hs = []; for (let k = 0; k <= 360; k += 30) hs.push(`hsl(${k},${Math.max(v.s, 45)}%,${Math.min(Math.max(v.l, 35), 70)}%)`);
+    box.querySelector('[data-tune=h]').style.background = `linear-gradient(90deg,${hs.join(',')})`;
+    box.querySelector('[data-tune=l]').style.background = `linear-gradient(90deg,hsl(${v.h},${v.s}%,6%),hsl(${v.h},${v.s}%,50%),hsl(${v.h},${v.s}%,96%))`;
+    box.querySelector('[data-tune=s]').style.background = `linear-gradient(90deg,hsl(${v.h},0%,${v.l}%),hsl(${v.h},100%,${v.l}%))`;
+    return hsl2hex(v.h, v.s, v.l);
+  }
+  function drTune(box) { const c = drTracks(box); box.querySelector('.now').style.background = c; return c; }
+  function drMark() {
+    DR.el.querySelector('.dd-dot').style.background = DR.tool === 'erase' ? '#fff' : DR.color;
+    DR.el.querySelectorAll('.dd-sw').forEach(b => b.classList.toggle('on', b.dataset.c.toLowerCase() === DR.color.toLowerCase()));
+    DR.el.querySelectorAll('.dd-sz i').forEach(i => { i.style.color = DR.tool === 'erase' ? '#bbb' : DR.color; });
+  }
+  function drClick(e) {
+    const b = e.target.closest('button'); if (!b || Date.now() - DR.t0 < 450) return;   // 탁자를 누른 손가락의 '유령 클릭'은 무시
+    if (b.dataset.pop) { G_.sfx('tick'); drShowPop(b.dataset.pop); return; }
+    if (b.dataset.c) { DR.color = b.dataset.c; if (DR.tool === 'erase') DR.tool = 'crayon'; G_.sfx('tick'); if (b.closest('.dd-grid')) DR.pop = null; drPane(); return; }
+    if (b.dataset.tool) { DR.tool = b.dataset.tool; G_.sfx('tick'); if (DR.tool === 'fill') DR.pop = null; drPane(); return; }
+    if (b.dataset.size) { DR.size = +b.dataset.size; G_.sfx('tick'); DR.pop = null; drPane(); return; }
+    const a = b.dataset.a;
+    if (a === 'shut') { DR.pop = null; drPane(); }
+    else if (a === 'undo') { const s = DR.undo.pop(); if (s) { DR.g.putImageData(s, 0, 0); DR.dirty = true; G_.sfx('tick'); } }
+    else if (a === 'clear') { drPush(); drWhite(); DR.dirty = true; DR.inked = false; G_.sfx('plop'); }
+    else if (a === 'close') drClose(false);
+    else if (a === 'done') drClose(true);
+  }
+  const drWhite = () => { DR.g.globalAlpha = 1; DR.g.fillStyle = '#fff'; DR.g.fillRect(0, 0, DR_W, DR_H); };
+  function drPush() { try { DR.undo.push(DR.g.getImageData(0, 0, DR_W, DR_H)); if (DR.undo.length > 10) DR.undo.shift(); } catch (e) {} }
+  function drXY(e) { const r = DR.cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * DR_W, y: (e.clientY - r.top) / r.height * DR_H }; }
+  function drDown(e) {
+    if (DR.pid != null) return; e.preventDefault();
+    if (DR.pop) { DR.pop = null; drPane(); return; }   // 펼친 도구는 종이를 누르면 접혀요
+    const p = drXY(e); drPush(); DR.dirty = true;
+    if (DR.tool === 'fill') { drFill(p.x | 0, p.y | 0, DR.color); DR.inked = true; G_.sfx('magic'); return; }
+    DR.pid = e.pointerId; try { DR.cv.setPointerCapture(e.pointerId); } catch (er) {}
+    DR.pt = p; drSeg(p, p); if (DR.tool !== 'erase') DR.inked = true;
+  }
+  function drMove(e) {
+    if (e.pointerId !== DR.pid) return; e.preventDefault();
+    const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+    (evs.length ? evs : [e]).forEach(ev => { const p = drXY(ev); drSeg(DR.pt, p); DR.pt = p; });
+  }
+  function drUp(e) { if (e.pointerId === DR.pid) { DR.pid = null; DR.pt = null; } }
+  function drSeg(a, b) {
+    const g = DR.g, sz = DR_SIZE[DR.tool === 'fill' ? 'pen' : DR.tool][DR.size];
+    if (DR.tool === 'crayon') {   // 크레용: 작은 점을 흩뿌려서 종이 결이 보이게
+      const d = Math.hypot(b.x - a.x, b.y - a.y), n = Math.max(1, Math.ceil(d / (sz * .25))), dots = Math.ceil(sz * 1.6);
+      g.fillStyle = DR.color;
+      for (let i = 0; i <= n; i++) { const t = i / n, cx = a.x + (b.x - a.x) * t, cy = a.y + (b.y - a.y) * t;
+        for (let k = 0; k < dots; k++) { const ang = Math.random() * 6.283, rr = Math.sqrt(Math.random()) * sz / 2;
+          g.globalAlpha = .35 + Math.random() * .5; g.beginPath(); g.arc(cx + Math.cos(ang) * rr, cy + Math.sin(ang) * rr, .9 + Math.random() * 1.1, 0, 6.283); g.fill(); } }
+      g.globalAlpha = 1; return;
+    }
+    g.globalAlpha = 1; g.strokeStyle = DR.tool === 'erase' ? '#fff' : DR.color; g.lineWidth = sz; g.lineCap = g.lineJoin = 'round';
+    g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x + (a === b ? .01 : 0), b.y); g.stroke();
+  }
+  function drFill(x0, y0, hex) {   // 🪣 같은 색끼리 이어진 곳을 한 번에 칠해요 (크레용 결도 넘지 않게 조금 너그럽게)
+    if (x0 < 0 || y0 < 0 || x0 >= DR_W || y0 >= DR_H) return;
+    const im = DR.g.getImageData(0, 0, DR_W, DR_H), d = im.data, n = parseInt(hex.slice(1), 16), R = n >> 16, Gc = (n >> 8) & 255, B = n & 255;
+    const i0 = (y0 * DR_W + x0) * 4, r0 = d[i0], g0 = d[i0 + 1], b0 = d[i0 + 2];
+    if (Math.abs(r0 - R) + Math.abs(g0 - Gc) + Math.abs(b0 - B) < 6) return;
+    const tol = 110, seen = new Uint8Array(DR_W * DR_H), st = [x0 + y0 * DR_W], fillM = new Uint8Array(DR_W * DR_H);
+    const ok = p => { if (seen[p]) return false; const i = p * 4; return Math.abs(d[i] - r0) + Math.abs(d[i + 1] - g0) + Math.abs(d[i + 2] - b0) <= tol; };
+    while (st.length) { const p = st.pop(); if (!ok(p)) continue; seen[p] = 1; fillM[p] = 1; const x = p % DR_W;
+      if (x > 0) st.push(p - 1); if (x < DR_W - 1) st.push(p + 1); if (p >= DR_W) st.push(p - DR_W); if (p < DR_W * (DR_H - 1)) st.push(p + DR_W); }
+    for (let p = 0; p < fillM.length; p++) {   // 칠한 곳 + 바로 옆 1칸(가장자리 흰 틈 메우기)
+      if (!fillM[p] && !(fillM[p - 1] || fillM[p + 1] || fillM[p - DR_W] || fillM[p + DR_W])) continue;
+      const i = p * 4; d[i] = R; d[i + 1] = Gc; d[i + 2] = B; d[i + 3] = 255; }
+    DR.g.putImageData(im, 0, 0);
+  }
+  const drDraft = v => { try { if (v === undefined) return JSON.parse(localStorage.getItem(DR_DRAFT) || 'null'); if (v) localStorage.setItem(DR_DRAFT, JSON.stringify(v)); else localStorage.removeItem(DR_DRAFT); } catch (e) { return null; } };
+  function drOpen(edit) {
+    drBuild(); DR.edit = edit ? edit.id : null; DR.undo = []; DR.dirty = false; DR.inked = !!edit; DR.pid = null; DR.pop = null; drWhite();
+    const src = edit ? edit.pic : (drDraft() || {}).pic;
+    if (src) { DR.inked = true; const im = new Image(); im.onload = () => {   // 예전 그림(다른 모양)은 가운데에 쏙 맞춰요
+      const iw = im.naturalWidth, ih = im.naturalHeight, k = Math.min(DR_W / iw, DR_H / ih); DR.g.drawImage(im, (DR_W - iw * k) / 2, (DR_H - ih * k) / 2, iw * k, ih * k); }; im.src = src; }
+    drPane(); DR.t0 = Date.now(); DR.el.classList.add('show'); drFit(); requestAnimationFrame(drFit); G_.sfx('magic');
+    if (!edit && !src) G_.toast('🖍️ 마음대로 그려 봐요! 왼쪽 버튼을 누르면 도구랑 색이 나와요');
+  }
+  function drPic() { const c = document.createElement('canvas'); c.width = DR_OW; c.height = DR_OH; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(DR.cv, 0, 0, DR_OW, DR_OH); return c.toDataURL('image/jpeg', .82); }
+  function drClose(done) {
+    if (done && !DR.inked) { G_.toast('🖍️ 종이에 먼저 그림을 그려 봐요!'); return; }
+    const pic = DR.dirty || done ? drPic() : null;
+    DR.el.classList.remove('show'); DR.pid = null; DR.undo = []; DR.pop = null;
+    if (!done) { if (!DR.edit && DR.dirty) drDraft(DR.inked ? { pic } : null); G_.sfx('plop'); return; }
+    const o = DR.edit && thingsHere().find(x => x.id === DR.edit);
+    if (o) { if (pic) { o.pic = pic; o.pv = (o.pv || 0) + 1; } layout(); anim(o, 'dv-wiggle'); fx(o, '✨'); G_.sfx('ding'); G_.toast('🖼️ 그림을 다시 걸었어요!'); persist(); return; }
+    if (!DR.edit) drDraft(null);
+    drHang(pic);
+  }
+  function drHang(pic) {   // 탁자 근처 벽, 다른 벽 물건과 안 겹치는 보이는 자리에 걸어요
+    const wallX = thingsHere().filter(o => def(o) && def(o).layer === 'wall').map(o => o.x * WW);
+    const tb = thingsHere().find(o => o.t === 'craftTable'), base = tb ? tb.x * WW : cam + W / 2, gapPx = 135 * U;
+    let best = base, bd = -1;
+    for (let k = 0; k < 24; k++) { const x = base + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 60 * U;
+      if (x < 60 * U || x > WW - 60 * U) continue;
+      const free = Math.min(gapPx * 2, ...wallX.map(w => Math.abs(w - x))), vis = x > cam + 50 * U && x < cam + W - 50 * U;
+      const sc = (free >= gapPx ? 1000 : free) + (vis ? 500 : 0) - Math.abs(x - base) * .2;
+      if (sc > bd) { bd = sc; best = x; } }
+    const o = spawn('kidArt', best / WW, floorY() - .03, { pic, pv: 1 });
+    fx(o, '🖼️'); G_.sfx('ding'); G_.toast('🖼️ 내 그림을 벽에 걸었어요! 끌어서 옮기고, 누르면 이어 그려요');
+  }
+  // 넓은(2:1) 그림이 들어가는 나무 액자 — 코드로 그려요 (액자 PNG는 네모라서)
+  T.kidArt = { name: '내 그림', w: 176, h: 96, layer: 'wall', key: o => 'k' + (o.pv || 0),
+    svg: o => `<div style="position:relative;width:100%;aspect-ratio:176/96;background:linear-gradient(135deg,#E9B57F,#C98B5A);border:2.5px solid #3B2A22;border-radius:7px;box-shadow:inset 0 0 0 3px #F4CB98,0 3px 0 rgba(59,42,34,.25)">`
+      + `<div style="position:absolute;left:6.5%;right:6.5%;top:11%;bottom:11%;background:#fff;border:2px solid #8A5A3C;border-radius:3px;overflow:hidden">${o.pic ? `<img src="${o.pic}" alt="" draggable="false" style="display:block;width:100%;height:100%;object-fit:cover;pointer-events:none">` : ''}</div></div>`,
+    tap: o => { if (o.pic) drOpen(o); } };
+  T.craftTable.tap = () => drOpen(null);
   // ---------- 연결 ----------
   return {
     mount(el) {

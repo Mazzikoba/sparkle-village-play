@@ -1084,7 +1084,7 @@ window.World = (() => {
     c.getContext('2d').drawImage(src, 0, 0, src.width, h, (c.width - src.width) / 2, c.height - h, src.width, h); return c.toDataURL('image/png'); }
   let frame = null, want = null;
   // 건물 안·네일 파일 주소에 버전을 붙여요: 휴대폰 브라우저가 예전 rooms.html을 기억하고 있어도 새 파일을 받아요 (새 건물이 빈 하늘색 화면으로 보이던 문제)
-  const V3_BUILD = '20261204w';
+  const V3_BUILD = '20261204y';
   let lastOpen = null;
   const send = () => { if (want && frame && frame._ok) { if (want.v3open) lastOpen = want; frame.contentWindow.postMessage(want, '*'); want = null; } };
   // ---------- 눈놀이 광장 = 마음대로눈싸움 (따로 있는 게임을 그대로 빌려 보여 줘요. 눈싸움 파일은 고치지 않아요) ----------
