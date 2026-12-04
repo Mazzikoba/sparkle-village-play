@@ -4292,16 +4292,20 @@ ${[0, 1, 2, 3, 4, 5].map(i => `<path d="M${6 + i * 23} 22q11.5 12 23 0" fill="${
   // 바깥(마을 화면)에 노래가 나오는지 알려 줘요 → 마을 음악이 잠깐 쉬어서 두 곡이 겹치지 않아요
   let told = false;
   const tell = on => { if (told === on) return; told = on; try { parent.postMessage({ v3music: on }, '*'); } catch (e) {} };
+  // 폰은 손가락을 「뗄 때」만 소리를 허락해요. 소리가 아직 잠겨 있으면(suspended) 노래가 실제로는 안 들려요
+  // → 그동안은 마을 음악을 끄지 않고, 소리가 정말 켜진(running) 뒤에만 「노래 나와요」라고 알려요
+  const heard = () => { const live = !!(now && now.src && actx && actx.state === 'running'); tell(live); };
+  ['pointerup', 'touchend', 'click'].forEach(ev => addEventListener(ev, () => { if (actx && actx.state !== 'running' && soundOn()) { try { actx.resume().then(heard, () => {}); } catch (e) {} } }, true));
   function songPlay(s, onEnd) {
     songStop(); const len = songLen(s), a = audio(); if (!a) return len;
     const me = { s }; now = me;
     songBuf(s).then(buf => {
       if (now !== me || !buf) return;
       const src = a.createBufferSource(), out = a.createGain(); src.buffer = buf; const t0 = a.currentTime; out.gain.setValueAtTime(0, t0); out.gain.linearRampToValueAtTime(.9, t0 + 1.4); src.connect(out);   // 서서히 커지며 시작 (뚝 끊기지 않게) out.connect(a.destination);
-      tell(true);
+      if (!a._v3w) { a._v3w = 1; try { a.addEventListener('statechange', heard); } catch (e) {} }
       me.src = src; me.out = out; me.t = setTimeout(() => { if (now === me) { now = null; tell(false); if (onEnd) onEnd(); } }, len + 600);
       src.onended = () => { try { out.disconnect(); } catch (e) {} };
-      src.start();
+      src.start(); heard();
     });
     return len;
   }
