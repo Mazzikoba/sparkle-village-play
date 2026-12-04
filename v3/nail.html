@@ -151,7 +151,15 @@ button:active{transform:scale(.94)}
 .gw canvas,#gbCv{width:100%;aspect-ratio:1;display:block;margin:0 auto;background:radial-gradient(ellipse at 50% 70%,#fff 0 40%,transparent 41%),repeating-linear-gradient(45deg,#D3F0E6 0 12px,#C4EADD 12px 24px);border:2px solid #E8DCD0;border-radius:4px}#gbCv{width:min(360px,80vw,60vh)}
 .gw .s{color:#E9A400}
 #galEmpty{padding:30px;font-size:17px;grid-column:1/-1;text-align:center}
-#galBig canvas{width:min(360px,80vw);aspect-ratio:1;display:block;margin:0 auto}
+/* 크게 보기: 닫기(✕)·지우기(🗑️)는 오른쪽 위, 사진은 화면 높이에 맞춰 스크롤 없이 */
+#galBig .card{width:auto;max-width:96vw;padding:10px 12px 8px;overflow:hidden}
+.gbTop{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.gbTop h2{flex:1;margin:0 4px 0 2px;font-size:19px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gbTop button{flex:none;width:44px;height:44px;border-radius:50%;font-size:20px;line-height:1;box-shadow:0 3px 0 var(--ink);display:flex;align-items:center;justify-content:center}
+#gbClose{background:#FFC6DD;font-size:22px}
+#gbDel.arm{width:auto;border-radius:22px;padding:0 12px;font-size:14px;background:#FF8FA3;color:#fff}
+#galBig canvas{width:min(360px,80vw,calc(100vh - 120px));aspect-ratio:1;display:block;margin:0 auto}
+#gbInfo{margin-top:4px;font-size:14px}
 /* 폰 가로(키가 낮은 화면): 마을의 다른 화면처럼 가로가 기본. 높이 500px 이하면 촘촘하게 */
 @media (orientation:landscape) and (max-height:500px){
   #top{height:42px;gap:6px;padding:0 8px}#top .t{font-size:16px}
@@ -227,7 +235,7 @@ html,body{overscroll-behavior:none}/* 2026-12: 끌 때 바깥 페이지까지 �
 </div></div>
 <div class="ov" id="unlock"><div class="card"><h2>🎁 새로 열렸어요!</h2><div id="unlockList" style="font-size:18px;line-height:1.6"></div><div class="row"><button class="big" id="unlockOk">좋아요!</button></div></div></div>
 <div class="ov" id="gal"><div class="card"><h2>🖼️ 우리 가게 작품 <span id="galN"></span></h2><div id="galGrid"></div><div class="row"><button class="big" id="galClose">닫기</button></div></div></div>
-<div class="ov" id="galBig"><div class="card"><h2 id="gbTitle"></h2><canvas id="gbCv"></canvas><div id="gbInfo" style="margin-top:6px"></div><div class="row"><button id="gbDel">🗑️ 지우기</button><button class="big" id="gbClose">닫기</button></div></div></div>
+<div class="ov" id="galBig"><div class="card"><div class="gbTop"><h2 id="gbTitle"></h2><button id="gbDel" aria-label="지우기">🗑️</button><button id="gbClose" aria-label="닫기">✕</button></div><canvas id="gbCv"></canvas><div id="gbInfo"></div></div></div>
 <div id="flash"></div><div id="toast"></div>
 <script>
 (function () {
@@ -1183,9 +1191,9 @@ function galThumbs() {   // 완성 사진과 똑같은 손으로 (그림 손이 
 var bigI = -1, delArm = 0;
 $('galGrid').onclick = function (e) { var b = e.target.closest('.gw'); if (!b) return; bigI = +b.dataset.i; var w = DB.works[bigI], gu = GMAP[w.g] || GUESTS[0];
   $('gbTitle').textContent = gu.name + '의 손톱 ' + '⭐'.repeat(w.st || 1); $('gbInfo').textContent = new Date(w.t).toLocaleDateString('ko-KR') + (w.free ? ' · 자유 모드' : '');
-  $('galBig').classList.add('on'); delArm = 0; $('gbDel').textContent = '🗑️ 지우기';
+  $('galBig').classList.add('on'); delArm = 0; $('gbDel').textContent = '🗑️'; $('gbDel').classList.remove('arm');
   handThumb($('gbCv'), { shape: w.sh, nails: w.nails }, gu, Math.min(360, innerWidth * 0.8)); sfx('tick'); };
-$('gbDel').onclick = function () { if (!delArm) { delArm = 1; this.textContent = '한 번 더 누르면 지워져요'; sfx('erase'); return; } DB.works.splice(bigI, 1); save(true); $('galBig').classList.remove('on'); openGal(); };
+$('gbDel').onclick = function () { if (!delArm) { delArm = 1; this.textContent = '🗑️ 한 번 더 누르면 지워져요'; this.classList.add('arm'); sfx('erase'); return; } DB.works.splice(bigI, 1); save(true); $('galBig').classList.remove('on'); openGal(); };
 $('gbClose').onclick = function () { $('galBig').classList.remove('on'); sfx('tick'); };
 $('galClose').onclick = function () { $('gal').classList.remove('on'); sfx('tick'); if (galOnly) close(); };
 $('galBtn').onclick = openGal;
