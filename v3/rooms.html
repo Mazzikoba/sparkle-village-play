@@ -4838,6 +4838,36 @@ ${[[19, 20, -6], [30, 14, -2], [41, 16, 3], [52, 24, 12]].map(([x, y, a], i) => 
   SP.onSeat = (c, h) => setTimeout(() => photoGo(h), 80);
   SP.tap = o => { if (!photoGo(o)) G_.toast('📸 예쁘게 꾸민 친구를 포토존에 세워 봐요!'); };
   // ---------- 2026-12 키즈카페 그림 그리기 → 벽에 전시 (Nojam 요청) ----------
+  // 손가락으로 밀어서 스크롤 (화면을 90° 돌려 보여 줄 때는 폰이 손가락 방향을 거꾸로 읽어서 기본 스크롤이 안 돼요 → 직접 움직여요)
+  // sel에 맞는 칸 안에서 끌면: 가로로 넘치는 칸은 옆으로, 세로로 넘치는 칸은 위아래로. 손을 떼면 살짝 미끄러져요. 끈 다음의 클릭은 무시해요.
+  function v3DragScroll(host, sel) {
+    var ks = null, noClick = 0, fling = 0;
+    var over = function (el, ax) { return ax === 'x' ? el.scrollWidth > el.clientWidth + 1 : el.scrollHeight > el.clientHeight + 1; };
+    var pick = function (t, ax) { for (var el = t; el && el !== host.parentNode; el = el.parentElement) if (el.matches && el.matches(sel) && over(el, ax) && getComputedStyle(el)['overflow' + ax.toUpperCase()] !== 'hidden') return el; return null; };
+    host.addEventListener('pointerdown', function (e) {
+      if (e.button > 0 || (e.target.closest && e.target.closest('input,canvas'))) return;
+      cancelAnimationFrame(fling);
+      var hx = pick(e.target, 'x'), hy = pick(e.target, 'y'); if (!hx && !hy) return;
+      ks = { pid: e.pointerId, sx: e.clientX, sy: e.clientY, hx: hx, hy: hy, l0: hx ? hx.scrollLeft : 0, t0: hy ? hy.scrollTop : 0, moved: false, vx: 0, vy: 0, lx: e.clientX, ly: e.clientY, lt: Date.now() };
+    }, true);
+    host.addEventListener('pointermove', function (e) {
+      if (!ks || e.pointerId !== ks.pid) return;
+      var dx = e.clientX - ks.sx, dy = e.clientY - ks.sy;
+      if (!ks.moved && Math.sqrt(dx * dx + dy * dy) < 8) return;
+      ks.moved = true;
+      if (ks.hx) ks.hx.scrollLeft = ks.l0 - dx; if (ks.hy) ks.hy.scrollTop = ks.t0 - dy;
+      var now = Date.now(), dt = Math.max(1, now - ks.lt); ks.vx = .8 * (e.clientX - ks.lx) / dt + .2 * ks.vx; ks.vy = .8 * (e.clientY - ks.ly) / dt + .2 * ks.vy; ks.lx = e.clientX; ks.ly = e.clientY; ks.lt = now;
+      if (e.cancelable) e.preventDefault();
+    }, true);
+    var up = function (e) {
+      if (!ks || e.pointerId !== ks.pid) return; var k = ks; ks = null; if (!k.moved) return;
+      noClick = Date.now(); var vx = k.vx * 16, vy = k.vy * 16;
+      var step = function () { vx *= .93; vy *= .93; if (k.hx) k.hx.scrollLeft -= vx; if (k.hy) k.hy.scrollTop -= vy; if (Math.abs(vx) + Math.abs(vy) > .5) fling = requestAnimationFrame(step); };
+      if (Date.now() - k.lt < 90) fling = requestAnimationFrame(step);
+    };
+    host.addEventListener('pointerup', up, true); host.addEventListener('pointercancel', up, true);
+    host.addEventListener('click', function (e) { if (Date.now() - noClick < 350) { e.stopPropagation(); e.preventDefault(); } }, true);
+  }
   // 노란 만들기 탁자(크레용 있는 종이)를 누르면 그림 종이가 열려요. 다 그리면 '내 그림' 액자(kidArt)로 벽에 걸려요.
   // 그림은 작은 JPEG(o.pic)로 액자 물건 안에 저장 → 마을 저장(v3_rooms)에 같이 남아요. 걸린 그림을 누르면 이어 그릴 수 있어요.
   // 다 그리기 전에 ✕로 닫으면 그리던 종이(v3_draw_draft)를 남겨 두었다가 다음에 이어서 열어요.
@@ -4874,7 +4904,7 @@ ${[[19, 20, -6], [30, 14, -2], [41, 16, 3], [52, 24, 12]].map(([x, y, a], i) => 
 .dd-paper{flex:1;min-width:0;min-height:0;display:flex;align-items:center;justify-content:center;position:relative}
 .dd-paper canvas{display:block;background:#fff;border:3px solid #3B2A22;border-radius:14px;box-shadow:0 4px 0 #3B2A22;touch-action:none;cursor:crosshair}
 .dd-pop{position:absolute;left:calc(max(6px,env(safe-area-inset-left)) + 60px);top:6px;bottom:6px;width:min(430px,calc(100% - 80px));display:none;flex-direction:column;z-index:3;
-  background:#FFFDF6;border:3px solid #3B2A22;border-radius:16px;box-shadow:0 4px 0 #3B2A22;padding:6px;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+  background:#FFFDF6;border:3px solid #3B2A22;border-radius:16px;box-shadow:0 4px 0 #3B2A22;padding:6px;overflow-y:auto;overflow-x:hidden;touch-action:none;overscroll-behavior:contain}
 .dd-pop.tool{bottom:auto}
 .dd-pop.show{display:block}
 .dd-row{display:flex;gap:6px;margin:4px 2px 8px}
@@ -4887,7 +4917,7 @@ ${[[19, 20, -6], [30, 14, -2], [41, 16, 3], [52, 24, 12]].map(([x, y, a], i) => 
 .dd-grid{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:6px;margin:0 2px 8px}
 .dd-sw{aspect-ratio:1;border-radius:50%;border:2.5px solid #3B2A22;box-shadow:0 2px 0 #3B2A22;padding:0;cursor:pointer;touch-action:manipulation;position:relative}
 .dd-sw.on::after{content:'';position:absolute;inset:-6px;border:3px solid #FF5C93;border-radius:50%}
-.dd-more{display:grid;grid-auto-flow:column;grid-template-rows:repeat(6,30px);grid-auto-columns:30px;gap:6px;overflow-x:auto;overflow-y:hidden;padding:6px 6px 10px;margin:0 2px 8px;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;touch-action:pan-x;scrollbar-width:thin;scrollbar-color:#FFB3CF transparent}
+.dd-more{display:grid;grid-auto-flow:column;grid-template-rows:repeat(6,30px);grid-auto-columns:30px;gap:6px;overflow-x:auto;overflow-y:hidden;padding:6px 6px 10px;margin:0 2px 8px;overscroll-behavior-x:contain;touch-action:none;scrollbar-width:thin;scrollbar-color:#FFB3CF transparent}
 .dd-more .dd-sw{width:30px;height:30px;border-width:2px}
 .dd-tune{display:grid;grid-template-columns:44px minmax(0,1fr);gap:8px 6px;align-items:center;margin:0 2px 6px;padding-right:6px}
 .dd-tune .now{width:44px;height:44px;border-radius:50%;border:2.5px solid #3B2A22;box-shadow:0 2px 0 #3B2A22;grid-row:1 / span 3;grid-column:1}
@@ -4912,6 +4942,7 @@ ${[[19, 20, -6], [30, 14, -2], [41, 16, 3], [52, 24, 12]].map(([x, y, a], i) => 
     ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(k => cv.addEventListener(k, drUp));
     ['pointerdown', 'pointermove', 'pointerup', 'touchmove'].forEach(k => el.addEventListener(k, e => e.stopPropagation()));
     addEventListener('resize', drFit);
+    v3DragScroll(el, '.dd-pop,.dd-more');
   }
   function drFit() {   // 종이를 남은 자리에 2:1로 꽉 차게
     if (!DR.el || !DR.el.classList.contains('show')) return;
