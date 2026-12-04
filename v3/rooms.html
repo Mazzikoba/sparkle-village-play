@@ -93,6 +93,9 @@ const FX = (() => {
 })();
 let toastTimer;
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2100); }
+// 바깥(마을)에서 🎵로 소리를 다시 켜면 여기 🔊도 같이 켜요
+addEventListener('message', e => { const d = e.data || {}; if (!('v3sound' in d)) return; save.soundEnabled = !!d.v3sound; SFX.mute(!d.v3sound); persist();
+  const b = document.querySelector('.dv-snd'); if (b) b.textContent = d.v3sound ? '🔊' : '🔇'; });
 const Game = {
   data(key, value) { if (value === undefined) return save[key]; save[key] = value; persist(); },
   toast, sfx: n => SFX.play(n), mute: m => SFX.mute(m), vibrate, fireworks: big => FX.fireworks(big)

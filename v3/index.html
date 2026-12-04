@@ -91,6 +91,42 @@ body{background:var(--bg);color:var(--ink);font-family:var(--font);background-im
 .qbtn.show::after{opacity:1}
 #snowExit{position:absolute;left:8px;top:50%;transform:translateY(-50%);z-index:1;width:44px;height:44px;border-radius:50%;border:3px solid var(--ink);background:#fff;font-size:24px;line-height:1;padding:0;cursor:pointer;opacity:.9}
 @media (max-height:500px),(orientation:portrait) and (max-width:500px){.rbtn,.jump{width:48px;height:48px}#vname{font-size:19px}}
+/* ---------- 타이틀 화면 (2026-12): 켤 때마다 맨 처음. 그림이 오기 전엔 코드로 그린 임시 화면 ---------- */
+#title{position:fixed;inset:0;z-index:50;overflow:hidden;background:linear-gradient(#bfe6ff 0%,#dff3ff 55%,#fff3f8 100%);font-size:10px;transition:opacity .35s;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#title.bye{opacity:0;pointer-events:none}#title[hidden]{display:none}
+#title.art{background-size:cover;background-position:center}#title.art .tScene{display:none}
+.tScene,.tScene *,.tChar{position:absolute}.tScene{inset:0}
+.tCloud{background:#fff;border:.4em solid #3b2a22;border-radius:999px;width:16em;height:5.4em}
+.tCloud::before{content:"";position:absolute;left:3em;top:-3.2em;width:7em;height:7em;border-radius:50%;background:#fff;border:.4em solid #3b2a22;border-bottom-color:transparent;border-right-color:transparent;transform:rotate(45deg)}
+.tCloud.c1{left:6%;top:12%}.tCloud.c2{right:7%;top:20%;transform:scale(.75)}.tCloud.c3{left:58%;top:6%;transform:scale(.55)}
+.tSun{right:16%;top:6%;width:9em;height:9em;border-radius:50%;background:#ffe27a;border:.45em solid #3b2a22;box-shadow:0 0 0 1.6em rgba(255,226,122,.35)}
+.tHill{left:-15%;right:-15%;bottom:-30%;height:62%;border-radius:50%;background:#a9dd8f;border:.5em solid #3b2a22}
+.tHill.back{left:30%;right:-30%;bottom:-24%;height:60%;background:#c8ecb0}
+.tB{bottom:22%;height:30%;width:auto}
+.tB.b1{left:1%;height:24%;bottom:25%}.tB.b2{left:17%}.tB.b3{right:15%}.tB.b4{right:0;height:24%;bottom:25%}
+.tFlower{width:2.2em;height:2.2em;border-radius:50%;background:#ff9fc0;border:.35em solid #3b2a22}
+.tFlower.f1{left:40%;bottom:12%}.tFlower.f2{left:60%;bottom:9%;background:#ffe27a}.tFlower.f3{left:8%;bottom:10%;background:#c9a4f0}.tFlower.f4{right:9%;bottom:13%}
+.tChar{bottom:3%;height:48%;width:auto}.tChar.me{left:23%}.tChar.fr{right:23%;transform:scaleX(-1)}
+.tLogo{position:absolute;left:0;right:0;top:6%;text-align:center;white-space:nowrap;font-family:var(--font);line-height:1}
+.tLogo img{height:15em;width:auto;max-width:90%}
+.tLogo span{display:inline-block;font-size:7em;margin:0 -.02em;color:#ffb3cb;
+  text-shadow:.05em 0 0 #3b2a22,-.05em 0 0 #3b2a22,0 .05em 0 #3b2a22,0 -.05em 0 #3b2a22,.035em .035em 0 #3b2a22,-.035em .035em 0 #3b2a22,.035em -.035em 0 #3b2a22,-.035em -.035em 0 #3b2a22,0 .11em 0 #3b2a22}
+.tLogo span:nth-child(2){color:#ffd76a}.tLogo span:nth-child(3){color:#9fe0c8}.tLogo span:nth-child(4){color:#a8d4ff}.tLogo span:nth-child(5){color:#d6b8f7}.tLogo span:nth-child(6){color:#ffc29e}
+.tLogo .two{font-size:5.2em;width:1.25em;height:1.25em;line-height:1.3;border-radius:50%;background:#ff7fa8;color:#fff;border:.09em solid #3b2a22;text-shadow:none;margin-left:.15em;vertical-align:.35em;box-shadow:0 .08em 0 #3b2a22;transform:rotate(12deg)}
+#title.move .tLogo span{animation:tBob 2.4s ease-in-out infinite}
+.tLogo span:nth-child(2){animation-delay:-.3s!important}.tLogo span:nth-child(3){animation-delay:-.6s!important}.tLogo span:nth-child(4){animation-delay:-.9s!important}.tLogo span:nth-child(5){animation-delay:-1.2s!important}.tLogo span:nth-child(6){animation-delay:-1.5s!important}.tLogo span:nth-child(7){animation-delay:-1.8s!important}
+@keyframes tBob{50%{transform:translateY(-.08em)}}
+#tStart{position:absolute;left:50%;bottom:13%;transform:translateX(-50%);font-family:var(--font);font-size:5.2em;color:#fff;background:#ff8a7a;border:.09em solid #3b2a22;border-radius:999px;padding:.12em 1.1em .18em .9em;box-shadow:0 .12em 0 #3b2a22;cursor:pointer;
+  text-shadow:.04em .04em 0 #3b2a22,-.04em .04em 0 #3b2a22,.04em -.04em 0 #3b2a22,-.04em -.04em 0 #3b2a22}
+#tStart::before{content:"";display:inline-block;width:0;height:0;border-style:solid;border-width:.32em 0 .32em .5em;border-color:transparent transparent transparent #fff;margin-right:.3em;vertical-align:.02em;filter:drop-shadow(0 0 .04em #3b2a22) drop-shadow(0 0 .02em #3b2a22)}
+#title.move #tStart{animation:tPulse 1.6s ease-in-out infinite}
+@keyframes tPulse{50%{transform:translateX(-50%) scale(1.06)}}
+#tStart:active{box-shadow:0 .04em 0 #3b2a22;margin-bottom:-.08em}
+.mbtn{position:absolute;width:44px;height:44px;border-radius:50%;border:3px solid var(--ink);background:#fff;padding:0;font-size:22px;line-height:1;cursor:pointer}
+.mbtn.off{opacity:.6}
+#tMusic{right:2%;top:3%;width:6.4em;height:6.4em;font-size:inherit;border-width:.35em}#tMusic span{font-size:3.2em}
+#wMusic{left:64px;bottom:14px;opacity:.85;z-index:1}
+@media (prefers-reduced-motion:reduce){#title.move .tLogo span,#title.move #tStart{animation:none}}
 </style>
 <div class="app">
   <div class="stage"><button class="done" id="done" type="button" aria-label="완성"></button><div class="who" id="who" hidden></div><button class="del" id="del" type="button" aria-label="이 친구 지우기" hidden><svg viewBox="0 0 100 100"><g stroke="#3b2c3f" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M22 30h56M40 30V20h20v10M28 30l5 52h34l5-52"/><path d="M44 44v26M56 44v26"/></g></svg></button><canvas id="view" aria-label="규나"></canvas></div>
@@ -103,8 +139,23 @@ body{background:var(--bg);color:var(--ink);font-family:var(--font);background-im
     <div class="plate" id="plate"><span id="vname"></span><input id="vinput" maxlength="10" aria-label="마을 이름"><button id="vedit" type="button" aria-label="이름 바꾸기"></button></div>
     <div class="room" id="room"></div>
     <button class="rbtn qbtn" id="qBtn" type="button" aria-label="화질"></button>
+    <button class="mbtn" id="wMusic" type="button" aria-label="음악 켜기·끄기"><span>🎵</span></button>
     <div class="room nail" id="nail"></div>
     <div class="room snow" id="snow"><button type="button" id="snowExit" title="작은 지구로" aria-label="작은 지구로">🌍</button></div>
+  </div>
+  <div id="title" class="move">
+    <div class="tScene" aria-hidden="true">
+      <div class="tSun"></div><div class="tCloud c1"></div><div class="tCloud c2"></div><div class="tCloud c3"></div>
+      <div class="tHill back"></div>
+      <img class="tB b1" src="world/school.png" alt=""><img class="tB b4" src="world/cafe.png" alt="">
+      <div class="tHill"></div>
+      <img class="tB b2" src="world/home.png" alt=""><img class="tB b3" src="world/salon.png" alt="">
+      <div class="tFlower f1"></div><div class="tFlower f2"></div><div class="tFlower f3"></div><div class="tFlower f4"></div>
+    </div>
+    <canvas class="tChar me" aria-hidden="true" width="1" height="1"></canvas><canvas class="tChar fr" aria-hidden="true" width="1" height="1"></canvas>
+    <h1 class="tLogo" aria-label="마음대로마을 2"><span>마</span><span>음</span><span>대</span><span>로</span><span>마</span><span>을</span><span class="two">2</span></h1>
+    <button type="button" id="tStart">시작!</button>
+    <button type="button" class="mbtn" id="tMusic" aria-label="음악 켜기·끄기"><span>🎵</span></button>
   </div>
   <div class="nameBox" id="nameBox"><div><input id="nameIn" maxlength="6" placeholder="이름" aria-label="새 친구 이름"><button id="nameOk" type="button" aria-label="이름 정하기"></button></div></div>
 </div>
@@ -608,7 +659,7 @@ $('tone').addEventListener('change',()=>{save();drawPanel();});
 $('done').onclick=()=>{if(WHO==='new'){$('nameBox').classList.add('on');setTimeout(()=>$('nameIn').focus(),50);return;}save();finish();};
 (async()=>{
   await Promise.all(Object.entries(IMG).map(async([k,src])=>{const im=new Image();im.src=src;try{await im.decode();}catch(e){await new Promise(ok=>{if(im.complete)return ok();im.onload=im.onerror=ok;});}if(im.naturalWidth)imgs[k]=im;}));   // 그림 하나가 안 읽혀도 멈추지 않게
-  all(false);drawWho();
+  all(false);drawWho();window.MAKER_READY=1;if(window.titleChars)titleChars();
   const go=()=>window.World?World.open():setTimeout(go,30);   // 지구 화면 코드가 아직 안 읽혔으면 잠깐 기다려요
   if(SAVED)go();
 })();
@@ -947,10 +998,10 @@ window.World = (() => {
     const s = $('snow'); s.classList.add('on');
     if (s.querySelector('iframe')) return;
     const f = document.createElement('iframe'); f.id = 'snowFrame'; f.title = '마음대로눈싸움'; f.src = SNOW_GAME;
-    f.allow = 'autoplay; fullscreen'; s.insertBefore(f, s.firstChild);
+    f.allow = 'autoplay; fullscreen'; s.insertBefore(f, s.firstChild); if (window.BGM) BGM.hold(true);   // 눈싸움은 자기 소리가 있어서 음악은 잠깐 쉬어요
     setTimeout(() => { try { f.focus(); } catch (e) {} }, 300);
   }
-  function closeSnow() { const s = $('snow'), f = s.querySelector('iframe'); if (f) { f.src = 'about:blank'; f.remove(); } s.classList.remove('on'); kick(); }
+  function closeSnow() { const s = $('snow'), f = s.querySelector('iframe'); if (f) { f.src = 'about:blank'; f.remove(); } s.classList.remove('on'); if (window.BGM) BGM.hold(false); kick(); }
   $('snowExit').onclick = closeSnow;
   function enter(p) {
     if (p.id === 'snowyard') { openSnow(); return; }
@@ -1078,6 +1129,106 @@ window.World = (() => {
   addEventListener('resize', () => { if (el.classList.contains('on')) { size(); kick(); } });
   const go = id => { const p = WORLD.places.find(x => x.id === id); if (p) enter(p); };   // 바로 들어가기 (테스트·나중에 바로가기 버튼용)
   return { open, go };
+})();
+</script>
+<script>// ---------- 배경 음악 (2026-12) ----------
+// 휴대폰은 손가락으로 한 번 누르기 전엔 소리를 못 내요 → 타이틀 화면을 처음 누를 때 켜요.
+// 음악 파일이 생기면 FILES에 주소만 넣으면 돼요 (예: 'music/village.mp3'). 비어 있으면 코드로 만든 오르골 음악을 틀어요.
+// 끄기: 🎵 버튼(저장 v3bgm). 건물 안 🔊로 소리를 꺼도(v3_rooms.soundEnabled) 음악이 같이 꺼져요.
+window.BGM = (() => {
+  const FILES = { title: '', village: '' };
+  const VOL = .45;
+  // 오르골 임시 음악: 한 칸 = 8분음표, '-' = 쉼. 마디마다 화음 하나(낮은 소리)
+  const TRACKS = {
+    title: { bpm: 92, chords: ['C3', 'G2', 'A2', 'F2', 'C3', 'F2', 'G2', 'C3'], mel:
+      'E5 - G5 - C6 - G5 - D5 - G5 - B5 - A5 G5 C5 - E5 - A5 - G5 E5 F5 - A5 - C6 - - - ' +
+      'E5 G5 C6 G5 E5 - C5 - F5 A5 C6 A5 F5 - A5 - G5 - B5 - D6 - B5 G5 C6 - G5 - C5 - - -' },
+    village: { bpm: 108, chords: ['F2', 'C3', 'D3', 'Bb2', 'F2', 'Bb2', 'C3', 'F2'], mel:
+      'F5 - A5 C6 - A5 F5 - E5 - G5 C6 - G5 E5 - D5 F5 A5 - F5 - D5 - D5 - F5 - Bb5 - A5 G5 ' +
+      'A5 - C6 - A5 - F5 G5 Bb5 - D6 - Bb5 - F5 - G5 - C6 - E5 - G5 - F5 - C5 - F5 - - -' }
+  };
+  const f = n => { const m = /^([A-G])([b#]?)(\d)$/.exec(n); if (!m) return 0;
+    const s = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0);
+    return 440 * Math.pow(2, (12 * (+m[3] + 1) + s - 69) / 12); };
+  let want = '', cur = '', unlocked = false, held = false, el = null, ctx = null, out = null, timer = 0;
+  const musicOn = () => { try { if (localStorage.getItem('v3bgm') === '0') return false;
+    const r = JSON.parse(localStorage.getItem('v3_rooms') || '{}') || {}; return r.soundEnabled !== false; } catch (e) { return true; } };
+  function ac() { if (ctx) return ctx; const C = window.AudioContext || window.webkitAudioContext; if (!C) return null;
+    try { ctx = new C(); out = ctx.createGain(); out.gain.value = .7; out.connect(ctx.destination); } catch (e) { ctx = null; } return ctx; }
+  function tone(fr, t, d, type, v) { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.frequency.value = fr;
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + .012); g.gain.exponentialRampToValueAtTime(.0001, t + d);
+    o.connect(g); g.connect(out); o.start(t); o.stop(t + d + .03); }
+  function synth(name) {
+    const T = TRACKS[name], a = ac(); if (!T || !a) return;
+    const mel = T.mel.trim().split(/\s+/), step = 60 / T.bpm / 2; let i = 0, t = a.currentTime + .15;
+    timer = setInterval(() => {
+      if (a.state !== 'running') return;
+      if (t < a.currentTime) t = a.currentTime + .05;          // 화면이 멈췄다 돌아오면 박자를 새로 잡아요
+      while (t < a.currentTime + .5) {
+        const n = mel[i % mel.length], bar = Math.floor((i % mel.length) / 8), b = i % 8;
+        if (n !== '-') { tone(f(n), t, step * 2.6, 'triangle', .09); tone(f(n) * 2, t, step * .8, 'sine', .015); }   // 오르골 소리
+        if (b === 0 || b === 4) { const r = f(T.chords[bar]); tone(b ? r * 1.5 : r, t, step * 3, 'sine', .11); }
+        i++; t += step;
+      }
+    }, 120);
+  }
+  function stop() { cur = ''; clearInterval(timer); timer = 0; if (el) { try { el.pause(); } catch (e) {} el.removeAttribute('src'); el = null; } }
+  function play(name) {
+    if (name) want = name;
+    if (!unlocked || held || !musicOn() || document.hidden) { stop(); return; }
+    if (cur === want) return; stop(); cur = want;
+    if (FILES[want]) {
+      const a = new Audio(FILES[want]); a.loop = true; a.volume = VOL; el = a;
+      a.onerror = () => { if (el === a) { el = null; synth(cur); } };   // 파일이 없으면 오르골로
+      const p = a.play(); if (p && p.catch) p.catch(() => {});
+    } else synth(want);
+  }
+  function unlock() {   // 손가락으로 누를 때 불러야 해요 (iOS)
+    unlocked = true; const a = ac(); if (a && a.state === 'suspended' && a.resume) a.resume();
+    if (a) { try { const b = a.createBuffer(1, 1, 22050), s = a.createBufferSource(); s.buffer = b; s.connect(a.destination); s.start(0); } catch (e) {} }
+    play();
+  }
+  const btns = [];
+  function show() { const on = musicOn(); btns.forEach(b => { b.classList.toggle('off', !on); b.firstChild.textContent = on ? '🎵' : '🔇'; }); }
+  function toggle() {
+    const on = !musicOn();
+    try { localStorage.setItem('v3bgm', on ? '1' : '0');
+      if (on) { const r = JSON.parse(localStorage.getItem('v3_rooms') || '{}') || {}; if (r.soundEnabled === false) { r.soundEnabled = true; localStorage.setItem('v3_rooms', JSON.stringify(r));
+        const fr = document.getElementById('roomFrame'); if (fr) fr.contentWindow.postMessage({ v3sound: true }, '*'); } } } catch (e) {}
+    unlock(); show();
+  }
+  function bind(b) { btns.push(b); if (!b.firstChild) b.textContent = '🎵'; b.addEventListener('click', e => { e.stopPropagation(); toggle(); }); show(); }
+  addEventListener('storage', e => { if (e.key === 'v3_rooms' || e.key === 'v3bgm') { show(); play(); } });   // 건물 안 🔊 버튼
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); else play(); });
+  return { play, unlock, bind, hold(h) { held = !!h; play(); } };
+})();
+
+// ---------- 타이틀 화면 ----------
+// 그림이 오면 ART에 주소를 넣어요 (예: bg:'art/title/bg.jpg', logo:'art/title/logo.png'). 비어 있으면 코드로 그린 화면.
+(() => {
+  const ART = { bg: '', logo: '' };
+  const T = document.getElementById('title'); if (!T) return;
+  if (ART.bg) { const i = new Image(); i.onload = () => { T.style.backgroundImage = 'url(' + ART.bg + ')'; T.classList.add('art'); }; i.src = ART.bg; }
+  if (ART.logo) { const i = new Image(); i.alt = '마음대로마을2'; i.onload = () => { const h = T.querySelector('.tLogo'); h.innerHTML = ''; h.appendChild(i); }; i.src = ART.logo; }
+  if (window.V3Q && V3Q.level === 'low') T.classList.remove('move');   // 느린 기기: 글자 통통 움직임 끄기
+  const fit = () => { const w = T.offsetWidth, h = T.offsetHeight; T.style.fontSize = Math.min(w / 100, h / 56.25) + 'px'; };
+  fit(); addEventListener('resize', fit);
+  BGM.bind(document.getElementById('tMusic')); BGM.bind(document.getElementById('wMusic'));
+  BGM.play('title');
+  T.addEventListener('pointerdown', () => BGM.unlock());           // 아무 데나 처음 눌러도 음악 시작
+  T.addEventListener('touchend', () => BGM.unlock());              // 예전 iOS(pointer 없음)
+  document.getElementById('tStart').onclick = () => {
+    BGM.unlock(); BGM.play('village'); T.classList.add('bye');
+    setTimeout(() => { T.hidden = true; T.querySelectorAll('canvas').forEach(c => { c.width = c.height = 1; }); }, 380);
+  };
+  // 내 캐릭터(+친구 하나)를 타이틀에 세워요: 꾸미기 그림이 다 읽힌 뒤에 그려요
+  window.titleChars = () => { if (T.hidden) return; try {
+    const size = (window.V3Q || {}).snap || 520;
+    draw(T.querySelector('.tChar.me'), S, crop('full', S), size);
+    const id = Object.keys(window.FRIENDS || {})[0];
+    if (id && typeof cfgOf === 'function') { const c = cfgOf(id); draw(T.querySelector('.tChar.fr'), c, crop('full', c), size); }
+  } catch (e) {} };
+  if (window.MAKER_READY) titleChars();
 })();
 </script>
 </html>
