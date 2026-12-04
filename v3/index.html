@@ -1,6 +1,11 @@
 <!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>마음대로월드2</title>
-<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#bfe6ff"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="마음대로마을2"><link rel="apple-touch-icon" href="art/icon-192.png">
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#bfe6ff"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="마음대로마을2"><link rel="apple-touch-icon" href="art/icon-192.png">
 <meta name="claude:viewport-fit-sides" content="cover">
+<script>// 카카오톡 안에서 열면 타이틀 없이 바로 기본 브라우저(안드로이드 크롬 · 아이폰 사파리)로 넘겨요 → 타이틀은 한 번만
+(function(){try{if(!/KAKAOTALK/i.test(navigator.userAgent)||/[?&]stay=1/.test(location.search))return;
+document.documentElement.classList.add('kk');
+location.href='kakaotalk://web/openExternal?url='+encodeURIComponent(location.href);}catch(e){}})();</script>
+
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
 <style>
@@ -158,6 +163,13 @@ body{background:var(--bg);color:var(--ink);font-family:var(--font);background-im
 .byeBox p{margin:0 0 14px}
 .byeBox button{font:inherit;font-size:22px;border:3px solid var(--ink);border-radius:999px;padding:8px 20px;margin:4px;cursor:pointer;background:#ff8a7a;color:#fff}
 .byeBox button.no{background:#fff;color:var(--ink)}
+html.kk #title{visibility:hidden}
+.kkBox{visibility:visible;display:none;position:fixed;inset:0;z-index:70;place-items:center;background:linear-gradient(#bfe6ff,#fff3f8);font-family:var(--font);color:var(--ink);text-align:center}
+html.kk .kkBox{display:grid}
+.kkBox p{font-size:24px;margin:0 0 16px}.kkBox button{font:inherit;font-size:20px;border:3px solid var(--ink);border-radius:999px;padding:8px 20px;margin:4px;cursor:pointer;background:#fee500;color:#3b2a22}
+.kkBox button.no{background:#fff}
+.byeBox ol{text-align:left;margin:0 0 12px;padding-left:1.3em;font-size:19px;line-height:1.5}
+.byeBox .ico{display:inline-block;border:2px solid var(--ink);border-radius:6px;padding:0 5px;font-size:16px;vertical-align:1px}
 @media (prefers-reduced-motion:reduce){#title.move .tLogo span,#title.move #tStart{animation:none}}
 </style>
 <div class="app">
@@ -192,7 +204,9 @@ body{background:var(--bg);color:var(--ink);font-family:var(--font);background-im
     <button type="button" id="tStart">시작!</button>
     <button type="button" class="mbtn" id="tMusic" aria-label="음악 켜기·끄기"><span>🎵</span></button>
     <button type="button" class="mbtn" id="tExit" aria-label="게임 끄기"><span>🚪</span></button>
-    <button type="button" id="tOut" hidden>크롬에서 크게 열기</button>
+    <button type="button" id="tOut" hidden>크게 열기</button>
+    <div class="kkBox" id="kkBox"><div><p id="kkMsg">크롬에서 크게 여는 중이에요…</p><button type="button" id="kkAgain">다시 열기</button><button type="button" class="no" id="kkStay">여기서 그냥 놀기</button></div></div>
+    <div class="byeBox" id="homeBox"><div><p id="homeTtl">📲 홈 화면에 놓고 크게 하기</p><ol id="homeSteps"></ol><button type="button" class="no" id="homeOk">알겠어요</button></div></div>
     <div class="byeBox" id="byeBox"><div><p id="byeMsg">게임을 끌까요?</p><button type="button" id="byeYes">끄기</button><button type="button" class="no" id="byeNo">더 놀래요</button></div></div>
   </div>
   <div class="nameBox" id="nameBox"><div><input id="nameIn" maxlength="6" placeholder="이름" aria-label="새 친구 이름"><button id="nameOk" type="button" aria-label="이름 정하기"></button></div></div>
@@ -1084,7 +1098,7 @@ window.World = (() => {
     c.getContext('2d').drawImage(src, 0, 0, src.width, h, (c.width - src.width) / 2, c.height - h, src.width, h); return c.toDataURL('image/png'); }
   let frame = null, want = null;
   // 건물 안·네일 파일 주소에 버전을 붙여요: 휴대폰 브라우저가 예전 rooms.html을 기억하고 있어도 새 파일을 받아요 (새 건물이 빈 하늘색 화면으로 보이던 문제)
-  const V3_BUILD = '20261204z8';
+  const V3_BUILD = '20261204z9';
   let lastOpen = null;
   const send = () => { if (want && frame && frame._ok) { if (want.v3open) lastOpen = want; frame.contentWindow.postMessage(want, '*'); want = null; } };
   // ---------- 눈놀이 광장 = 마음대로눈싸움 (따로 있는 게임을 그대로 빌려 보여 줘요. 눈싸움 파일은 고치지 않아요) ----------
@@ -1340,6 +1354,11 @@ window.BGM = (() => {
 window.V3Screen = (() => {
   const ua = navigator.userAgent || '', D = document, E = D.documentElement;
   const kakao = /KAKAOTALK/i.test(ua);
+  const ios = /iP(hone|ad|od)/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  const touch = navigator.maxTouchPoints > 0 || 'ontouchstart' in window;
+  // 안드로이드 크롬: '앱 설치' 창을 우리 버튼으로 띄울 수 있게 잡아 둬요
+  let installEv = null; addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEv = e; });
+  function install() { if (!installEv) return false; const e = installEv; installEv = null; try { e.prompt(); } catch (x) { return false; } return true; }
   const standalone = () => matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || navigator.standalone === true;
   const fsEl = () => D.fullscreenElement || D.webkitFullscreenElement || null;
   const canFull = !!(E.requestFullscreen || E.webkitRequestFullscreen);
@@ -1374,7 +1393,7 @@ window.V3Screen = (() => {
   D.addEventListener('touchmove', e => { if (e.touches.length > 1 || !canScroll(e.target)) { if (e.cancelable) e.preventDefault(); } }, { passive: false });
   D.addEventListener('gesturestart', e => e.preventDefault());   // iOS 두 손가락 확대 막기
   D.addEventListener('dblclick', e => e.preventDefault());
-  return { full, exit, quit, openOutside, kakao, canFull, isFull: () => !!fsEl() };
+  return { full, exit, quit, openOutside, install, kakao, ios, touch, standalone, canFull, isFull: () => !!fsEl() };
 })();
 
 // ---------- 타이틀 화면 ----------
@@ -1434,9 +1453,26 @@ window.V3Screen = (() => {
   document.getElementById('byeNo').onclick = e => { e.stopPropagation(); bye.classList.remove('on'); };
   document.getElementById('byeYes').onclick = e => { e.stopPropagation(); bye.classList.remove('on'); V3Screen.quit(); };
   bye.addEventListener('pointerdown', e => e.stopPropagation());
-  // 카카오톡 안에서 열었으면: 크롬(기본 브라우저)으로 옮겨 여는 버튼 — 거기선 전체 화면·홈 화면 추가가 잘 돼요
-  const out = document.getElementById('tOut');
-  if (V3Screen.kakao) { out.hidden = false; out.onclick = e => { e.stopPropagation(); V3Screen.openOutside(); }; }
+  // 크게 하기 버튼 (2026-12)
+  // · 카카오톡 안: 기본 브라우저(안드로이드 크롬 / 아이폰 사파리)로 옮겨 열기
+  // · 그 밖의 폰 브라우저: 홈 화면에 추가하는 법 안내 (아이폰은 전체 화면이 안 돼서 이게 유일한 방법). 홈 화면 아이콘으로 열면 안 보여요
+  const out = document.getElementById('tOut'), home = document.getElementById('homeBox'), S = V3Screen;
+  const STEPS = S.ios
+    ? ['아래(또는 위)에 있는 공유 버튼 <span class="ico">⬆︎</span> 을 눌러요', '목록을 내려서 <b>홈 화면에 추가</b>를 눌러요', '오른쪽 위 <b>추가</b>를 눌러요', '홈 화면에 생긴 <b>마음대로마을2</b> 아이콘으로 열면 주소창 없이 크게 나와요']
+    : ['오른쪽 위 <span class="ico">⋮</span> 메뉴를 눌러요', '<b>홈 화면에 추가</b>(또는 <b>앱 설치</b>)를 눌러요', '홈 화면에 생긴 <b>마음대로마을2</b> 아이콘으로 열면 주소창 없이 크게 나와요'];
+  document.getElementById('homeSteps').innerHTML = STEPS.map(t => '<li>' + t + '</li>').join('');
+  document.getElementById('homeOk').onclick = e => { e.stopPropagation(); home.classList.remove('on'); };
+  home.addEventListener('pointerdown', e => e.stopPropagation());
+  if (S.ios) document.getElementById('kkMsg').textContent = '사파리에서 크게 여는 중이에요…';
+  document.getElementById('kkAgain').onclick = e => { e.stopPropagation(); S.openOutside(); };
+  document.getElementById('kkStay').onclick = e => { e.stopPropagation(); document.documentElement.classList.remove('kk'); };
+  if (S.kakao) {
+    out.textContent = S.ios ? '사파리에서 크게 열기' : '크롬에서 크게 열기'; out.hidden = false;
+    out.onclick = e => { e.stopPropagation(); S.openOutside(); };
+  } else if (S.touch && !S.standalone()) {
+    out.textContent = '📲 홈 화면에 놓기'; out.hidden = false;
+    out.onclick = e => { e.stopPropagation(); if (!S.install()) home.classList.add('on'); };
+  }
 })();
 </script>
 </html>
