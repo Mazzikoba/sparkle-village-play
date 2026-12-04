@@ -231,6 +231,8 @@ body.dv-full #app{max-width:none!important;max-height:none!important;width:100%!
 .dv-trash.show{opacity:1;transform:scale(1)}
 .dv-trash.drop{transform:scale(1.22);border-style:solid;box-shadow:0 0 0 8px rgba(140,151,166,.45),0 4px 12px rgba(0,0,0,.25)}
 .dv-trash.drop b{animation:dvBagJig .5s ease infinite}
+.dv-rowarr{position:absolute;bottom:30px;width:34px;height:34px;border-radius:50%;border:2.5px solid #fff;background:#FFB347;color:#fff;font-size:.85rem;box-shadow:0 2px 6px rgba(0,0,0,.2);z-index:2;display:none;cursor:pointer;padding:0}
+.dv-rowarr.l{left:6px}.dv-rowarr.r{right:6px}.dv-tray.arr .dv-rowarr{display:block}.dv-tray.arr .dv-row{padding-left:46px;padding-right:46px}
 .dv-chip.grab{transform:scale(1.12) translateY(-4px);box-shadow:0 6px 14px rgba(0,0,0,.2);transition:transform .12s}
 .dv-trayhead .dv-bagclear{display:none;margin-left:auto;margin-right:10px;font-size:.78rem;color:#fff;background:#A99A8F;border-radius:12px;padding:3px 10px}
 .dv-trayhead .dv-bagclear.on{display:block}.dv-trayhead .dv-bagclear.sure{background:#FF6B6B}
@@ -1737,9 +1739,9 @@ ${[['#FFB3D1', '#FFD6E7', 36], ['#4B3D9C', '#6B5BC4', 70], ['#9EE6C4', '#C9F2DE'
     const addChip = (html, label, data, cls = '') => {
       const c = document.createElement('div'); c.className = 'dv-chip ' + cls; c.innerHTML = html + `<span>${label}</span>`;
       c.addEventListener('pointerdown', e => { if (e.button > 0) return; pend = { ...data, sx: P(e).x, sy: P(e).y, pid: e.pointerId, mouse: e.pointerType === 'mouse', chip: c };
-        if (data.kind === 'bag') {   // 가방 물건은 누르자마자 🗑️가 떠요. 잠깐(0.18초) 누르고 있으면 쏙 집혀서 옆(🗑️ 쪽)으로 끌어도 스크롤 대신 끌려요
-          trashEl.classList.add('show'); const me = pend;
-          setTimeout(() => { if (pend === me && !drag) { me.grab = true; ks = null; c.classList.add('grab'); G_.sfx('pickup'); } }, 180);
+        if (data.kind === 'bag') {   // 가방 물건은 누르자마자 🗑️가 뜨고 바로 집혀요 → 어느 쪽으로 끌어도 물건이 끌려요(스크롤 안 함).
+          // (PR 55는 0.18초 기다렸다 집어서, 바로 🗑️ 쪽으로 끌면 목록이 밀렸어요.) 가방 목록 넘기기는 ◀ ▶ 버튼으로.
+          trashEl.classList.add('show'); pend.grab = true; ks = null; c.classList.add('grab');
         } });
       c.addEventListener('dragstart', e => e.preventDefault());
       rowEl.appendChild(c); return c;
@@ -1755,6 +1757,7 @@ ${[['#FFB3D1', '#FFD6E7', 36], ['#4B3D9C', '#6B5BC4', 70], ['#9EE6C4', '#C9F2DE'
       addChip(pic(T[t].svg({ lit: true })), T[t].name, { kind: 'thing', t });
     });
     trayEl.querySelector('.dv-bagclear').classList.toggle('on', tab === 'bag' && S.bag.length > 0);
+    trayEl.classList.remove('arr'); if (tab === 'bag') requestAnimationFrame(() => trayEl.classList.toggle('arr', tab === 'bag' && rowEl.scrollWidth > rowEl.clientWidth + 4));
     if (tab === 'bag') {
       if (!S.bag.length) rowEl.innerHTML = '<div class="dv-empty">물건을 🎒 가방 버튼으로 끌어 놓으면 여기 들어가요. 다른 건물에서 꺼낼 수 있어요!</div>';
       S.bag.forEach((b, i) => addChip(pic(T[b.t].svg({ lit: true, ...b })), T[b.t].name, { kind: 'bag', i, t: b.t, ex: b.pic ? { pic: b.pic, pv: b.pv } : {} }));
@@ -5121,7 +5124,7 @@ ${[[19, 20, -6], [30, 14, -2], [41, 16, 3], [52, 24, 12]].map(([x, y, a], i) => 
   <div class="dv-bagzone"><b>🎒</b></div>
   <div class="dv-trash"><b>🗑️</b></div>
   <button class="dv-fab" data-t="friends" style="right:10px;background:#FF8FB1">👧 친구들</button>
-  <div class="dv-tray"><div class="dv-trayhead"><span class="dv-ttl"></span><button class="dv-bagclear">🧹 다 비우기</button><button class="dv-close">✕</button></div><div class="dv-row"></div></div>
+  <div class="dv-tray"><div class="dv-trayhead"><span class="dv-ttl"></span><button class="dv-bagclear">🧹 다 비우기</button><button class="dv-close">✕</button></div><div class="dv-row"></div><button class="dv-rowarr l" aria-label="앞으로">◀</button><button class="dv-rowarr r" aria-label="뒤로">▶</button></div>
 </div>
 <div class="dv-bus"><div class="road"></div><div class="bus"><svg viewBox="0 0 220 120"><rect x="8" y="14" width="204" height="84" rx="22" fill="#FFD36E" stroke="#3B2A22" stroke-width="5"/><rect x="8" y="70" width="204" height="12" fill="#FF8FB1"/>${[30, 76, 122].map(x => `<rect x="${x}" y="28" width="36" height="30" rx="8" fill="#BFE8FF" stroke="#3B2A22" stroke-width="3"/>`).join('')}<rect x="168" y="28" width="30" height="54" rx="6" fill="#BFE8FF" stroke="#3B2A22" stroke-width="3"/><circle cx="56" cy="100" r="16" fill="#3B2A22"/><circle cx="168" cy="100" r="16" fill="#3B2A22"/><circle cx="56" cy="100" r="6" fill="#fff"/><circle cx="168" cy="100" r="6" fill="#fff"/>${heart(48, 44, 7, '#FF8FB1')}</svg></div><div class="lbl"></div></div>
 <div class="dv-maker"><div class="mk-top"><b>👗 친구 꾸미기</b><button class="mk-x">✕</button></div><div class="mk-who"></div><div class="mk-body"><div class="mk-prev"><div class="mk-pic"></div><input class="mk-name" maxlength="6" placeholder="이름"></div><div class="mk-opts"><div class="mk-tabs"></div><div class="mk-grid"></div></div></div><div class="mk-bot"><button class="mk-reset">↩️ 처음 모습</button><button class="mk-del">🗑️ 지우기</button><button class="mk-ok">✨ 완성!</button></div></div>
@@ -5144,6 +5147,7 @@ ${[[19, 20, -6], [30, 14, -2], [41, 16, 3], [52, 24, 12]].map(([x, y, a], i) => 
       snd.onclick = () => { G_.data('soundEnabled', G_.data('soundEnabled') === false); if (G_.mute) G_.mute(G_.data('soundEnabled') === false); sndShow(); G_.sfx('pickup'); };
       el.querySelectorAll('.dv-fab').forEach(b => b.onclick = () => { const t = b.dataset.t; G_.sfx('pickup'); setTray(!(trayOpen && tab === t), t); });
       q('.dv-close').onclick = () => setTray(false);
+      el.querySelectorAll('.dv-rowarr').forEach(b => b.onclick = () => { rowEl.scrollBy({ left: (b.classList.contains('l') ? -1 : 1) * rowEl.clientWidth * .7, behavior: 'smooth' }); G_.sfx('tick'); });
       { const bc = q('.dv-bagclear'); let t0 = 0;   // 2026-12: 가방 다 비우기 — 두 번 눌러야 지워져요
         bc.onclick = () => {
           if (Date.now() - t0 > 2500) { t0 = Date.now(); bc.textContent = '정말? 한 번 더!'; bc.classList.add('sure'); G_.sfx('tick'); setTimeout(() => { bc.textContent = '🧹 다 비우기'; bc.classList.remove('sure'); }, 2500); return; }
