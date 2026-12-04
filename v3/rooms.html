@@ -4696,6 +4696,38 @@ ${[[19, 20, -6], [30, 14, -2], [41, 16, 3], [52, 24, 12]].map(([x, y, a], i) => 
   }
   const b5dLoad = load;
   load = () => { b5dLoad(); if (!S.b5d) { S.b5d = 1; b5Decor(); persist(); } };
+  // ---------- 2026-12 뷰티살롱 그림 PNG (Nojam 그림, art/salon/) ----------
+  // 벽은 그림 한 장을 가로로 이어 붙이고, 가구는 같은 이름의 코드 그림을 PNG로 바꿔 끼워요. 자리(seats)는 그림 비율에 맞게 자동으로 늘어나요.
+  const SALON_ART = { sChair: ['hairChair2', 347, 480], sMirror: ['hairMirror', 400, 480], sVanity: ['makeupTable', 440, 480], sNailDesk: ['nailTable', 480, 323],
+    sPolishWall: ['polishWall', 480, 341], sCounter: ['salonDesk', 480, 398], sStool: ['nailChair', 344, 480],
+    sRoundMirror: ['roundMirror', 480, 480], sColorBoard: ['colorBoard', 356, 480], sGlassRoom: ['glassRoom', 480, 445] };
+  Object.assign(T, {
+    sRoundMirror: { name: '동그란 조명 거울', w: 110, h: 110, layer: 'wall',
+      svg: () => sv(110, 110, `<circle cx="55" cy="55" r="50" fill="#FFF3E6" ${B5O}/><circle cx="55" cy="55" r="38" fill="#BFE6F5" ${B5T}/>`),
+      tap: o => { anim(o, 'dv-wiggle'); G_.sfx('magic'); fx(o, '✨'); } },
+    sColorBoard: { name: '컬러 샘플 보드', w: 64, h: 86,
+      svg: () => sv(64, 86, `<rect x="4" y="4" width="56" height="74" rx="24" fill="#FFE3EE" ${B5O}/>`),
+      tap: o => { anim(o, 'dv-wiggle'); G_.sfx('tick'); fx(o, rnd(['💗', '💜', '💙', '💚', '💛'])); G_.toast(rnd(['💅 오늘은 무슨 색이 좋을까요?', '🌈 파스텔 무지개 색이 다 있어요!', '✨ 네일 테이블에서 이 색들로 칠해 봐요'])); } },
+    sGlassRoom: { name: '유리 상담실', w: 200, h: 186, seats: [{ dx: -56, dy: -46, pose: 'sit' }, { dx: 56, dy: -46, pose: 'sit' }],
+      svg: () => sv(200, 186, `<rect x="4" y="4" width="192" height="178" rx="30" fill="#E6F6FC" ${B5O}/>`),
+      tap: o => { anim(o, 'dv-wiggle'); G_.sfx('ding'); G_.toast(rnd(['☕ 상담실이에요. 어떤 변신을 할지 같이 골라 봐요!', '💬 친구 두 명을 앉혀 이야기를 나눠 봐요', '📖 오늘의 추천 스타일을 골라 볼까요?'])); } },
+  });
+  Object.entries(SALON_ART).forEach(([k, [f, iw, ih]]) => {
+    const d = T[k]; if (!d) return; ART['thing/' + k] = 'art/salon/' + f + '.png'; ART_SIZE['thing/' + k] = [iw, ih];
+    if (d.layer === 'wall') d.h = Math.round(d.w * ih / iw);   // 벽 물건은 높이를 직접 맞춰요
+    delete d.key; useThingArt(T, [k]);
+  });
+  T.sChair.w = 96; T.sVanity.w = 150; T.sMirror.w = 120; T.sPolishWall.w = 190; T.sPolishWall.h = Math.round(190 * 341 / 480); T.sStool.w = 64;
+  [['sChair', 347, 480], ['sVanity', 440, 480], ['sMirror', 400, 480], ['sStool', 344, 480]].forEach(([k, iw, ih]) => { const d = T[k], h = Math.round(d.w * ih / iw), r = h / d.h; ['seats', 'tops'].forEach(fl => { if (d[fl]) d[fl] = d[fl].map(p => ({ ...p, dy: Math.round(p.dy * r) })); }); d.h = h; });
+  const SALON_WALL = `url(art/salon/wall.jpg) left bottom/auto 100% repeat-x,#FBF6F1`, SALON_FLOOR = `linear-gradient(#E9D0BB 2px,transparent 2px) 0 0/84px 42px,linear-gradient(90deg,#E9D0BB 2px,transparent 2px) 0 0/84px 42px,#F8E8DA`;
+  ROOMS.salon.segs = ROOMS.salon.segs.map(sg => ({ ...sg, wall: SALON_WALL, ground: SALON_FLOOR }));
+  BMAP.salon.shop.push('sRoundMirror', 'sColorBoard', 'sGlassRoom');
+  function b5Art() {   // 새 그림 물건 (처음 만든 방에도, 예전 방에도 한 번만)
+    const add = (t, xu, y, extra = {}) => { (S.rooms.salon = S.rooms.salon || []).push({ id: 'o' + (++S.n), t, x: xu / ROOMS.salon.w0, y, ...extra }); };
+    add('sRoundMirror', 1990, .2); add('sColorBoard', 2105, .62); add('sGlassRoom', 1330, .56);
+  }
+  const b5aLoad = load;
+  load = () => { b5aLoad(); if (!S.b5a) { S.b5a = 1; b5Art(); persist(); } };
   // ---------- 연결 ----------
   return {
     mount(el) {

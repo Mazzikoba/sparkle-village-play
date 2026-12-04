@@ -611,7 +611,7 @@ $('done').onclick=()=>{if(WHO==='new'){$('nameBox').classList.add('on');setTimeo
   if(SAVED)go();
 })();
 </script>
-<script>window.WORLD_ART={"beach": "world/beach.png", "blocks": "world/blocks.png", "cafe": "world/cafe.png", "camping": "world/camping.png", "carom": "world/carom.png", "deco_base1_1": "world/deco_base1_1.png", "deco_base1_2": "world/deco_base1_2.png", "deco_base1_3": "world/deco_base1_3.png", "deco_base1_4": "world/deco_base1_4.png", "deco_base2_1": "world/deco_base2_1.png", "deco_base2_2": "world/deco_base2_2.png", "deco_base2_3": "world/deco_base2_3.png", "deco_base2_4": "world/deco_base2_4.png", "deco_base3_1": "world/deco_base3_1.png", "deco_base3_2": "world/deco_base3_2.png", "deco_base3_3": "world/deco_base3_3.png", "deco_base3_4": "world/deco_base3_4.png", "farm": "world/farm.png", "fishing": "world/fishing.png", "golf": "world/golf.png", "home": "world/home.png", "kidscafe": "world/kidscafe.png", "playground": "world/playground.png", "school": "world/school.png", "sky": "world/sky.png"};</script>
+<script>window.WORLD_ART={"beach": "world/beach.png", "blocks": "world/blocks.png", "cafe": "world/cafe.png", "camping": "world/camping.png", "carom": "world/carom.png", "deco_base1_1": "world/deco_base1_1.png", "deco_base1_2": "world/deco_base1_2.png", "deco_base1_3": "world/deco_base1_3.png", "deco_base1_4": "world/deco_base1_4.png", "deco_base2_1": "world/deco_base2_1.png", "deco_base2_2": "world/deco_base2_2.png", "deco_base2_3": "world/deco_base2_3.png", "deco_base2_4": "world/deco_base2_4.png", "deco_base3_1": "world/deco_base3_1.png", "deco_base3_2": "world/deco_base3_2.png", "deco_base3_3": "world/deco_base3_3.png", "deco_base3_4": "world/deco_base3_4.png", "farm": "world/farm.png", "fishing": "world/fishing.png", "golf": "world/golf.png", "home": "world/home.png", "kidscafe": "world/kidscafe.png", "playground": "world/playground.png", "school": "world/school.png", "sky": "world/sky.png", "salon": "world/salon.png"};</script>
 <script>// 버전3 작은 지구: 마을·건물·리액션 목록. 맵을 바꾸고 싶으면 이 파일만 고치면 된다.
 // 마을 4개 = 90도 간격. at = 지구 위 각도(도). 0 = 처음 화면 가운데, 오른쪽(시계 방향)으로 커진다. 360도 돌면 제자리.
 // 건물 그림: art/world/<id>.png 가 있으면 PNG, 없으면 world.js의 임시 SVG(shape)로 그린다.
@@ -935,7 +935,7 @@ window.World = (() => {
     c.getContext('2d').drawImage(src, 0, 0, src.width, h, (c.width - src.width) / 2, c.height - h, src.width, h); return c.toDataURL('image/png'); }
   let frame = null, want = null;
   // 건물 안·네일 파일 주소에 버전을 붙여요: 휴대폰 브라우저가 예전 rooms.html을 기억하고 있어도 새 파일을 받아요 (새 건물이 빈 하늘색 화면으로 보이던 문제)
-  const V3_BUILD = '20261204c';
+  const V3_BUILD = '20261204d';
   let lastOpen = null;
   const send = () => { if (want && frame && frame._ok) { if (want.v3open) lastOpen = want; frame.contentWindow.postMessage(want, '*'); want = null; } };
   // ---------- 눈놀이 광장 = 마음대로눈싸움 (따로 있는 게임을 그대로 빌려 보여 줘요. 눈싸움 파일은 고치지 않아요) ----------
