@@ -38,6 +38,11 @@ let save = {};
 try { save = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) {}
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} };
 const vibrate = p => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
+// 소리 판(AudioContext)은 바깥 마을 화면 것을 같이 써요 (2026-12):
+// 폰은 건물 안(iframe)에서 새로 만든 소리 판을 잠가 둬서 캐롤·썰매 노래·왈츠·효과음이 안 들렸어요.
+// 바깥 소리 판은 타이틀을 누를 때 이미 켜져 있어요(마을 음악이 나오는 그 판). 따로 열었을 때만 새로 만들어요.
+const v3AC = () => { try { if (parent !== window && parent.BGM && parent.BGM.ctx) { const c = parent.BGM.ctx(); if (c) return c; } } catch (e) {}
+  const C = window.AudioContext || window.webkitAudioContext; return C ? new C() : null; };
 const SFX = (() => {
   let ctx = null, muted = save.soundEnabled === false;
   const seq = (fs, d, t, v, step) => fs.map((f, i) => [f, d, t, v, i * step]);
@@ -60,7 +65,7 @@ const SFX = (() => {
     mute(m) { muted = m; },
     play(name) {
       if (muted) return;
-      if (!ctx) { const C = window.AudioContext || window.webkitAudioContext; if (C) ctx = new C(); }
+      if (!ctx) ctx = v3AC();
       if (!ctx) return;
       if (ctx.state === 'suspended') ctx.resume().catch(() => {});
       const notes = name === 'note' ? [[[523, 587, 659, 784, 880][Math.floor(Math.random() * 5)], .18, 'triangle', .14]] : S[name];
@@ -2034,7 +2039,7 @@ ${props}
   // 미니게임 전용 소리 (퍼즐 화면의 🔊 켜기/끄기를 따라요)
   let actx = null;
   const soundOn = () => { try { return !G_.data || G_.data('soundEnabled') !== false; } catch (e) { return true; } };
-  function audio() { if (!soundOn()) return null; if (!actx) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return null; actx = new A(); } if (actx.state === 'suspended') actx.resume().catch(() => {}); return actx; }
+  function audio() { if (!soundOn()) return null; if (!actx) { actx = v3AC(); if (!actx) return null; } if (actx.state === 'suspended') actx.resume().catch(() => {}); return actx; }
   function tone(notes) {
     const c = audio(); if (!c) return;
     notes.forEach(([f, d, t, v, dl = 0]) => { const now = c.currentTime + dl, o = c.createOscillator(), g = c.createGain(); o.type = t; o.frequency.value = f; g.gain.setValueAtTime(.001, now); g.gain.exponentialRampToValueAtTime(v, now + .015); g.gain.exponentialRampToValueAtTime(.001, now + d); o.connect(g); g.connect(c.destination); o.start(now); o.stop(now + d + .02); });
@@ -4330,6 +4335,7 @@ ${[0, 1, 2, 3, 4, 5].map(i => `<path d="M${6 + i * 23} 22q11.5 12 23 0" fill="${
     if (!now) return; const s = now.s;
     if (document.hidden || window.v3Away || (CAROLS.includes(s) && !carolHere()) || (s === JINGLE && cur !== 'xmascafe') || (WALTZ.includes(s) && cur !== 'rink')) songStop(); }, 500);
   addEventListener('v3close', () => { sledding = false; songStop(); });
+  addEventListener('pagehide', () => { sledding = false; songStop(); });   // 바깥 소리 판을 같이 쓰니까, 이 화면이 새로 열리면 남은 노래를 꺼요
   addEventListener('message', e => { if ((e.data || {}).v3hush) { window.v3Away = true; sledding = false; songStop(); } });   // 바깥에서 「조용히」   // 건물 나가면 음악 끄기
   document.addEventListener('visibilitychange', () => { if (document.hidden) carolStop(); else if (carolHere()) carolStart(); });
   addEventListener('pointerdown', () => { if (!sledding && carolHere()) { audio(); carolStart(); } }, true);   // 소리는 처음 누를 때부터 켜질 수 있어요
