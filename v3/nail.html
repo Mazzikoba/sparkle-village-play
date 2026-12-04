@@ -339,7 +339,9 @@ var unlocked = function (need) { return DB.served >= (need || 0); };
 // ================= 소리 (작은 신시사이저 · 파일 0개) =================
 var AC = null, mute = false;
 try { mute = localStorage.getItem('v3nailMute') === '1'; } catch (e) {}
-function ac() { if (AC) return AC; var C = window.AudioContext || window.webkitAudioContext; if (!C) return null; try { AC = new C(); } catch (e) { AC = null; } return AC; }
+// 바깥 마을 화면의 소리 판을 같이 써요: 폰은 iframe 안에서 새로 만든 소리 판을 잠가 둬요 (2026-12)
+function ac() { if (AC) return AC; try { if (parent !== window && parent.BGM && parent.BGM.ctx) { AC = parent.BGM.ctx(); if (AC) return AC; } } catch (e) {}
+  var C = window.AudioContext || window.webkitAudioContext; if (!C) return null; try { AC = new C(); } catch (e) { AC = null; } return AC; }
 var armed = false; addEventListener('pointerdown', function () { armed = true; }, true);
 function tone(f, d, type, vol, f2, delay) {
   if (mute || !armed) return; var a = ac(); if (!a) return; if (a.state === 'suspended' && a.resume) a.resume();
