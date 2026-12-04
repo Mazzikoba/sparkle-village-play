@@ -118,7 +118,6 @@ button:active{transform:scale(.94)}
 #doneHand{width:min(240px,56vw,38vh);aspect-ratio:1;display:block;margin:0 auto;background:radial-gradient(ellipse at 50% 70%,#fff 0 40%,transparent 41%),repeating-linear-gradient(45deg,#D3F0E6 0 12px,#C4EADD 12px 24px);border:2px solid #E8DCD0;transition:opacity 1.2s ease,filter 1.2s ease}
 #doneHand.dev{opacity:.12;filter:saturate(0) brightness(1.6)}
 .pola{position:relative;background:#fff;padding:10px 10px 6px;border:2.5px solid var(--ink);border-radius:6px;box-shadow:0 5px 0 rgba(59,42,34,.25);transform:rotate(-3deg);animation:polaIn .6s cubic-bezier(.3,1.5,.6,1)}
-.pola:before{content:'';position:absolute;top:-12px;left:50%;width:70px;height:22px;margin-left:-35px;background:rgba(255,200,220,.75);border:1.5px dashed rgba(59,42,34,.35);transform:rotate(4deg)}
 @keyframes polaIn{from{transform:translateY(40px) rotate(8deg);opacity:0}}
 @media (orientation:landscape){#doneHand{width:min(200px,30vh)}#stars{font-size:36px;height:44px}.card h2{font-size:21px;margin-bottom:2px}}
 #polaCap{font-size:15px;padding:6px 0 2px;text-align:center}
@@ -136,9 +135,9 @@ button:active{transform:scale(.94)}
 #gal .card{max-width:860px;height:100%;display:flex;flex-direction:column}
 #galGrid{flex:1;overflow:auto;display:grid;align-content:start;align-items:start;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;padding:4px;-webkit-overflow-scrolling:touch}
 .gw{border:2.5px solid var(--ink);border-radius:16px;background:#FFF8E6;padding:6px;box-shadow:0 3px 0 var(--ink);display:flex;flex-direction:column;align-items:center;font-size:13px}
-.gw canvas{width:100%;aspect-ratio:1;display:block}
+.gw canvas,#gbCv{width:100%;aspect-ratio:1;display:block;margin:0 auto;background:radial-gradient(ellipse at 50% 70%,#fff 0 40%,transparent 41%),repeating-linear-gradient(45deg,#D3F0E6 0 12px,#C4EADD 12px 24px);border:2px solid #E8DCD0;border-radius:4px}#gbCv{width:min(360px,80vw,60vh)}
 .gw .s{color:#E9A400}
-#galEmpty{padding:30px;font-size:17px}
+#galEmpty{padding:30px;font-size:17px;grid-column:1/-1;text-align:center}
 #galBig canvas{width:min(360px,80vw);aspect-ratio:1;display:block;margin:0 auto}
 /* 폰 가로(키가 낮은 화면): 마을의 다른 화면처럼 가로가 기본. 높이 500px 이하면 촘촘하게 */
 @media (orientation:landscape) and (max-height:500px){
@@ -492,6 +491,7 @@ function prepHandArt(im) {
   HANDART.base = c; HANDART.data = d; HANDART.iw = iw; HANDART.ih = ih; HANDART.s = s; HANDART.ox = ox; HANDART.oy = oy;
   HANDART.w0 = w1 > w0 ? ox + w0 * s : 134; HANDART.w1 = w1 > w0 ? ox + w1 * s : 300;
   GEO = geo; HANDART.ok = true; HANDART.skins = {}; dirty = true;
+  if (typeof galThumbs === 'function') galThumbs();   // 갤러리가 먼저 열렸으면 그림 손으로 다시 그려요
 }
 function skinArt(skin) {   // 손님 피부색으로 다시 칠한 손 그림 (손님마다 한 번)
   var c = HANDART.skins[skin]; if (c) return c;
@@ -769,13 +769,14 @@ function drawZoom(nfx) {
   [0.42, 0.62].forEach(function (k, i) { var y = z.y + z.nh + fw * k, r = fw * (i ? 0.16 : 0.24); ctx.beginPath(); ctx.moveTo(CW / 2 - r, y); ctx.quadraticCurveTo(CW / 2, y + fw * 0.07, CW / 2 + r, y); ctx.stroke(); });   // 마디 주름
   ctx.save(); ctx.translate(z.x, z.y); renderNail(ctx, S.hand.nails[S.sel], z.nw, z.nh, S.hand.shape, S.sel + 1, false, nfx);
   if (live) { ctx.save(); nailPath(ctx, z.nw, z.nh, S.hand.shape); ctx.clip(); drawArt(ctx, live, z.nw, z.nh, Math.max(1.2, z.nw * 0.035)); ctx.restore(); }
+  drawSel(z.nw, z.nh);
   ctx.restore();
 }
 function setZoom(on) {
-  S.zoom = !!on; stage.classList.toggle('zoom', S.zoom); $('nailName').textContent = NAILN[S.sel] + ' 손톱'; dirty = true; hint();
+  S.zoom = !!on; SEL = -1; stage.classList.toggle('zoom', S.zoom); $('nailName').textContent = NAILN[S.sel] + ' 손톱'; dirty = true; hint();
 }
 function hint() {
-  var h = S.zoom ? ({ brush: '손톱 위에 손가락으로 그려요 🖌️', dot: '톡톡 눌러서 점을 찍어요', erase: '지우고 싶은 그림을 문질러요', sticker: '붙이고 싶은 곳을 눌러요 ✨' }[S.tab === 'sticker' ? 'sticker' : S.tool] || '아래 도구로 꾸며요')
+  var h = S.zoom ? ({ brush: '손톱 위에 손가락으로 그려요 🖌️', dot: '톡톡 눌러서 점을 찍어요', erase: '지우고 싶은 그림을 문질러요', sticker: SEL >= 0 ? '끌어서 옮기고 ↻로 돌려요 · ✕는 떼기' : '빈 곳을 누르면 붙이고, 붙인 스티커는 눌러서 옮겨요 ✨' }[S.tab === 'sticker' ? 'sticker' : S.tool] || '아래 도구로 꾸며요')
     : '손톱을 눌러 골라요 · 한 번 더 누르면 크게 봐요';
   $('hint').textContent = h;
 }
@@ -806,35 +807,85 @@ cv.addEventListener('pointerdown', function (e) {
     if (S.tab === 'draw' || S.tab === 'sticker') { setZoom(true); sfx('pop'); }
     return;
   }
-  var q = toNail(p); if (!inNail(q)) return;
-  var n = S.hand.nails[S.sel];
-  if (S.tab === 'sticker') {
-    if (!unlocked(STK[S.stk].need)) return;
-    if (n.art.length >= 80) { toast('이 손톱은 꽉 찼어요! 다른 손톱도 꾸며 봐요'); return; }
-    popFx(S.sel, n.art.length); burst(p.x, p.y, 14, S.stk === 'heart' ? 'heart' : 's');
-    push(); n.art.push({ t: 'sticker', s: S.stk, c: STK[S.stk].tint ? S.art : STK[S.stk].c, x: r3(q.x), y: r3(q.y), r: [0.14, 0.2, 0.28][S.size], a: r3((Math.random() - 0.5) * 0.6) });
-    sfx('sparkle'); changed(); return;
-  }
+  var q = toNail(p), n = S.hand.nails[S.sel];
+  if (S.tab === 'sticker') { stkDown(e, p, q, n); return; }
+  if (!inNail(q)) return;
+  if (S.tab === 'sticker') { stkDown(e, p, q, n); return; }
   if (S.tool === 'dot') { push(); n.art.push({ t: 'dot', c: S.art, x: r3(q.x), y: r3(q.y), r: [0.05, 0.08, 0.12][S.size] }); sfx('pop'); changed(); return; }
   if (S.tool === 'erase') { push(); drag = { erase: 1, hit: eraseAt(q) }; return; }
   if (n.art.length >= 80) { toast('이 손톱은 꽉 찼어요! 다른 손톱도 꾸며 봐요'); return; }
   live = { t: 'line', c: S.art, w: [0.05, 0.09, 0.15][S.size], p: [r3(q.x), r3(q.y)] }; drag = { line: 1 }; dirty = true;
 }, { passive: false });
 cv.addEventListener('pointermove', function (e) {
+  if (PTS[e.pointerId]) PTS[e.pointerId] = pt(e);
   if (!drag) return; e.preventDefault();
+  if (drag.stk) { stkMove(e); return; }
   var q = toNail(pt(e));
   if (drag.erase) { if (eraseAt(q)) drag.hit = true; return; }
   if (live) { var p = live.p, lx = p[p.length - 2], ly = p[p.length - 1], dx = q.x - lx, dy = (q.y - ly) / NR;
     if (dx * dx + dy * dy > 0.00012 && p.length < 400) { p.push(r3(q.x), r3(q.y)); dirty = true; if (p.length % 16 === 0) sfx('tick'); } }
 }, { passive: false });
-function endDrag() {
+function endDrag(e) {
+  if (e && e.pointerId != null) delete PTS[e.pointerId];
   if (!drag) return;
+  if (drag.stk) { if (drag.pinch && Object.keys(PTS).length === 1) { drag = null; return; } if (drag.moved) { sfx('pop'); changed(); } drag = null; dirty = true; return; }
   if (drag.erase) { if (drag.hit) { sfx('erase'); changed(); } else hist.pop(); }
   else if (live) { push(); var n = S.hand.nails[S.sel]; if (live.p.length <= 2) n.art.push({ t: 'dot', c: live.c, x: live.p[0], y: live.p[1], r: live.w / 2 }); else n.art.push(live); live = null; sfx('paint'); changed(); }
   drag = null;
 }
 cv.addEventListener('pointerup', endDrag); cv.addEventListener('pointercancel', endDrag); cv.addEventListener('lostpointercapture', endDrag);
 function r3(v) { return Math.round(v * 1000) / 1000; }
+// ---------- 붙인 스티커 고르기 · 옮기기 · 돌리기 · 크기 ----------
+// 스티커 탭: 빈 곳을 누르면 새로 붙이고, 붙인 스티커를 누르면 골라져요. 끌면 옮기고, ↻ 손잡이를 돌리면 방향·크기, ✕는 떼기.
+// 두 손가락으로 집으면 돌리면서 크기도 바꿔요.
+var SEL = -1, PTS = {};
+function selStk() { var n = S.hand.nails[S.sel], a = n && n.art[SEL]; return a && a.t === 'sticker' ? a : null; }
+function stkGeo(a) { var z = zoomFit(), cx = z.x + a.x * z.nw, cy = z.y + a.y * z.nh, R = Math.max(18, a.r * z.nw), D = R * 1.1 + 16;
+  return { cx: cx, cy: cy, R: R, D: D, rot: { x: cx + D * Math.cos(a.a - Math.PI / 4), y: cy + D * Math.sin(a.a - Math.PI / 4) }, del: { x: cx + D * Math.cos(a.a - 3 * Math.PI / 4), y: cy + D * Math.sin(a.a - 3 * Math.PI / 4) } }; }
+function near(p, h, r) { var dx = p.x - h.x, dy = p.y - h.y; return dx * dx + dy * dy < r * r; }
+function stkDown(e, p, q, n) {
+  PTS[e.pointerId] = p;
+  var a = selStk(), ids = Object.keys(PTS);
+  if (ids.length >= 2 && a) {   // 두 손가락: 돌리기 + 크기
+    var p0 = PTS[ids[0]], p1 = PTS[ids[1]]; push();
+    drag = { stk: 1, pinch: 1, moved: true, a0: a.a, r0: a.r, ang0: Math.atan2(p1.y - p0.y, p1.x - p0.x), d0: Math.max(10, Math.hypot(p1.x - p0.x, p1.y - p0.y)) }; return;
+  }
+  if (a) { var g = stkGeo(a);
+    if (near(p, g.del, 24)) { push(); n.art.splice(SEL, 1); SEL = -1; sfx('erase'); burst(g.cx, g.cy, 8, 's'); changed(); return; }
+    if (near(p, g.rot, 24)) { drag = { stk: 1, rot: 1, moved: false }; sfx('tick'); return; } }
+  for (var i = n.art.length - 1; i >= 0; i--) { var b = n.art[i]; if (b.t !== 'sticker') continue; var gb = stkGeo(b);
+    if (near(p, { x: gb.cx, y: gb.cy }, gb.R * 0.95 + 6)) { SEL = i; drag = { stk: 1, move: 1, moved: false, dx: q.x - b.x, dy: q.y - b.y }; sfx('tick'); dirty = true; return; } }
+  if (a) { SEL = -1; dirty = true; if (!inNail(q)) return; }   // 고른 걸 풀기만 하고, 손톱 안이면 새로 붙여요
+  if (!inNail(q)) return;
+  if (!unlocked(STK[S.stk].need)) return;
+  if (n.art.length >= 80) { toast('이 손톱은 꽉 찼어요! 다른 손톱도 꾸며 봐요'); return; }
+  popFx(S.sel, n.art.length); burst(p.x, p.y, 14, S.stk === 'heart' ? 'heart' : 's');
+  push(); n.art.push({ t: 'sticker', s: S.stk, c: STK[S.stk].tint ? S.art : STK[S.stk].c, x: r3(q.x), y: r3(q.y), r: [0.14, 0.2, 0.28][S.size], a: r3((Math.random() - 0.5) * 0.6) });
+  SEL = n.art.length - 1; drag = { stk: 1, move: 1, moved: false, dx: 0, dy: 0, fresh: 1 };
+  sfx('sparkle'); changed();
+}
+function stkMove(e) {
+  var a = selStk(); if (!a) return; var p = PTS[e.pointerId] || pt(e);
+  if (drag.pinch) { var ids = Object.keys(PTS); if (ids.length < 2) return; var p0 = PTS[ids[0]], p1 = PTS[ids[1]];
+    a.a = r3(drag.a0 + Math.atan2(p1.y - p0.y, p1.x - p0.x) - drag.ang0); a.r = r3(Math.max(0.07, Math.min(0.45, drag.r0 * Math.hypot(p1.x - p0.x, p1.y - p0.y) / drag.d0))); dirty = true; return; }
+  if (!drag.moved && !drag.fresh) push();
+  if (drag.move) { var q = toNail(p); a.x = r3(Math.max(-0.05, Math.min(1.05, q.x - drag.dx))); a.y = r3(Math.max(-0.05, Math.min(1.02, q.y - drag.dy))); }
+  else if (drag.rot) { var g = stkGeo(a), z = zoomFit(), d = Math.hypot(p.x - g.cx, p.y - g.cy);
+    a.a = r3(Math.atan2(p.y - g.cy, p.x - g.cx) + Math.PI / 4); a.r = r3(Math.max(0.07, Math.min(0.45, (d - 16) / 1.1 / z.nw))); }
+  drag.moved = true; dirty = true;
+}
+function drawSel(nw, nh) {   // 고른 스티커 둘레 + 손잡이 (drawZoom 안, 손톱 좌표)
+  hint(); var a = selStk(); if (!a || S.tab !== 'sticker') return; var g = stkGeo(a), z = zoomFit();
+  ctx.save(); ctx.translate(-z.x, -z.y);
+  ctx.setLineDash([7, 6]); ctx.lineWidth = 3; ctx.strokeStyle = '#fff'; ctx.beginPath(); ctx.arc(g.cx, g.cy, g.R * 1.05, 0, 7); ctx.stroke();
+  ctx.strokeStyle = '#FF5C93'; ctx.lineDashOffset = 6; ctx.stroke(); ctx.setLineDash([]);
+  [[g.rot, '#7FD8C0', '↻'], [g.del, '#FF8FA3', '✕']].forEach(function (h) {
+    ctx.beginPath(); ctx.arc(h[0].x, h[0].y, 15, 0, 7); ctx.fillStyle = h[1]; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.stroke();
+    var x = h[0].x, y = h[0].y; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3.2; ctx.lineCap = 'round'; ctx.beginPath();
+    if (h[2] === '✕') { ctx.moveTo(x - 5, y - 5); ctx.lineTo(x + 5, y + 5); ctx.moveTo(x + 5, y - 5); ctx.lineTo(x - 5, y + 5); ctx.stroke(); }
+    else { ctx.arc(x, y, 7, -Math.PI * 0.35, Math.PI * 1.25); ctx.stroke(); var ex = x + 7 * Math.cos(-Math.PI * 0.35), ey = y + 7 * Math.sin(-Math.PI * 0.35); ctx.beginPath(); ctx.moveTo(ex - 5, ey - 3); ctx.lineTo(ex + 1, ey + 1); ctx.lineTo(ex - 1, ey + 6); ctx.stroke(); } });
+  ctx.restore();
+}
 function eraseAt(q) {
   var n = S.hand.nails[S.sel], hit = false;
   for (var i = n.art.length - 1; i >= 0; i--) {
@@ -849,7 +900,7 @@ function eraseAt(q) {
 // ================= 도구 판 =================
 var TABS = [['color', '💅', '색칠'], ['pat', '✨', '무늬'], ['draw', '🖌️', '그리기'], ['sticker', '💎', '스티커'], ['shape', '💖', '모양']];
 $('tabs').innerHTML = TABS.map(function (t) { return '<button data-t="' + t[0] + '"><b>' + t[1] + '</b>' + t[2] + '</button>'; }).join('');
-$('tabs').onclick = function (e) { var b = e.target.closest('button'); if (!b) return; S.tab = b.dataset.t; sfx('tick'); pane(); if ((S.tab === 'draw' || S.tab === 'sticker') && !S.zoom) setZoom(true); hint(); };
+$('tabs').onclick = function (e) { var b = e.target.closest('button'); if (!b) return; S.tab = b.dataset.t; SEL = -1; dirty = true; sfx('tick'); pane(); if ((S.tab === 'draw' || S.tab === 'sticker') && !S.zoom) setZoom(true); hint(); };
 function lockTxt(need) { return '손님 ' + (need - DB.served) + '명 더 받으면 열려요!'; }
 function swatches(cur, attr) {
   return '<div class="grid">' + PAL.map(function (p) { var lk = !unlocked(p[3]);
@@ -913,7 +964,7 @@ $('pane').onclick = function (e) {
   if (d.shape) { push(); S.hand.shape = d.shape; changed(); sfx('pop'); pane(); return; }
 };
 // 아래 버튼
-$('undo').onclick = function () { if (!hist.length) { toast('되돌릴 게 없어요'); return; } S.hand = JSON.parse(hist.pop()); sfx('erase'); changed(); pane(); };
+$('undo').onclick = function () { if (!hist.length) { toast('되돌릴 게 없어요'); return; } S.hand = JSON.parse(hist.pop()); SEL = -1; sfx('erase'); changed(); pane(); };
 $('wipe').onclick = function () { var n = S.hand.nails[S.sel]; if (!n.base && !n.pat && !n.art.length) { toast('이미 깨끗해요'); return; } push(); S.hand.nails[S.sel] = emptyNail(); sfx('erase'); changed(); pane(); toast('🧽 ' + NAILN[S.sel] + ' 손톱을 지웠어요 (↩️로 되돌릴 수 있어요)'); };
 $('copy').onclick = function () { push(); var src = JSON.stringify(S.hand.nails[S.sel]); S.hand.nails = S.hand.nails.map(function (n, i) { return i === S.sel ? n : JSON.parse(src); }); sfx('sparkle'); changed(); toast('🖐️ ' + NAILN[S.sel] + ' 손톱처럼 다섯 손톱을 똑같이 했어요'); };
 
@@ -991,9 +1042,14 @@ function openGal() {
     : '<div id="galEmpty">아직 작품이 없어요!<br>네일 테이블에서 손님 손톱을 꾸며 봐요 💅</div>';
   $('gal').classList.add('on');
   // 작은 손 그림은 한 프레임에 몇 개씩 나눠 그려요 (오래된 기기에서도 부드럽게)
+  galThumbs();
+  sfx('pop');
+}
+function galThumbs() {   // 완성 사진과 똑같은 손으로 (그림 손이 늦게 오면 다시 불려요)
+  var g = $('galGrid'); if (!$('gal').classList.contains('on')) return;
+  if (bigI >= 0 && $('galBig').classList.contains('on')) { var bw = DB.works[bigI]; if (bw) handThumb($('gbCv'), { shape: bw.sh, nails: bw.nails }, GMAP[bw.g] || GUESTS[0], Math.min(360, innerWidth * 0.8)); }
   var cs = [].slice.call(g.querySelectorAll('.gw')), k = 0;
   (function batch() { var n = 0; while (k < cs.length && n < 4) { var b = cs[k++], w = DB.works[+b.dataset.i]; handThumb(b.querySelector('canvas'), { shape: w.sh, nails: w.nails }, GMAP[w.g] || GUESTS[0], b.clientWidth || 130); n++; } if (k < cs.length) requestAnimationFrame(batch); })();
-  sfx('pop');
 }
 var bigI = -1, delArm = 0;
 $('galGrid').onclick = function (e) { var b = e.target.closest('.gw'); if (!b) return; bigI = +b.dataset.i; var w = DB.works[bigI], gu = GMAP[w.g] || GUESTS[0];
@@ -1024,6 +1080,7 @@ if (dr && GMAP[dr.g] && dr.hand && Array.isArray(dr.hand.nails) && dr.hand.nails
 pane(); hint();
 raf = requestAnimationFrame(frame);
 if (galOnly) openGal();
+if (qs.test) window.__nail = { S: S, stkGeo: stkGeo, selStk: selStk, sel: function () { return SEL; } };   // 자동 시험용
 })();
 </script>
 </body>
