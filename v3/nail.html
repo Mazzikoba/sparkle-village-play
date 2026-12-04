@@ -491,7 +491,8 @@ function prepHandArt(im) {
   HANDART.base = c; HANDART.data = d; HANDART.iw = iw; HANDART.ih = ih; HANDART.s = s; HANDART.ox = ox; HANDART.oy = oy;
   HANDART.w0 = w1 > w0 ? ox + w0 * s : 134; HANDART.w1 = w1 > w0 ? ox + w1 * s : 300;
   GEO = geo; HANDART.ok = true; HANDART.skins = {}; dirty = true;
-  if (typeof galThumbs === 'function') galThumbs();   // 갤러리가 먼저 열렸으면 그림 손으로 다시 그려요
+  if (typeof galThumbs === 'function') galThumbs();
+  if (typeof fillPics === 'function') setTimeout(fillPics, 50);   // 갤러리가 먼저 열렸으면 그림 손으로 다시 그려요
 }
 function skinArt(skin) {   // 손님 피부색으로 다시 칠한 손 그림 (손님마다 한 번)
   var c = HANDART.skins[skin]; if (c) return c;
@@ -582,6 +583,22 @@ function handThumb(cv, rec, guest, cssSize) {
   if (cv.width !== px) { cv.width = px; cv.height = px; }
   var ctx = cv.getContext('2d'); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, px, px);
   var k = px / HH; ctx.setTransform(k, 0, 0, k, (px - HW * k) / 2 + 6 * k, 0); drawHand(ctx, rec, guest, { lite: 1 });
+}
+
+// 완성 사진 한 장 (살롱 벽 갤러리 액자용 작은 JPEG) — 완성 화면 폴라로이드와 같은 배경 + 같은 손
+var PIC_V = 1;
+function workPic(w) {
+  try { var px = 200, c = document.createElement('canvas'); c.width = c.height = px; var x = c.getContext('2d');
+    x.fillStyle = '#D3F0E6'; x.fillRect(0, 0, px, px); x.strokeStyle = '#C4EADD'; x.lineWidth = 8.5;
+    for (var i = -px; i < px * 2; i += 24) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i - px, px); x.stroke(); }
+    x.fillStyle = '#fff'; x.beginPath(); x.ellipse(px / 2, px * 0.7, px * 0.4, px * 0.4, 0, 0, 7); x.fill();
+    var h = document.createElement('canvas'); handThumb(h, { shape: w.sh, nails: w.nails }, GMAP[w.g] || GUESTS[0], px / Math.min(DPR, 2)); x.drawImage(h, 0, 0, px, px);
+    return c.toDataURL('image/jpeg', 0.8); } catch (e) { return null; }
+}
+function fillPics() {   // 사진이 없거나 예전 손으로 찍힌 작품은 지금 손으로 다시 찍어 둬요
+  if (HAND_PNG && !HANDART.ok) return; var ch = 0;
+  DB.works.forEach(function (w) { if (w.pv !== PIC_V) { var u = workPic(w); if (u) { w.pic = u; w.pv = PIC_V; ch++; } } });
+  if (ch) save(true);
 }
 
 // ================= 손님 그림 (SVG) =================
@@ -994,6 +1011,7 @@ function reveal() {
   if (sc.effort) say += '<br><small>정성이 가득 느껴져요! 💖</small>';
   DB.served++;
   var work = { id: Date.now().toString(36), g: g.id, sh: S.hand.shape, nails: S.hand.nails, st: sc.st, t: Date.now(), free: S.free ? 1 : 0 };
+  if (!HAND_PNG || HANDART.ok) { work.pic = workPic(work); work.pv = PIC_V; }
   DB.works.push(work); if (DB.works.length > 30) DB.works.splice(0, DB.works.length - 30);
   delete DB.draft; save(true); servedTxt();
   showGuest(sc.st === 3 ? 'wow' : 'happy');
