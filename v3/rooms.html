@@ -224,13 +224,18 @@ body.dv-full #app{max-width:none!important;max-height:none!important;width:100%!
   display:flex;align-items:center;justify-content:center;box-sizing:border-box;
   opacity:0;transform:scale(.4);transition:opacity .15s,transform .15s,bottom .15s}
 .dv-bagzone b{font-size:1.35rem;line-height:1}
-.dv-trash{position:absolute;left:12px;bottom:26px;width:64px;height:64px;border-radius:50%;z-index:24;pointer-events:none;box-sizing:border-box;
+.dv-trash{position:absolute;left:12px;bottom:132px;width:64px;height:64px;border-radius:50%;z-index:24;pointer-events:none;box-sizing:border-box;
   background:radial-gradient(circle,#F4F6F9 0 57%,#8C97A6 58%);border:3px dashed #fff;box-shadow:0 4px 12px rgba(0,0,0,.22);
   display:flex;align-items:center;justify-content:center;opacity:0;transform:scale(.4);transition:opacity .15s,transform .15s}
 .dv-trash b{font-size:1.4rem;line-height:1}
 .dv-trash.show{opacity:1;transform:scale(1)}
 .dv-trash.drop{transform:scale(1.22);border-style:solid;box-shadow:0 0 0 8px rgba(140,151,166,.45),0 4px 12px rgba(0,0,0,.25)}
 .dv-trash.drop b{animation:dvBagJig .5s ease infinite}
+.dv-place:has(.dv-trash.show) .dv-fab{visibility:hidden}
+/* 집힌 가방 물건: 서랍에 가려지지 않게 손가락 위에 떠서 따라다녀요 */
+.dv-ghost{position:absolute;z-index:30;width:62px;height:62px;margin:-96px 0 0 -31px;pointer-events:none;display:none;align-items:center;justify-content:center;
+  background:rgba(255,255,255,.92);border:2.5px solid #FFB347;border-radius:16px;box-shadow:0 8px 18px rgba(0,0,0,.25);transform:rotate(-6deg)}
+.dv-ghost.on{display:flex}.dv-ghost .pic{width:50px;height:50px;display:flex;align-items:center;justify-content:center}.dv-ghost .pic svg,.dv-ghost .pic img{width:100%;height:100%;object-fit:contain}
 .dv-chip.grab{transform:scale(1.12) translateY(-4px);box-shadow:0 6px 14px rgba(0,0,0,.2);transition:transform .12s}
 .dv-trayhead .dv-bagclear{display:none;margin-left:auto;margin-right:10px;font-size:.78rem;color:#fff;background:#A99A8F;border-radius:12px;padding:3px 10px}
 .dv-trayhead .dv-bagclear.on{display:block}.dv-trayhead .dv-bagclear.sure{background:#FF6B6B}
@@ -1357,7 +1362,7 @@ ${[['#FFB3D1', '#FFD6E7', 36], ['#4B3D9C', '#6B5BC4', 70], ['#9EE6C4', '#C9F2DE'
     add('arcade', 'plant', 1340, .72);
   }
   // ---------- 저장 상태 ----------
-  let S, root, mhudEl, mapEl, mapC, placeEl, scene, world, nightEl, trayEl, rowEl, titleEl, roomsEl, sunBtns = [], cardEl, fabBag, bagZone, trashEl, bagF = 0;
+  let S, root, mhudEl, mapEl, mapC, placeEl, scene, world, nightEl, trayEl, rowEl, titleEl, roomsEl, sunBtns = [], cardEl, fabBag, bagZone, trashEl, ghostEl, bagF = 0;
   let looksV = 0, busEl, makerEl;
   let cur = null, curB = null, tab = 'friends', trayOpen = false;
   let W = 400, H = 400, U = 1, WW = 1000, cam = 0;
@@ -1574,6 +1579,7 @@ ${[['#FFB3D1', '#FFD6E7', 36], ['#4B3D9C', '#6B5BC4', 70], ['#9EE6C4', '#C9F2DE'
 
   // ---------- 끌기 · 화면 밀기 ----------
   let drag = null, pend = null, pan = null, raf = 0;
+  const HOLD_MS = 500;   // 가방 칸: 이만큼 가만히 누르고 있으면 집혀요 (안드로이드 '길게 누르기'와 같은 0.5초)
   function objDown(e, id) {
     if (drag || e.button > 0) return;
     const o = byId(id); if (!o) return;
@@ -1594,7 +1600,12 @@ ${[['#FFB3D1', '#FFD6E7', 36], ['#4B3D9C', '#6B5BC4', 70], ['#9EE6C4', '#C9F2DE'
     els[o.id].classList.remove('slide', 'fall');
     G_.sfx('pickup');
   }
-  function hideZones() { bagZone.classList.remove('show', 'drop'); bagZone.style.opacity = ''; bagZone.style.transform = ''; bagF = 0; trashEl.classList.remove('show', 'drop'); }
+  function ghostAt(x, y, chip) {   // x, y = 손가락 (돌린 화면 보정된 좌표)
+    if (chip) { ghostEl.innerHTML = ''; const pic = chip.firstElementChild; if (pic) ghostEl.appendChild(pic.cloneNode(true)); }
+    const r = BR(placeEl); ghostEl.style.left = (x - r.left) + 'px'; ghostEl.style.top = (y - r.top) + 'px'; ghostEl.classList.add('on');
+  }
+  const ghostOff = () => ghostEl && ghostEl.classList.remove('on');
+  function hideZones() { ghostOff(); bagZone.classList.remove('show', 'drop'); bagZone.style.opacity = ''; bagZone.style.transform = ''; bagF = 0; trashEl.classList.remove('show', 'drop'); }
   function dropTarget(x, y) {
     if (trashEl && trashEl.classList.contains('show')) { const z = BR(trashEl), r = z.width / 2; if (Math.hypot(x - (z.left + r), y - (z.top + z.height / 2)) < r + 14) return trashEl; }   // 가방 칸 왼쪽 휴지통 (서랍보다 먼저)
     if (trayOpen) { const r = BR(trayEl); if (y > r.top) return trayEl; }
@@ -1607,7 +1618,7 @@ ${[['#FFB3D1', '#FFD6E7', 36], ['#4B3D9C', '#6B5BC4', 70], ['#9EE6C4', '#C9F2DE'
     const r = BR(scene);
     o.x = clamp((cx - r.left + cam - drag.ox) / WW, 0, 1);
     o.y = clamp((cy - r.top - drag.oy) / H, .05, 1.25);
-    if (drag.fromBag && !isChar(o)) trashEl.classList.add('show');   // 가방에서 꺼낸 물건: 가운데 가방 원 대신 가방 칸 왼쪽에 🗑️만 (Nojam: 꺼낼 때 원이 걸리적거려요)
+    if (drag.fromBag && !isChar(o)) { trashEl.classList.add('show'); if (cy > BR(trayEl).top - 50) ghostAt(cx, cy); else ghostOff(); }   // 가방에서 꺼낸 물건: 가운데 가방 원 대신 가방 칸 왼쪽에 🗑️만 (Nojam: 꺼낼 때 원이 걸리적거려요)
     else {   // 2026-12: 🎒 원은 끌어서 화면 아래쪽으로 내려올수록 반투명으로 서서히 나타나요 (누르자마자 꼭 넣어야 할 것 같지 않게)
       bagZone.classList.add('show');
       const zb = BR(bagZone), zc = zb.top + zb.height / 2;
@@ -1627,10 +1638,11 @@ ${[['#FFB3D1', '#FFD6E7', 36], ['#4B3D9C', '#6B5BC4', 70], ['#9EE6C4', '#C9F2DE'
   function onMove(e) {
     if (pan && e.pointerId === pan.pid) { cam = pan.c0 - (P(e).x - pan.sx); applyCam(); return; }
     if (pend && !drag && e.pointerId === pend.pid) {
-      const dx = P(e).x - pend.sx, dy = P(e).y - pend.sy;
-      if (Math.hypot(dx, dy) > 10) {
+      const dx = P(e).x - pend.sx, dy = P(e).y - pend.sy; pend.cx = P(e).x; pend.cy = P(e).y;
+      if (pend.grab) ghostAt(pend.cx, pend.cy);
+      if (Math.hypot(dx, dy) > (pend.grab ? 10 : 6)) {   // 집기 전엔 6px만 움직여도 스크롤로 정해요 (천천히 밀어도 집히지 않게)
         if (pend.mouse || pend.grab || (dy < 0 && Math.abs(dy) > Math.abs(dx))) startFromTray(e);
-        else { clearTimeout(pend.tm); pend.chip && pend.chip.classList.remove('grab'); pend = null; trashEl.classList.remove('show', 'drop'); }   // 옆으로 밀면 목록 스크롤 → 🗑️ 숨겨요
+        else { clearTimeout(pend.tm); ghostOff(); pend.chip && pend.chip.classList.remove('grab'); pend = null; trashEl.classList.remove('show', 'drop'); }   // 옆으로 밀면 목록 스크롤 → 🗑️ 숨겨요
       }
     }
     if (!drag || e.pointerId !== drag.pid) return;
@@ -1649,7 +1661,7 @@ ${[['#FFB3D1', '#FFD6E7', 36], ['#4B3D9C', '#6B5BC4', 70], ['#9EE6C4', '#C9F2DE'
   }
   function onUp(e) {
     if (pan && e.pointerId === pan.pid) { pan = null; if (cur) S.cams[cur] = cam; return; }
-    if (pend && e.pointerId === pend.pid) { const tp = pend; pend = null; clearTimeout(tp.tm); tp.chip && tp.chip.classList.remove('grab'); if (!drag) trashEl.classList.remove('show', 'drop'); if (e.type === 'pointerup' && !drag) addByTap(tp); }
+    if (pend && e.pointerId === pend.pid) { const tp = pend; pend = null; clearTimeout(tp.tm); tp.chip && tp.chip.classList.remove('grab'); if (!drag) { trashEl.classList.remove('show', 'drop'); ghostOff(); } if (e.type === 'pointerup' && !drag) addByTap(tp); }
     if (!drag || e.pointerId !== drag.pid) return;
     const d = drag; drag = null; trayEl.classList.remove('drop'); fabBag.classList.remove('drop');
     const o = byId(d.id); if (!o) { hideZones(); return; }
@@ -1739,7 +1751,7 @@ ${[['#FFB3D1', '#FFD6E7', 36], ['#4B3D9C', '#6B5BC4', 70], ['#9EE6C4', '#C9F2DE'
       c.addEventListener('pointerdown', e => { if (e.button > 0) return; pend = { ...data, sx: P(e).x, sy: P(e).y, pid: e.pointerId, mouse: e.pointerType === 'mouse', chip: c };
         if (data.kind === 'bag') {   // Nojam 규칙: 누르고 0.5초 안에 움직이면 목록 스크롤, 0.5초 넘게 누르고 있으면 스크롤 잠금 → 물건이 집히고 🗑️가 떠요(어느 쪽으로든 끌기)
           const me = pend;
-          me.tm = setTimeout(() => { if (pend === me && !drag) { me.grab = true; ks = null; c.classList.add('grab'); trashEl.classList.add('show'); G_.sfx('pickup'); } }, 500);
+          me.tm = setTimeout(() => { if (pend === me && !drag) { me.grab = true; ks = null; c.classList.add('grab'); trashEl.classList.add('show'); ghostAt(me.cx ?? me.sx, me.cy ?? me.sy, c); G_.sfx('pickup'); } }, HOLD_MS);
         } });
       c.addEventListener('dragstart', e => e.preventDefault());
       rowEl.appendChild(c); return c;
@@ -1796,6 +1808,7 @@ ${[['#FFB3D1', '#FFD6E7', 36], ['#4B3D9C', '#6B5BC4', 70], ['#9EE6C4', '#C9F2DE'
   }
   function startFromTray(e) {
     const p = pend; pend = null; ks = null; clearTimeout(p.tm); p.chip && p.chip.classList.remove('grab');
+    if (p.kind === 'bag' && p.chip) ghostAt(P(e).x, P(e).y, p.chip);
     if (p.kind === 'bag') trashEl.classList.add('show');   // 위로 끌어 꺼낼 때도 🗑️는 보여요
     const r = BR(scene);
     const x = (P(e).x - r.left + cam) / WW, y = (P(e).y - r.top) / H;
@@ -3898,9 +3911,16 @@ ${[0, 1, 2, 3].map(i => cupG(i, pos(0, i))).join('')}`);
     if (drag) { ks = null; return; }
     const p = P(e), dx = p.x - ks.sx, dy = p.y - ks.sy;
     if (!ks.moved && Math.hypot(dx, dy) < 8) return;
-    ks.moved = true; ks.el.scrollLeft = ks.l0 - dx; if (!ks.el.classList.contains('dv-row')) ks.el.scrollTop = ks.t0 - dy; // 물건 줄은 옆으로만 밀어요
+    ks.moved = true; const nt = performance.now(); ks.v = ks.lt ? (p.x - ks.lx) / Math.max(1, nt - ks.lt) : 0; ks.lx = p.x; ks.lt = nt;
+    ks.el.scrollLeft = ks.l0 - dx; if (!ks.el.classList.contains('dv-row')) ks.el.scrollTop = ks.t0 - dy; // 물건 줄은 옆으로만 밀어요
   }
-  function ksUp(e) { if (ks && e.pointerId === ks.pid) { if (ks.moved) noClick = Date.now(); ks = null; } }
+  function ksUp(e) { if (ks && e.pointerId === ks.pid) { if (ks.moved) { noClick = Date.now(); ksFling(ks); } ks = null; } }
+  function ksFling(k) {   // 2026-12: 손을 떼도 휙 미끄러지게 (관성) — 목록 넘기기가 훨씬 쉬워요
+    if (!k.el.classList.contains('dv-row') || performance.now() - (k.lt || 0) > 90) return;
+    let v = clamp(k.v || 0, -3, 3); const el = k.el;
+    const step = () => { if (ks && ks.el === el) return; el.scrollLeft -= v * 16; v *= .94; if (Math.abs(v) > .03) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  }
   // ---------- 가로 화면 ----------
   const portrait = () => window.innerHeight > window.innerWidth;
   // 마음대로월드: 묻지 않고 세로 폰이면 바로 가로로 돌려 보여 줘요 (세로 게임을 하는 동안만 빼고)
@@ -5121,6 +5141,7 @@ ${[[19, 20, -6], [30, 14, -2], [41, 16, 3], [52, 24, 12]].map(([x, y, a], i) => 
   <button class="dv-fab dv-bagbtn" data-t="bag" style="left:112px;background:#FFB347">🎒 가방</button>
   <div class="dv-bagzone"><b>🎒</b></div>
   <div class="dv-trash"><b>🗑️</b></div>
+  <div class="dv-ghost"></div>
   <button class="dv-fab" data-t="friends" style="right:10px;background:#FF8FB1">👧 친구들</button>
   <div class="dv-tray"><div class="dv-trayhead"><span class="dv-ttl"></span><button class="dv-bagclear">🧹 다 비우기</button><button class="dv-close">✕</button></div><div class="dv-row"></div></div>
 </div>
@@ -5129,7 +5150,7 @@ ${[[19, 20, -6], [30, 14, -2], [41, 16, 3], [52, 24, 12]].map(([x, y, a], i) => 
 `;
       const q = s => el.querySelector(s);
       mhudEl = q('.dv-mhud'); mapEl = q('.dv-map'); mapC = q('.dv-mapc'); placeEl = q('.dv-place'); scene = q('.dv-scene'); world = q('.dv-world'); nightEl = q('.dv-night');
-      trayEl = q('.dv-tray'); rowEl = q('.dv-row'); titleEl = q('.dv-place .dv-title'); roomsEl = q('.dv-rooms'); cardEl = q('.dv-card'); fabBag = q('.dv-bagbtn'); bagZone = q('.dv-bagzone'); trashEl = q('.dv-trash');
+      trayEl = q('.dv-tray'); rowEl = q('.dv-row'); titleEl = q('.dv-place .dv-title'); roomsEl = q('.dv-rooms'); cardEl = q('.dv-card'); fabBag = q('.dv-bagbtn'); bagZone = q('.dv-bagzone'); trashEl = q('.dv-trash'); ghostEl = q('.dv-ghost');
       busEl = q('.dv-bus'); makerEl = q('.dv-maker');
       q('.dv-back').onclick = goWorld; el.querySelectorAll('.dv-mkbtn').forEach(b => b.onclick = () => openMaker(null));
       q('.mk-x').onclick = closeMaker; q('.mk-ok').onclick = saveMaker; q('.mk-del').onclick = deleteMaker;
