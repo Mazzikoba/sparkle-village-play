@@ -218,6 +218,17 @@ body.dv-full #app{max-width:none!important;max-height:none!important;width:100%!
 .dv-fab{position:absolute;bottom:10px;z-index:21;border:3px solid #fff;border-radius:22px;padding:7px 13px;font-size:.88rem;color:#fff;box-shadow:0 4px 10px rgba(0,0,0,.2);cursor:pointer;transition:bottom .15s}
 .dv-place.trayopen .dv-fab{bottom:130px}
 .dv-fab.drop{transform:scale(1.2);box-shadow:0 0 0 6px rgba(255,179,71,.5)}
+/* 2026-12: 친구·물건을 집으면 화면 가운데에 동그란 가방이 떠요 → 거기 놓으면 가방에 쏙 */
+.dv-bagzone{position:absolute;left:50%;top:40%;width:124px;height:124px;margin:-62px 0 0 -62px;border-radius:50%;z-index:23;pointer-events:none;
+  background:radial-gradient(circle,rgba(255,240,214,.45) 0 57%,#FFB347 58%);border:4px dashed #fff;box-shadow:0 6px 18px rgba(0,0,0,.22);
+  display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:3px 0 7px;box-sizing:border-box;color:#fff;font-size:.72rem;white-space:nowrap;text-shadow:0 1px 2px rgba(150,80,0,.6);
+  opacity:0;transform:scale(.4);transition:opacity .15s,transform .15s}
+.dv-bagzone b{font-size:1.45rem;line-height:1;text-shadow:none}
+.dv-bagzone span{background:#FF9F1C;border-radius:10px;padding:1px 7px}
+.dv-bagzone.show{opacity:.92;transform:scale(1)}
+.dv-bagzone.drop{opacity:1;transform:scale(1.22);border-style:solid;box-shadow:0 0 0 10px rgba(255,179,71,.45),0 6px 18px rgba(0,0,0,.25)}
+.dv-bagzone.drop b{animation:dvBagJig .5s ease infinite}
+@keyframes dvBagJig{50%{transform:scale(1.15) rotate(-6deg)}}
 .dv-tray{position:absolute;left:0;right:0;bottom:0;height:120px;z-index:22;background:rgba(255,248,238,.97);border-top:3px solid #FFD0DE;display:none;flex-direction:column}
 .dv-tray.open{display:flex}
 .dv-tray.drop{background:#FFE0EB}
@@ -1336,7 +1347,7 @@ ${[['#FFB3D1', '#FFD6E7', 36], ['#4B3D9C', '#6B5BC4', 70], ['#9EE6C4', '#C9F2DE'
     add('arcade', 'plant', 1340, .72);
   }
   // ---------- 저장 상태 ----------
-  let S, root, mhudEl, mapEl, mapC, placeEl, scene, world, nightEl, trayEl, rowEl, titleEl, roomsEl, sunBtns = [], cardEl, fabBag;
+  let S, root, mhudEl, mapEl, mapC, placeEl, scene, world, nightEl, trayEl, rowEl, titleEl, roomsEl, sunBtns = [], cardEl, fabBag, bagZone;
   let looksV = 0, busEl, makerEl;
   let cur = null, curB = null, tab = 'friends', trayOpen = false;
   let W = 400, H = 400, U = 1, WW = 1000, cam = 0;
@@ -1576,6 +1587,7 @@ ${[['#FFB3D1', '#FFD6E7', 36], ['#4B3D9C', '#6B5BC4', 70], ['#9EE6C4', '#C9F2DE'
   function dropTarget(x, y) {
     if (trayOpen) { const r = BR(trayEl); if (y > r.top) return trayEl; }
     const b = BR(fabBag); if (x > b.left - 10 && x < b.right + 10 && y > b.top - 10 && y < b.bottom + 10) return fabBag;
+    if (bagZone && bagZone.classList.contains('show')) { const z = BR(bagZone), r = z.width / 2; if (Math.hypot(x - (z.left + r), y - (z.top + z.height / 2)) < r + 16) return bagZone; }
     return null;
   }
   function moveDragTo(cx, cy) {
@@ -1583,7 +1595,8 @@ ${[['#FFB3D1', '#FFD6E7', 36], ['#4B3D9C', '#6B5BC4', 70], ['#9EE6C4', '#C9F2DE'
     const r = BR(scene);
     o.x = clamp((cx - r.left + cam - drag.ox) / WW, 0, 1);
     o.y = clamp((cy - r.top - drag.oy) / H, .05, 1.25);
-    const t = dropTarget(cx, cy); trayEl.classList.toggle('drop', t === trayEl); fabBag.classList.toggle('drop', t === fabBag);
+    if (!bagZone.classList.contains('show')) { bagZone.querySelector('span').textContent = isChar(o) ? '쉬러 가요' : '가방에 쏙'; bagZone.classList.add('show'); }
+    const t = dropTarget(cx, cy); trayEl.classList.toggle('drop', t === trayEl); fabBag.classList.toggle('drop', t === fabBag || t === bagZone); bagZone.classList.toggle('drop', t === bagZone);
     layout();
   }
   function edgeTick() {
@@ -1621,9 +1634,9 @@ ${[['#FFB3D1', '#FFD6E7', 36], ['#4B3D9C', '#6B5BC4', 70], ['#9EE6C4', '#C9F2DE'
     if (pend && e.pointerId === pend.pid) { const tp = pend; pend = null; if (e.type === 'pointerup' && !drag) addByTap(tp); }
     if (!drag || e.pointerId !== drag.pid) return;
     const d = drag; drag = null; trayEl.classList.remove('drop'); fabBag.classList.remove('drop');
-    const o = byId(d.id); if (!o) return;
+    const o = byId(d.id); if (!o) { bagZone.classList.remove('show', 'drop'); return; }
     if (!d.moved) { const t = d.puller ? byId(d.puller) : o; if (t) tap(t); layout(); return; }
-    drop(o, e);
+    drop(o, e); bagZone.classList.remove('show', 'drop');   // 가운데 가방은 놓은 다음에 숨겨요 (먼저 숨기면 가방에 안 들어가요)
     layout(); persist();
     if (d.tray) renderTray();
   }
@@ -1656,7 +1669,7 @@ ${[['#FFB3D1', '#FFD6E7', 36], ['#4B3D9C', '#6B5BC4', 70], ['#9EE6C4', '#C9F2DE'
     const el = els[o.id];
     if (dropTarget(P(e).x, P(e).y)) {
       if (isChar(o)) removeChar(o);
-      else { S.bag.push({ t: o.t }); removeObj(o); G_.sfx('place'); G_.toast('🎒 가방에 쏙! 다른 곳에서 꺼낼 수 있어요'); }
+      else { S.bag.push({ t: o.t }); removeObj(o); G_.sfx('place'); G_.toast('🎒 가방에 쏙! 🎒 가방 버튼을 누르면 다시 꺼낼 수 있어요'); }
       if (trayOpen) renderTray(); persist(); return;
     }
     const d = def(o);
@@ -4595,7 +4608,7 @@ ${[16, 32, 48].map((x, i) => `<rect x="${x}" y="28" width="10" height="18" rx="3
 <rect x="16" y="60" width="44" height="24" rx="4" fill="#fff" ${B5T}/>${['#FF8FB8', '#FFD36E', '#B48CFF', '#7FD8E4', '#FF9F86', '#7FCF9A'].map((c, i) => `<circle cx="${23 + (i % 3) * 15}" cy="${67 + Math.floor(i / 3) * 10}" r="4.5" fill="${c}"/>`).join('')}
 <path d="M70 84l6-26M84 84l2-26M98 84l-4-26" stroke="${INK}" stroke-width="3" stroke-linecap="round"/><path d="M75 62l3-8M86 62v-8M94 62l-2-8" stroke="#FF8FB8" stroke-width="5" stroke-linecap="round"/>
 <path d="M22 120v-24h20v24M50 120v-20h16v20M74 120v-26h18v26M98 120v-18h12v18" fill="#fff" ${B5T}/>${sparkle(32, 108, 5)}${sparkle(83, 106, 5, '#FF8FB8')}`),
-      tap: o => { anim(o, 'dv-wiggle'); spawnNear(o, rnd(['sLipstick', 'sLipstick', 'sCompact', 'sBrush', 'sPerfume', 'sPalette'])); } },
+      tap: o => { anim(o, 'dv-wiggle'); fx(o, rnd(['💄', '✨', '💖'])); G_.sfx('magic'); } },   // 2026-12: 누를 때마다 화장품이 바닥에 쏟아지던 것 없앴어요
     sFaceWash: { name: '세안대', w: 92, h: 116, seats: [{ dx: 0, dy: -4, pose: 'stand', z: 1 }],
       svg: () => sv(92, 116, `<rect x="30" y="58" width="32" height="54" rx="6" fill="#E6F6FF" ${B5O}/><path d="M6 46h80q0 20-40 20T6 46Z" fill="#fff" ${B5O}/><ellipse cx="46" cy="46" rx="40" ry="8" fill="#BFE6FF" ${B5O}/>
 <path d="M46 38V22q0-8 8-8h8" fill="none" stroke="${INK}" stroke-width="5" stroke-linecap="round"/><path d="M46 38V22q0-8 8-8h8" fill="none" stroke="#D9D6E3" stroke-width="2.5" stroke-linecap="round"/>
@@ -4628,7 +4641,7 @@ ${[['#FF5C93', 14], ['#6FB8E0', 26], ['#FFE27A', 38]].map(([c, x]) => `<rect x="
     sPolishWall: { name: '매니큐어 진열장', w: 150, h: 110, layer: 'wall',
       svg: () => sv(150, 110, `<rect x="4" y="4" width="142" height="102" rx="10" fill="#FFF7FB" ${B5O}/>${[36, 70, 104].map(y => `<rect x="8" y="${y}" width="134" height="5" rx="2" fill="#E9A9C6" ${B5T}/>`).join('')}
 ${[0, 1, 2].map(r => ['#FF5C93', '#FF9F86', '#FFE27A', '#7FCF9A', '#6FB8E0', '#B48CFF', '#C8102E', '#F3E6CF', '#2C2220', '#FFB3CF'].slice(r * 3, r * 3 + 9).map((c, i) => `<rect x="${14 + i * 14 + (r % 2) * 6}" y="${18 + r * 34}" width="10" height="16" rx="3" fill="${c}" ${B5T}/><rect x="${16 + i * 14 + (r % 2) * 6}" y="${12 + r * 34}" width="6" height="7" rx="1.5" fill="${INK}"/>`).join('')).join('')}`),
-      tap: o => { anim(o, 'dv-wiggle'); const n = spawnNear(o, 'sPolish'); n.c = Math.floor(Math.random() * 8); layout(); persist(); } },
+      tap: o => { anim(o, 'dv-wiggle'); fx(o, rnd(['💅', '✨', '💗'])); G_.sfx('tick'); } },   // 2026-12: 매니큐어도 바닥에 안 쏟아져요
     sPolish: { name: '매니큐어', w: 16, h: 28, small: true, key: o => o.c || 0,
       svg: o => { const c = ['#FF5C93', '#FF9F86', '#FFE27A', '#7FCF9A', '#6FB8E0', '#B48CFF', '#C8102E', '#FFB3CF'][(o.c || 0) % 8]; return sv(16, 28, `<rect x="2" y="11" width="12" height="16" rx="4" fill="${c}" ${B5T}/><rect x="4.5" y="2" width="7" height="10" rx="2" fill="${INK}"/><path d="M5 16q0-2 2-2" stroke="#fff" stroke-width="2" stroke-linecap="round" fill="none"/>`); },
       tap: o => { o.c = ((o.c || 0) + 1) % 8; layout(); G_.sfx('tick'); persist(); } },
@@ -4682,7 +4695,10 @@ ${[['💖', '하트 아트'], ['⭐', '별빛 아트'], ['🌸', '꽃 아트'], 
     C('serin', 0, 0, { on: ch, slot: 0 }); C('ria', 0, 0, { on: vn, slot: 0 });
   }
   const b5Load = load;
-  load = () => { b5Load(); if (!S.b5) { S.b5 = 1; b5Defaults(); persist(); } };
+  load = () => { b5Load(); if (!S.b5) { S.b5 = 1; b5Defaults(); persist(); }
+    if (!S.b5c) {   // 2026-12: 진열장을 눌러 바닥에 쏟아진 화장품·매니큐어를 한 번 치워요 (처음 놓인 립스틱 하나랑 가구 위에 올린 건 그대로)
+      S.b5c = 1; const K = ['sLipstick', 'sCompact', 'sBrush', 'sPerfume', 'sPalette', 'sPolish']; let keep = 1;
+      S.rooms.salon = (S.rooms.salon || []).filter(o => !K.includes(o.t) || o.on || (o.t === 'sLipstick' && keep-- > 0)); persist(); } };
   Object.assign(V3_MAP, { salon: ['b', 'salon'] });
   // 반짝 옷가게의 미용실 의자·화장대도 같은 변신을 해요 (버전3 친구만, 나머지는 버전2 그대로)
   { const hc = T.hairChair.onSeat, vn = T.vanity.onSeat;
@@ -4825,6 +4841,7 @@ ${[[19, 20, -6], [30, 14, -2], [41, 16, 3], [52, 24, 12]].map(([x, y, a], i) => 
   <div class="dv-hud"><button class="dv-btn" data-a="map" title="마을 지도">🗺️</button><div class="dv-mid"><div class="dv-title"></div><div class="dv-mid dv-rooms"></div></div><div class="dv-right"><button class="dv-btn dv-mkbtn" style="background:#C7A6FF" title="친구 꾸미기">👗</button><button class="dv-btn dv-sun" style="background:#FFB347"></button></div></div>
   <button class="dv-fab" data-t="things" style="left:10px;background:#7DB8FF">🛋️ 물건</button>
   <button class="dv-fab dv-bagbtn" data-t="bag" style="left:112px;background:#FFB347">🎒 가방</button>
+  <div class="dv-bagzone"><b>🎒</b><span></span></div>
   <button class="dv-fab" data-t="friends" style="right:10px;background:#FF8FB1">👧 친구들</button>
   <div class="dv-tray"><div class="dv-trayhead"><span class="dv-ttl"></span><button class="dv-close">✕</button></div><div class="dv-row"></div></div>
 </div>
@@ -4833,7 +4850,7 @@ ${[[19, 20, -6], [30, 14, -2], [41, 16, 3], [52, 24, 12]].map(([x, y, a], i) => 
 `;
       const q = s => el.querySelector(s);
       mhudEl = q('.dv-mhud'); mapEl = q('.dv-map'); mapC = q('.dv-mapc'); placeEl = q('.dv-place'); scene = q('.dv-scene'); world = q('.dv-world'); nightEl = q('.dv-night');
-      trayEl = q('.dv-tray'); rowEl = q('.dv-row'); titleEl = q('.dv-place .dv-title'); roomsEl = q('.dv-rooms'); cardEl = q('.dv-card'); fabBag = q('.dv-bagbtn');
+      trayEl = q('.dv-tray'); rowEl = q('.dv-row'); titleEl = q('.dv-place .dv-title'); roomsEl = q('.dv-rooms'); cardEl = q('.dv-card'); fabBag = q('.dv-bagbtn'); bagZone = q('.dv-bagzone');
       busEl = q('.dv-bus'); makerEl = q('.dv-maker');
       q('.dv-back').onclick = goWorld; el.querySelectorAll('.dv-mkbtn').forEach(b => b.onclick = () => openMaker(null));
       q('.mk-x').onclick = closeMaker; q('.mk-ok').onclick = saveMaker; q('.mk-del').onclick = deleteMaker;
