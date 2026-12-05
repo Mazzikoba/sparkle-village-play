@@ -1,4 +1,4 @@
-<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>마음대로월드2</title>
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><link rel="preload" as="image" href="art/title/bg.webp" type="image/webp"><title>마음대로월드2</title>
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#bfe6ff"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="마음대로마을2"><link rel="apple-touch-icon" href="art/icon-192.png">
 <meta name="claude:viewport-fit-sides" content="cover">
 <script>// 카카오톡 안에서 열면 타이틀 없이 바로 기본 브라우저(안드로이드 크롬 · 아이폰 사파리)로 넘겨요 → 타이틀은 한 번만
@@ -77,7 +77,11 @@ body{background:var(--bg);color:var(--ink);font-family:var(--font);background-im
 /* ---------- 작은 지구 ---------- */
 .world{position:absolute;inset:0;z-index:5;display:none;overflow:hidden;background:#dff3fb;border-radius:inherit}
 .world.on{display:block}
-#planet{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#planet{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;transform-origin:0 0}
+/* 건물 줌인(2026-12): 지구가 건물 쪽으로 커지는 동안 위·아래 버튼은 살짝 사라져요 */
+.world>.rbtn,.world>#jumps,.world>.plate,.world>.mbtn{transition:opacity .25s}
+#world.zoom>.rbtn,#world.zoom>#jumps,#world.zoom>.plate,#world.zoom>.mbtn{opacity:0;pointer-events:none}
+.world.zoom #planet{pointer-events:none}
 .rbtn{width:62px;height:62px;border-radius:50%;border:3px solid var(--ink);background:#fff;padding:0;overflow:hidden;cursor:pointer;flex:none}
 .rbtn canvas,.rbtn img{width:100%;height:100%;display:block;object-fit:contain}
 #toDress{position:absolute;left:12px;top:12px}
@@ -121,42 +125,34 @@ body{background:var(--bg);color:var(--ink);font-family:var(--font);background-im
 #title.bye{opacity:0;transform:scale(1.06);pointer-events:none}
 #title.go{pointer-events:none}#title.go #tStart{animation:tGo .35s ease-out forwards}
 @keyframes tGo{40%{transform:translateX(-50%) scale(.9)}100%{transform:translateX(-50%) scale(1.12)}}#title[hidden]{display:none}
-#title.art{background-size:cover;background-position:center}#title.art .tScene{display:none}
-.tScene,.tScene *,.tChar{position:absolute}.tScene{inset:0}.tScene picture{position:static}
-.tCloud{background:#fff;border:.4em solid #3b2a22;border-radius:999px;width:16em;height:5.4em}
-.tCloud::before{content:"";position:absolute;left:3em;top:-3.2em;width:7em;height:7em;border-radius:50%;background:#fff;border:.4em solid #3b2a22;border-bottom-color:transparent;border-right-color:transparent;transform:rotate(45deg)}
-.tCloud.c1{left:6%;top:12%}.tCloud.c2{right:7%;top:20%;transform:scale(.75)}.tCloud.c3{left:58%;top:6%;transform:scale(.55)}
-.tSun{right:16%;top:6%;width:9em;height:9em;border-radius:50%;background:#ffe27a;border:.45em solid #3b2a22;box-shadow:0 0 0 1.6em rgba(255,226,122,.35)}
-.tHill{left:-15%;right:-15%;bottom:-30%;height:62%;border-radius:50%;background:#a9dd8f;border:.5em solid #3b2a22}
-.tHill.back{left:30%;right:-30%;bottom:-24%;height:60%;background:#c8ecb0}
-.tB{bottom:22%;height:30%;width:auto}
-.tB.b1{left:1%;height:24%;bottom:25%}.tB.b2{left:17%}.tB.b3{right:15%}.tB.b4{right:0;height:24%;bottom:25%}
-.tFlower{width:2.2em;height:2.2em;border-radius:50%;background:#ff9fc0;border:.35em solid #3b2a22}
-.tFlower.f1{left:40%;bottom:12%}.tFlower.f2{left:60%;bottom:9%;background:#ffe27a}.tFlower.f3{left:8%;bottom:10%;background:#c9a4f0}.tFlower.f4{right:9%;bottom:13%}
-.tChar{bottom:3%;height:48%;width:auto}.tChar.me{left:23%}.tChar.fr{right:23%;transform:scaleX(-1)}
-.tLogo{position:absolute;left:0;right:0;top:6%;text-align:center;white-space:nowrap;font-family:var(--font);line-height:1}
+/* 시작 버튼은 배경 가운데 아이를 가리지 않게 왼쪽 아래 길 위에 (#tStart left:27%) */
+/* 배경은 그림 한 장 (2026-12-05): 가벼운 webp 약 150KB, 안 되는 기기는 jpg. 그림이 오기 전엔 하늘색 */
+.tBg,.tBg img{position:absolute;inset:0;width:100%;height:100%;display:block}.tBg img{object-fit:cover;object-position:50% 60%}
+.tLogo{position:absolute;left:0;right:0;top:4%;margin:0;text-align:center;white-space:nowrap;font-family:var(--font);line-height:1}
 .tLogo img{height:15em;width:auto;max-width:90%}
-.tLogo span{display:inline-block;font-size:7em;margin:0 -.02em;color:#ffb3cb;
+.tLogo span{display:inline-block;font-size:6.2em;margin:0 -.02em;color:#ffb3cb;
   text-shadow:.05em 0 0 #3b2a22,-.05em 0 0 #3b2a22,0 .05em 0 #3b2a22,0 -.05em 0 #3b2a22,.035em .035em 0 #3b2a22,-.035em .035em 0 #3b2a22,.035em -.035em 0 #3b2a22,-.035em -.035em 0 #3b2a22,0 .11em 0 #3b2a22}
 .tLogo span:nth-child(2){color:#ffd76a}.tLogo span:nth-child(3){color:#9fe0c8}.tLogo span:nth-child(4){color:#a8d4ff}.tLogo span:nth-child(5){color:#d6b8f7}.tLogo span:nth-child(6){color:#ffc29e}
-.tLogo .two{font-size:5.2em;width:1.25em;height:1.25em;line-height:1.3;border-radius:50%;background:#ff7fa8;color:#fff;border:.09em solid #3b2a22;text-shadow:none;margin-left:.15em;vertical-align:.35em;box-shadow:0 .08em 0 #3b2a22;transform:rotate(12deg)}
+.tLogo .two{font-size:4.6em;width:1.25em;height:1.25em;line-height:1.3;border-radius:50%;background:#ff7fa8;color:#fff;border:.09em solid #3b2a22;text-shadow:none;margin-left:.15em;vertical-align:.35em;box-shadow:0 .08em 0 #3b2a22;transform:rotate(12deg)}
 #title.move .tLogo span{animation:tBob 2.4s ease-in-out infinite}
 .tLogo span:nth-child(2){animation-delay:-.3s!important}.tLogo span:nth-child(3){animation-delay:-.6s!important}.tLogo span:nth-child(4){animation-delay:-.9s!important}.tLogo span:nth-child(5){animation-delay:-1.2s!important}.tLogo span:nth-child(6){animation-delay:-1.5s!important}.tLogo span:nth-child(7){animation-delay:-1.8s!important}
 @keyframes tBob{50%{transform:translateY(-.08em)}}
-#tStart{position:absolute;left:50%;bottom:13%;transform:translateX(-50%);font-family:var(--font);font-size:5.2em;color:#fff;background:#ff8a7a;border:.09em solid #3b2a22;border-radius:999px;padding:.12em 1.1em .18em .9em;box-shadow:0 .12em 0 #3b2a22;cursor:pointer;
+#tStart{position:absolute;left:27%;bottom:6%;transform:translateX(-50%);font-family:var(--font);font-size:5.2em;color:#fff;background:#ff8a7a;border:.09em solid #3b2a22;border-radius:999px;padding:.12em 1.1em .18em .9em;box-shadow:0 .12em 0 #3b2a22;cursor:pointer;
   text-shadow:.04em .04em 0 #3b2a22,-.04em .04em 0 #3b2a22,.04em -.04em 0 #3b2a22,-.04em -.04em 0 #3b2a22}
 #tStart::before{content:"";display:inline-block;width:0;height:0;border-style:solid;border-width:.32em 0 .32em .5em;border-color:transparent transparent transparent #fff;margin-right:.3em;vertical-align:.02em;filter:drop-shadow(0 0 .04em #3b2a22) drop-shadow(0 0 .02em #3b2a22)}
 #title.move #tStart{animation:tPulse 1.6s ease-in-out infinite}
 #title.wait #tStart{animation:none;background:#c9b8d8;font-size:3.6em}#title.wait #tStart::before{display:none}
 @keyframes tPulse{50%{transform:translateX(-50%) scale(1.06)}}
 #tStart:active{box-shadow:0 .04em 0 #3b2a22;margin-bottom:-.08em}
-.mbtn{position:absolute;width:44px;height:44px;border-radius:50%;border:3px solid var(--ink);background:#fff;padding:0;font-size:22px;line-height:1;cursor:pointer}
-.mbtn.off{opacity:.6}
-#tMusic{right:2%;top:3%;width:6.4em;height:6.4em;font-size:inherit;border-width:.35em}#tMusic span{font-size:3.2em}
+.mbtn{position:absolute;width:44px;height:44px;border-radius:50%;border:3px solid #3b2a22;background:rgba(255,255,255,.92);padding:0;font-size:22px;line-height:1;cursor:pointer;box-shadow:0 3px 0 rgba(59,42,34,.3);display:grid;place-items:center}
+.mbtn:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(59,42,34,.3)}
+/* 버튼 그림(2026-12-05): 이모지 대신 같은 굵기의 선 그림. 음악을 끄면 빗금이 생겨요 */
+.mbtn .ic{width:62%;height:62%;display:block}.mbtn .sl{display:none}.mbtn.off .sl{display:inline}.mbtn.off{background:rgba(255,255,255,.75)}.mbtn.off .ic circle{fill:#e7d9e0}
+#tMusic{right:2%;top:3%;width:6.4em;height:6.4em;font-size:inherit;border-width:.35em;box-shadow:0 .35em 0 rgba(59,42,34,.3)}
 #wMusic{left:64px;bottom:14px;opacity:.85;z-index:1}
 #wExit{left:116px;bottom:14px;opacity:.85;z-index:1}#wFull{left:168px;bottom:14px;opacity:.85;z-index:1}#wFull[hidden]{display:none}
-#tExit{left:2%;top:3%;width:6.4em;height:6.4em;font-size:inherit;border-width:.35em}#tExit span{font-size:3.2em}
-#tOut{position:absolute;left:2%;top:calc(3% + 7.4em);font-family:var(--font);font-size:2.4em;background:#fee500;color:#3b2a22;border:.14em solid #3b2a22;border-radius:999px;padding:.25em .7em;cursor:pointer}#tOut[hidden]{display:none}
+#tExit{left:2%;top:3%;width:6.4em;height:6.4em;font-size:inherit;border-width:.35em;box-shadow:0 .35em 0 rgba(59,42,34,.3)}
+#tOut{position:absolute;right:2%;bottom:4%;display:flex;align-items:center;gap:.35em;font-family:var(--font);font-size:2.6em;background:rgba(255,255,255,.92);color:#3b2a22;border:.13em solid #3b2a22;border-radius:999px;padding:.22em .8em .22em .3em;cursor:pointer;box-shadow:0 .13em 0 rgba(59,42,34,.3)}#tOut .ic{width:1.5em;height:1.5em;display:block}#tOut:active{transform:translateY(.08em);box-shadow:0 .04em 0 rgba(59,42,34,.3)}#tOut[hidden]{display:none}
 .byeBox{position:absolute;inset:0;z-index:60;display:none;place-items:center;background:rgba(59,44,63,.45);font-family:var(--font)}
 .byeBox.on{display:grid}
 .byeBox div{background:#fff;border:4px solid var(--ink);border-radius:28px;padding:18px 22px;text-align:center;color:var(--ink);font-size:22px;max-width:86%}
@@ -184,29 +180,21 @@ html.kk .kkBox{display:grid}
     <div class="room" id="room"></div>
     <button class="rbtn qbtn" id="qBtn" type="button" aria-label="화질" aria-expanded="false"></button>
     <div class="qMenu" id="qMenu" role="menu" aria-label="화질 고르기"></div>
-    <button class="mbtn" id="wMusic" type="button" aria-label="음악 켜기·끄기"><span>🎵</span></button>
-    <button class="mbtn" id="wExit" type="button" aria-label="처음 화면으로 나가기"><span>🚪</span></button>
+    <button class="mbtn" id="wMusic" type="button" aria-label="음악 켜기·끄기"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.5V5.5l10.5-2v12" fill="none" stroke="#3b2a22" stroke-width="2.4" stroke-linejoin="round"/><circle cx="6.3" cy="17.6" r="2.9" fill="#ff7fa8" stroke="#3b2a22" stroke-width="2"/><circle cx="16.8" cy="15.6" r="2.9" fill="#ff7fa8" stroke="#3b2a22" stroke-width="2"/><path class="sl" d="M3.5 3.5l17 17" stroke="#3b2a22" stroke-width="2.6" stroke-linecap="round"/></svg></button>
+    <button class="mbtn" id="wExit" type="button" aria-label="처음 화면으로 나가기"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 3.5H6.5a1.5 1.5 0 0 0-1.5 1.5v14a1.5 1.5 0 0 0 1.5 1.5h7" fill="none" stroke="#3b2a22" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 12h10.5M17 8.3l3.7 3.7-3.7 3.7" fill="none" stroke="#ff6f9c" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <button class="mbtn" id="wFull" type="button" aria-label="화면 크게" hidden><span>⛶</span></button>
     <div class="room nail" id="nail"></div>
     <div class="room snow" id="snow"><button type="button" id="snowExit" title="작은 지구로 나가기" aria-label="작은 지구로 나가기"><span aria-hidden="true">🌍</span>나가기</button></div>
   </div>
   <div id="title" class="move">
-    <div class="tScene" aria-hidden="true">
-      <div class="tSun"></div><div class="tCloud c1"></div><div class="tCloud c2"></div><div class="tCloud c3"></div>
-      <div class="tHill back"></div>
-      <picture><source srcset="world/school.webp" type="image/webp"><img class="tB b1" src="world/school.png" alt=""></picture><picture><source srcset="world/cafe.webp" type="image/webp"><img class="tB b4" src="world/cafe.png" alt=""></picture>
-      <div class="tHill"></div>
-      <picture><source srcset="world/home.webp" type="image/webp"><img class="tB b2" src="world/home.png" alt=""></picture><picture><source srcset="world/salon.webp?v=2" type="image/webp"><img class="tB b3" src="world/salon.png?v=2" alt=""></picture>
-      <div class="tFlower f1"></div><div class="tFlower f2"></div><div class="tFlower f3"></div><div class="tFlower f4"></div>
-    </div>
-    <canvas class="tChar me" aria-hidden="true" width="1" height="1"></canvas><canvas class="tChar fr" aria-hidden="true" width="1" height="1"></canvas>
+    <picture class="tBg"><source srcset="art/title/bg.webp" type="image/webp"><img src="art/title/bg.jpg" alt="" aria-hidden="true" decoding="async" fetchpriority="high"></picture>
     <h1 class="tLogo" aria-label="마음대로마을 2"><span>마</span><span>음</span><span>대</span><span>로</span><span>마</span><span>을</span><span class="two">2</span></h1>
     <button type="button" id="tStart">시작!</button>
-    <button type="button" class="mbtn" id="tMusic" aria-label="음악 켜기·끄기"><span>🎵</span></button>
-    <button type="button" class="mbtn" id="tExit" aria-label="게임 끄기"><span>🚪</span></button>
-    <button type="button" id="tOut" hidden>크게 열기</button>
+    <button type="button" class="mbtn" id="tMusic" aria-label="음악 켜기·끄기"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.5V5.5l10.5-2v12" fill="none" stroke="#3b2a22" stroke-width="2.4" stroke-linejoin="round"/><circle cx="6.3" cy="17.6" r="2.9" fill="#ff7fa8" stroke="#3b2a22" stroke-width="2"/><circle cx="16.8" cy="15.6" r="2.9" fill="#ff7fa8" stroke="#3b2a22" stroke-width="2"/><path class="sl" d="M3.5 3.5l17 17" stroke="#3b2a22" stroke-width="2.6" stroke-linecap="round"/></svg></button>
+    <button type="button" class="mbtn" id="tExit" aria-label="게임 끄기"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 3.5H6.5a1.5 1.5 0 0 0-1.5 1.5v14a1.5 1.5 0 0 0 1.5 1.5h7" fill="none" stroke="#3b2a22" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 12h10.5M17 8.3l3.7 3.7-3.7 3.7" fill="none" stroke="#ff6f9c" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <button type="button" id="tOut" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="5" fill="#ff7fa8" stroke="#3b2a22" stroke-width="2.2"/><path d="M12 8v8M8 12h8" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg><span>크게 열기</span></button>
     <div class="kkBox" id="kkBox"><div><p id="kkMsg">크롬에서 크게 여는 중이에요…</p><button type="button" id="kkAgain">다시 열기</button><button type="button" class="no" id="kkStay">여기서 그냥 놀기</button></div></div>
-    <div class="byeBox" id="homeBox"><div><p id="homeTtl">📲 홈 화면에 놓고 크게 하기</p><ol id="homeSteps"></ol><button type="button" class="no" id="homeOk">알겠어요</button></div></div>
+    <div class="byeBox" id="homeBox"><div><p id="homeTtl">홈 화면에 추가하고 크게 하기</p><ol id="homeSteps"></ol><button type="button" class="no" id="homeOk">알겠어요</button></div></div>
     <div class="byeBox" id="byeBox"><div><p id="byeMsg">게임을 끌까요?</p><button type="button" id="byeYes">끄기</button><button type="button" class="no" id="byeNo">더 놀래요</button></div></div>
   </div>
   <div class="nameBox" id="nameBox"><div><input id="nameIn" maxlength="6" placeholder="이름" aria-label="새 친구 이름"><button id="nameOk" type="button" aria-label="이름 정하기"></button></div></div>
@@ -964,7 +952,7 @@ window.World = (() => {
   }
 
   // ---------- 그리기 ----------
-  let charImg = null, walk = 0, hits = [];
+  let charImg = null, walk = 0, hits = [], meA = 1;   // meA: 내 캐릭터 진하기 (건물에 들어갈 때 스르륵 사라져요)
   function render() {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (skyImg) { const k = Math.max(W / skyImg.width, H * .75 / skyImg.height);   // 하늘 그림: 화면 위쪽을 꽉 채움
@@ -995,9 +983,9 @@ window.World = (() => {
     ctx.strokeStyle = '#f7e7c4'; ctx.lineWidth = H * .075; ctx.beginPath(); ctx.arc(cx, cy, path, 0, 7); ctx.stroke();      // 길
     ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 3; ctx.setLineDash([H * .03, H * .03]); ctx.lineDashOffset = -st.theta * RAD * path;
     ctx.beginPath(); ctx.arc(cx, cy, path, 0, 7); ctx.stroke(); ctx.setLineDash([]);
-    if (charImg) { const ch = H * .36, cw = ch * charImg.width / charImg.height, bob = Math.abs(Math.sin(walk)) * H * .015;
+    if (charImg && meA > 0) { ctx.globalAlpha = meA; const ch = H * .36, cw = ch * charImg.width / charImg.height, bob = Math.abs(Math.sin(walk)) * H * .015;
       ctx.fillStyle = 'rgba(59,44,63,.14)'; ctx.beginPath(); ctx.ellipse(cx, cy - path + H * .01, ch * .22, ch * .04, 0, 0, 7); ctx.fill();
-      ctx.drawImage(charImg, cx - cw / 2, cy - path - ch + H * .02 - bob, cw, ch); }
+      ctx.drawImage(charImg, cx - cw / 2, cy - path - ch + H * .02 - bob, cw, ch); ctx.globalAlpha = 1; }
     deco.filter(d => d.r >= .44).forEach(drawDeco);
     snowfall();
   }
@@ -1066,8 +1054,50 @@ window.World = (() => {
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   function tap(p) {
     const h = hits.slice().reverse().find(h => Math.hypot(h.x - p.x, h.y - p.y) < h.r);
-    if (h) goTo(h.p.at, () => enter(h.p)); else snap();
+    if (zooming) return;
+    if (h) goTo(h.p.at, () => zoomIn(h.p)); else snap();
   }
+
+  // ---------- 건물 줌인·줌아웃 (2026-12) ----------
+  // 건물을 누르면: 건물이 가운데로 와서 → 화면이 그 건물 문 쪽으로 쑥 커지고 → 커지는 끝무렵에 건물 안이 스르륵 나타나요.
+  // 나올 때는 반대로: 건물 안이 사라지면서 지구가 크게 보이던 데서 원래 크기로 작아져요.
+  // 건물 안은 줌을 시작할 때 바로 열어요(투명하게) → 그동안 건물 안이 읽히고, 건물 안 노래도 줌과 같이 서서히 겹쳐 바뀌어요.
+  const ZOOM = 3.4, Z_IN = 800, Z_OUT = 650;
+  let zooming = 0, zPt = null;
+  const still = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
+  function zPoint(p) {                     // 그 건물 문 근처(그림 아래쪽 1/3)
+    const h = hits.find(h => h.p === p); return h ? { x: h.x, y: h.y + h.r * .2 } : { x: W / 2, y: H * .55 };
+  }
+  function zSet(z, e, P) {                 // z: 배율, e: 0→1 (그 점이 화면 가운데로 옮겨 가는 정도)
+    if (z <= 1.001) { cv.style.transform = ''; return; }
+    const tx = P.x + (W / 2 - P.x) * e - z * P.x, ty = P.y + (H / 2 - P.y) * e - z * P.y;
+    cv.style.transform = `translate(${tx}px,${ty}px) scale(${z})`;
+  }
+  const layer = () => ['snow', 'room'].map($).find(r => r.classList.contains('on'));
+  function anim(ms, f, done) { const t0 = performance.now();
+    const step = now => { const t = Math.min(1, (now - t0) / ms); f(t); if (t < 1) requestAnimationFrame(step); else done && done(); };
+    requestAnimationFrame(step); }
+  function zoomIn(p) {
+    if (still()) { enter(p); return; }
+    zooming = 1; zPt = zPoint(p); el.classList.add('zoom');
+    ['room', 'snow'].forEach(id => $(id).style.opacity = 0);
+    enter(p); const L = layer();
+    anim(Z_IN, t => {
+      const e = t * t * (3 - 2 * t), z = Math.pow(ZOOM, t * t);   // 처음엔 천천히, 점점 빨리 쑥
+      meA = Math.max(0, 1 - t / .45); render(); zSet(z, e, zPt); if (L) L.style.opacity = Math.max(0, (t - .62) / .38);
+    }, () => { if (L) L.style.opacity = ''; meA = 1; zSet(1); el.classList.remove('zoom'); zooming = 0; });
+  }
+  // L: 지금 열려 있는 건물/눈싸움 화면, close: 그 화면을 실제로 닫는 일
+  function zoomOut(L, close) {
+    if (still() || !L || !el.classList.contains('on')) { close(); kick(); return; }
+    zooming = 1; el.classList.add('zoom'); const P = zPt || { x: W / 2, y: H * .55 };
+    meA = 0; zSet(ZOOM, 1, P); render();
+    anim(Z_OUT, t => {
+      const u = 1 - t, e = u * u * (3 - 2 * u), z = Math.pow(ZOOM, u * u);
+      meA = Math.max(0, (t - .5) / .5); render(); zSet(z, e, P); L.style.opacity = Math.max(0, 1 - t / .35);
+    }, () => { close(); L.style.opacity = ''; meA = 1; zSet(1); el.classList.remove('zoom'); zooming = 0; kick(); });
+  }
+  const zReset = () => { meA = 1; zSet(1); ['room', 'snow'].forEach(id => $(id).style.opacity = ''); el.classList.remove('zoom'); zooming = 0; };
 
   // ---------- 아래 마을 이름표 (규나가 직접 씀) ----------
   let shown = '';
@@ -1098,7 +1128,7 @@ window.World = (() => {
     c.getContext('2d').drawImage(src, 0, 0, src.width, h, (c.width - src.width) / 2, c.height - h, src.width, h); return c.toDataURL('image/png'); }
   let frame = null, want = null;
   // 건물 안·네일 파일 주소에 버전을 붙여요: 휴대폰 브라우저가 예전 rooms.html을 기억하고 있어도 새 파일을 받아요 (새 건물이 빈 하늘색 화면으로 보이던 문제)
-  const V3_BUILD = '20261205c-galbig';
+  const V3_BUILD = '20261205d-galbig';
   let lastOpen = null;
   const send = () => { if (want && frame && frame._ok) { if (want.v3open) lastOpen = want; frame.contentWindow.postMessage(want, '*'); want = null; } };
   // ---------- 눈놀이 광장 = 마음대로눈싸움 (따로 있는 게임을 그대로 빌려 보여 줘요. 눈싸움 파일은 고치지 않아요) ----------
@@ -1114,7 +1144,7 @@ window.World = (() => {
     setTimeout(() => { try { f.focus(); } catch (e) {} }, 300);
   }
   function closeSnow() { const s = $('snow'), f = s.querySelector('iframe'); if (f) { f.src = 'about:blank'; f.remove(); } s.classList.remove('on'); if (window.BGM) BGM.hold(false); kick(); }
-  $('snowExit').onclick = closeSnow;
+  $('snowExit').onclick = () => zoomOut($('snow'), closeSnow);
   function enter(p) {
     if (p.id === 'snowyard') { openSnow(); return; }
     const r = $('room'); r.classList.add('on');
@@ -1151,16 +1181,16 @@ window.World = (() => {
     if (d.v3 === 'close' || d.v3 === 'maker' || d.v3 === 'unknown') roomSong(0);   // 건물을 나가면 바로 마을 음악으로
     if (d.v3 === 'unknown') {   // 건물 안 파일이 이 건물을 모르면(예전 파일) 새로 받아서 한 번 더 열어요
       if (frame && !frame._rb && lastOpen) { frame._rb = 1; frame._ok = 0; want = lastOpen; frame.src = 'rooms.html?v=' + V3_BUILD + '-' + Date.now(); }
-      else { $('room').classList.remove('on'); kick(); }
+      else { zReset(); $('room').classList.remove('on'); kick(); }
       return;
     }
-    if (d.v3 === 'close') { $('room').classList.remove('on'); kick(); }
+    if (d.v3 === 'close') { zoomOut($('room'), () => $('room').classList.remove('on')); }
     if (d.v3 === 'beauty') { beauty(d); return; }
     if (d.v3 === 'nail') { openNail(d.mode); return; }
     if (d.nail === 'close') { closeNail(); return; }
     // 옷가게 탈의실: 꾸미기에 있는 옷 중 하나를 골라 입고(저장), 새 그림을 건물 안으로 돌려보내요
     // 건물 안 사람 버튼(친구 꾸미기) → 꾸미기 화면 (끝나면 그 건물로 돌아와요)
-    if (d.v3 === 'maker') { $('room').classList.remove('on'); el.classList.remove('on'); dressFor(d.id, true); return; }
+    if (d.v3 === 'maker') { zReset(); $('room').classList.remove('on'); el.classList.remove('on'); dressFor(d.id, true); return; }
     const made = madeList().some(m => m.id === d.id);
     if (d.v3 === 'dress' && made) {              // 만든 친구: 꾸미기 저장(v3made)의 옷만 바꿔요
       const all_ = JSON.parse(localStorage.getItem('v3made') || '[]'), m = all_.find(x => x.id === d.id);
@@ -1246,7 +1276,7 @@ window.World = (() => {
     if (o && o.room && frame) { $('room').classList.add('on'); sync(o.add); }   // 건물에서 꾸미러 왔으면 그 건물로
   }
   addEventListener('resize', () => { if (el.classList.contains('on')) { size(); kick(); } });
-  const go = id => { const p = WORLD.places.find(x => x.id === id); if (p) enter(p); };   // 바로 들어가기 (테스트·나중에 바로가기 버튼용)
+  const go = id => { const p = WORLD.places.find(x => x.id === id); if (p) { zPt = null; enter(p); } };   // 바로 들어가기 (테스트·나중에 바로가기 버튼용)
   return { open, go };
 })();
 </script>
@@ -1340,7 +1370,7 @@ window.BGM = (() => {
     load(SFX_FILES[name], b => { if (!b) return; const s = ctx.createBufferSource(), g = ctx.createGain(); g.gain.value = .9; s.buffer = b; s.connect(g); g.connect(ctx.destination); s.start(0); });
   }
   const btns = [];
-  function show() { const on = musicOn(); btns.forEach(b => { b.classList.toggle('off', !on); b.firstChild.textContent = on ? '🎵' : '🔇'; }); }
+  function show() { const on = musicOn(); btns.forEach(b => { b.classList.toggle('off', !on); if (!b.querySelector('svg')) b.firstChild.textContent = on ? '🎵' : '🔇'; }); }
   function toggle() {
     const on = !musicOn();
     try { localStorage.setItem('v3bgm', on ? '1' : '0');
@@ -1411,14 +1441,12 @@ window.V3Screen = (() => {
 })();
 
 // ---------- 타이틀 화면 ----------
-// 그림이 오면 ART에 주소를 넣어요 (예: bg:'art/title/bg.jpg', logo:'art/title/logo.png'). 비어 있으면 코드로 그린 화면.
+// 배경 = 그림 한 장(art/title/bg.webp·jpg, HTML의 .tBg), 로고 글자·버튼은 코드로 그려요
 (() => {
-  const ART = { bg: '', logo: '' };
   const T = document.getElementById('title'); if (!T) return;
-  if (ART.bg) { const i = new Image(); i.onload = () => { T.style.backgroundImage = 'url(' + ART.bg + ')'; T.classList.add('art'); }; i.src = ART.bg; }
-  if (ART.logo) { const i = new Image(); i.alt = '마음대로마을2'; i.onload = () => { const h = T.querySelector('.tLogo'); h.innerHTML = ''; h.appendChild(i); }; i.src = ART.logo; }
   if (window.V3Q && V3Q.level === 'low') T.classList.remove('move');   // 느린 기기: 글자 통통 움직임 끄기
-  const fit = () => { const w = T.offsetWidth, h = T.offsetHeight; T.style.fontSize = Math.min(w / 100, h / 56.25) + 'px'; };
+  // 타이틀이 숨어 있을 때(게임 중) 화면 크기가 바뀌면 크기가 0으로 재져서, 🚪로 돌아오면 글자·버튼이 안 보였어요 → 숨어 있으면 건너뛰고, 돌아올 때 다시 재요
+  const fit = () => { const w = T.offsetWidth, h = T.offsetHeight; if (!w || !h) return; T.style.fontSize = Math.min(w / 100, h / 56.25) + 'px'; };
   fit(); addEventListener('resize', fit);
   BGM.bind(document.getElementById('tMusic')); BGM.bind(document.getElementById('wMusic'));
   BGM.preload(); BGM.play('title');
@@ -1446,18 +1474,12 @@ window.V3Screen = (() => {
     T.classList.add('wait'); prog();
     V3_READY.then(() => { if (going && T.classList.contains('wait')) goOn(); });
   };
-  // 내 캐릭터(+친구 하나)를 타이틀에 세워요: 꾸미기 그림이 다 읽힌 뒤에 그려요
-  window.titleChars = () => { if (T.hidden) return; try {
-    const size = (window.V3Q || {}).snap || 520;
-    draw(T.querySelector('.tChar.me'), S, crop('full', S), size);
-    const id = Object.keys(window.FRIENDS || {})[0];
-    // 친구 그림이 다 오면 그려요 (덜 온 채로 그리면 머리가 없어 보여요)
-    if (id && window.MAKER_READY && typeof cfgOf === 'function') { const c = cfgOf(id); draw(T.querySelector('.tChar.fr'), c, crop('full', c), size); }
-  } catch (e) {} };
-  if (window.MAKER_READY) titleChars();
+  // 예전엔 내 캐릭터와 친구를 타이틀에 그렸어요 (옷·머리 그림을 다 받아야 해서 느렸어요). 이제 배경 그림 한 장이라 할 일이 없어요
+  window.titleChars = () => {};
   // 🚪 (작은 지구 왼쪽 아래): 전체 화면을 풀고 타이틀로 돌아와요
   window.backToTitle = () => {
     if (window.v3Hush) v3Hush(); V3Screen.exit(); going = false; T.hidden = false; T.classList.remove('go', 'bye', 'wait'); startBtn.textContent = startLabel;
+    fit(); requestAnimationFrame(fit); setTimeout(fit, 400);   // 전체 화면이 풀리며 크기가 바뀌어도 다시 맞춰요
     BGM.play('title', true); titleChars();
   };
   document.getElementById('wExit').onclick = e => { e.stopPropagation(); BGM.sfx('tap'); backToTitle(); };
@@ -1481,10 +1503,10 @@ window.V3Screen = (() => {
   document.getElementById('kkAgain').onclick = e => { e.stopPropagation(); S.openOutside(); };
   document.getElementById('kkStay').onclick = e => { e.stopPropagation(); document.documentElement.classList.remove('kk'); };
   if (S.kakao) {
-    out.textContent = S.ios ? '사파리에서 크게 열기' : '크롬에서 크게 열기'; out.hidden = false;
+    out.lastChild.textContent = S.ios ? '사파리에서 크게 열기' : '크롬에서 크게 열기'; out.hidden = false;
     out.onclick = e => { e.stopPropagation(); S.openOutside(); };
   } else if (S.touch && !S.standalone()) {
-    out.textContent = '📲 홈 화면에 놓기'; out.hidden = false;
+    out.lastChild.textContent = '홈 화면에 추가'; out.hidden = false;
     out.onclick = e => { e.stopPropagation(); if (!S.install()) home.classList.add('on'); };
   }
 })();
