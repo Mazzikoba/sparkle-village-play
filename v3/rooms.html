@@ -256,7 +256,7 @@ body.dv-full #app{max-width:none!important;max-height:none!important;width:100%!
 .dv-trash.drop b{animation:dvBagJig .5s ease infinite}
 .dv-place:has(.dv-trash.show) .dv-fab{visibility:hidden}
 /* 집힌 가방 물건: 서랍에 가려지지 않게 손가락 위에 떠서 따라다녀요 */
-.dv-ghost{position:absolute;z-index:30;width:62px;height:62px;margin:-96px 0 0 -31px;pointer-events:none;display:none;align-items:center;justify-content:center;
+.dv-ghost{position:absolute;z-index:30;width:62px;height:62px;margin:-62px 0 0 -31px;pointer-events:none;display:none;align-items:center;justify-content:center;
   background:rgba(255,255,255,.92);border:2.5px solid #FFB347;border-radius:16px;box-shadow:0 8px 18px rgba(0,0,0,.25);transform:rotate(-6deg)}
 .dv-ghost.on{display:flex}.dv-ghost .pic{width:50px;height:50px;display:flex;align-items:center;justify-content:center}.dv-ghost .pic svg,.dv-ghost .pic img{width:100%;height:100%;object-fit:contain}
 .dv-chip.grab{transform:scale(1.12) translateY(-4px);box-shadow:0 6px 14px rgba(0,0,0,.2);transition:transform .12s}
@@ -1642,6 +1642,7 @@ ${[['#FFB3D1', '#FFD6E7', 36], ['#4B3D9C', '#6B5BC4', 70], ['#9EE6C4', '#C9F2DE'
     o.x = clamp((cx - r.left + cam - drag.ox) / WW, 0, 1);
     o.y = clamp((cy - r.top - drag.oy) / H, .05, 1.25);
     if (drag.fromBag && !isChar(o)) { trashEl.classList.add('show'); if (cy > BR(trayEl).top - 50) ghostAt(cx, cy); else ghostOff(); }   // 가방에서 꺼낸 물건: 가운데 가방 원 대신 가방 칸 왼쪽에 🗑️만 (Nojam: 꺼낼 때 원이 걸리적거려요)
+    else if (trayOpen) { bagZone.classList.remove('show'); bagF = 0; }   // 서랍이 열려 있으면 🎒 원 X (꺼낼 때 걸려요, Nojam) — 서랍에 놓으면 가방에 들어가요
     else {   // 2026-12: 🎒 원은 끌어서 화면 아래쪽으로 내려올수록 반투명으로 서서히 나타나요 (누르자마자 꼭 넣어야 할 것 같지 않게)
       bagZone.classList.add('show');
       const zb = BR(bagZone), zc = zb.top + zb.height / 2;
