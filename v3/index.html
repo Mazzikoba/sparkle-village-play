@@ -140,13 +140,15 @@ body{background:var(--bg);color:var(--ink);font-family:var(--font);background-im
 #title.wait #tStart{animation:none;background:#c9b8d8;font-size:3.6em}#title.wait #tStart::before{display:none}
 @keyframes tPulse{50%{transform:translateX(-50%) scale(1.06)}}
 #tStart:active{box-shadow:0 .04em 0 #3b2a22;margin-bottom:-.08em}
-.mbtn{position:absolute;width:44px;height:44px;border-radius:50%;border:3px solid var(--ink);background:#fff;padding:0;font-size:22px;line-height:1;cursor:pointer}
-.mbtn.off{opacity:.6}
-#tMusic{right:2%;top:3%;width:6.4em;height:6.4em;font-size:inherit;border-width:.35em}#tMusic span{font-size:3.2em}
+.mbtn{position:absolute;width:44px;height:44px;border-radius:50%;border:3px solid #3b2a22;background:rgba(255,255,255,.92);padding:0;font-size:22px;line-height:1;cursor:pointer;box-shadow:0 3px 0 rgba(59,42,34,.3);display:grid;place-items:center}
+.mbtn:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(59,42,34,.3)}
+/* 버튼 그림(2026-12-05): 이모지 대신 같은 굵기의 선 그림. 음악을 끄면 빗금이 생겨요 */
+.mbtn .ic{width:62%;height:62%;display:block}.mbtn .sl{display:none}.mbtn.off .sl{display:inline}.mbtn.off{background:rgba(255,255,255,.75)}.mbtn.off .ic circle{fill:#e7d9e0}
+#tMusic{right:2%;top:3%;width:6.4em;height:6.4em;font-size:inherit;border-width:.35em;box-shadow:0 .35em 0 rgba(59,42,34,.3)}
 #wMusic{left:64px;bottom:14px;opacity:.85;z-index:1}
 #wExit{left:116px;bottom:14px;opacity:.85;z-index:1}#wFull{left:168px;bottom:14px;opacity:.85;z-index:1}#wFull[hidden]{display:none}
-#tExit{left:2%;top:3%;width:6.4em;height:6.4em;font-size:inherit;border-width:.35em}#tExit span{font-size:3.2em}
-#tOut{position:absolute;left:2%;top:calc(3% + 7.4em);font-family:var(--font);font-size:2.4em;background:#fee500;color:#3b2a22;border:.14em solid #3b2a22;border-radius:999px;padding:.25em .7em;cursor:pointer}#tOut[hidden]{display:none}
+#tExit{left:2%;top:3%;width:6.4em;height:6.4em;font-size:inherit;border-width:.35em;box-shadow:0 .35em 0 rgba(59,42,34,.3)}
+#tOut{position:absolute;right:2%;bottom:4%;display:flex;align-items:center;gap:.35em;font-family:var(--font);font-size:2.6em;background:rgba(255,255,255,.92);color:#3b2a22;border:.13em solid #3b2a22;border-radius:999px;padding:.22em .8em .22em .3em;cursor:pointer;box-shadow:0 .13em 0 rgba(59,42,34,.3)}#tOut .ic{width:1.5em;height:1.5em;display:block}#tOut:active{transform:translateY(.08em);box-shadow:0 .04em 0 rgba(59,42,34,.3)}#tOut[hidden]{display:none}
 .byeBox{position:absolute;inset:0;z-index:60;display:none;place-items:center;background:rgba(59,44,63,.45);font-family:var(--font)}
 .byeBox.on{display:grid}
 .byeBox div{background:#fff;border:4px solid var(--ink);border-radius:28px;padding:18px 22px;text-align:center;color:var(--ink);font-size:22px;max-width:86%}
@@ -174,8 +176,8 @@ html.kk .kkBox{display:grid}
     <div class="room" id="room"></div>
     <button class="rbtn qbtn" id="qBtn" type="button" aria-label="화질" aria-expanded="false"></button>
     <div class="qMenu" id="qMenu" role="menu" aria-label="화질 고르기"></div>
-    <button class="mbtn" id="wMusic" type="button" aria-label="음악 켜기·끄기"><span>🎵</span></button>
-    <button class="mbtn" id="wExit" type="button" aria-label="처음 화면으로 나가기"><span>🚪</span></button>
+    <button class="mbtn" id="wMusic" type="button" aria-label="음악 켜기·끄기"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.5V5.5l10.5-2v12" fill="none" stroke="#3b2a22" stroke-width="2.4" stroke-linejoin="round"/><circle cx="6.3" cy="17.6" r="2.9" fill="#ff7fa8" stroke="#3b2a22" stroke-width="2"/><circle cx="16.8" cy="15.6" r="2.9" fill="#ff7fa8" stroke="#3b2a22" stroke-width="2"/><path class="sl" d="M3.5 3.5l17 17" stroke="#3b2a22" stroke-width="2.6" stroke-linecap="round"/></svg></button>
+    <button class="mbtn" id="wExit" type="button" aria-label="처음 화면으로 나가기"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 3.5H6.5a1.5 1.5 0 0 0-1.5 1.5v14a1.5 1.5 0 0 0 1.5 1.5h7" fill="none" stroke="#3b2a22" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 12h10.5M17 8.3l3.7 3.7-3.7 3.7" fill="none" stroke="#ff6f9c" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <button class="mbtn" id="wFull" type="button" aria-label="화면 크게" hidden><span>⛶</span></button>
     <div class="room nail" id="nail"></div>
     <div class="room snow" id="snow"><button type="button" id="snowExit" title="작은 지구로 나가기" aria-label="작은 지구로 나가기"><span aria-hidden="true">🌍</span>나가기</button></div>
@@ -184,11 +186,11 @@ html.kk .kkBox{display:grid}
     <picture class="tBg"><source srcset="art/title/bg.webp" type="image/webp"><img src="art/title/bg.jpg" alt="" aria-hidden="true" decoding="async" fetchpriority="high"></picture>
     <h1 class="tLogo" aria-label="마음대로마을 2"><span>마</span><span>음</span><span>대</span><span>로</span><span>마</span><span>을</span><span class="two">2</span></h1>
     <button type="button" id="tStart">시작!</button>
-    <button type="button" class="mbtn" id="tMusic" aria-label="음악 켜기·끄기"><span>🎵</span></button>
-    <button type="button" class="mbtn" id="tExit" aria-label="게임 끄기"><span>🚪</span></button>
-    <button type="button" id="tOut" hidden>크게 열기</button>
+    <button type="button" class="mbtn" id="tMusic" aria-label="음악 켜기·끄기"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.5V5.5l10.5-2v12" fill="none" stroke="#3b2a22" stroke-width="2.4" stroke-linejoin="round"/><circle cx="6.3" cy="17.6" r="2.9" fill="#ff7fa8" stroke="#3b2a22" stroke-width="2"/><circle cx="16.8" cy="15.6" r="2.9" fill="#ff7fa8" stroke="#3b2a22" stroke-width="2"/><path class="sl" d="M3.5 3.5l17 17" stroke="#3b2a22" stroke-width="2.6" stroke-linecap="round"/></svg></button>
+    <button type="button" class="mbtn" id="tExit" aria-label="게임 끄기"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 3.5H6.5a1.5 1.5 0 0 0-1.5 1.5v14a1.5 1.5 0 0 0 1.5 1.5h7" fill="none" stroke="#3b2a22" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 12h10.5M17 8.3l3.7 3.7-3.7 3.7" fill="none" stroke="#ff6f9c" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <button type="button" id="tOut" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="5" fill="#ff7fa8" stroke="#3b2a22" stroke-width="2.2"/><path d="M12 8v8M8 12h8" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg><span>크게 열기</span></button>
     <div class="kkBox" id="kkBox"><div><p id="kkMsg">크롬에서 크게 여는 중이에요…</p><button type="button" id="kkAgain">다시 열기</button><button type="button" class="no" id="kkStay">여기서 그냥 놀기</button></div></div>
-    <div class="byeBox" id="homeBox"><div><p id="homeTtl">📲 홈 화면에 놓고 크게 하기</p><ol id="homeSteps"></ol><button type="button" class="no" id="homeOk">알겠어요</button></div></div>
+    <div class="byeBox" id="homeBox"><div><p id="homeTtl">홈 화면에 추가하고 크게 하기</p><ol id="homeSteps"></ol><button type="button" class="no" id="homeOk">알겠어요</button></div></div>
     <div class="byeBox" id="byeBox"><div><p id="byeMsg">게임을 끌까요?</p><button type="button" id="byeYes">끄기</button><button type="button" class="no" id="byeNo">더 놀래요</button></div></div>
   </div>
   <div class="nameBox" id="nameBox"><div><input id="nameIn" maxlength="6" placeholder="이름" aria-label="새 친구 이름"><button id="nameOk" type="button" aria-label="이름 정하기"></button></div></div>
@@ -1322,7 +1324,7 @@ window.BGM = (() => {
     load(SFX_FILES[name], b => { if (!b) return; const s = ctx.createBufferSource(), g = ctx.createGain(); g.gain.value = .9; s.buffer = b; s.connect(g); g.connect(ctx.destination); s.start(0); });
   }
   const btns = [];
-  function show() { const on = musicOn(); btns.forEach(b => { b.classList.toggle('off', !on); b.firstChild.textContent = on ? '🎵' : '🔇'; }); }
+  function show() { const on = musicOn(); btns.forEach(b => { b.classList.toggle('off', !on); if (!b.querySelector('svg')) b.firstChild.textContent = on ? '🎵' : '🔇'; }); }
   function toggle() {
     const on = !musicOn();
     try { localStorage.setItem('v3bgm', on ? '1' : '0');
@@ -1455,10 +1457,10 @@ window.V3Screen = (() => {
   document.getElementById('kkAgain').onclick = e => { e.stopPropagation(); S.openOutside(); };
   document.getElementById('kkStay').onclick = e => { e.stopPropagation(); document.documentElement.classList.remove('kk'); };
   if (S.kakao) {
-    out.textContent = S.ios ? '사파리에서 크게 열기' : '크롬에서 크게 열기'; out.hidden = false;
+    out.lastChild.textContent = S.ios ? '사파리에서 크게 열기' : '크롬에서 크게 열기'; out.hidden = false;
     out.onclick = e => { e.stopPropagation(); S.openOutside(); };
   } else if (S.touch && !S.standalone()) {
-    out.textContent = '📲 홈 화면에 놓기'; out.hidden = false;
+    out.lastChild.textContent = '홈 화면에 추가'; out.hidden = false;
     out.onclick = e => { e.stopPropagation(); if (!S.install()) home.classList.add('on'); };
   }
 })();
