@@ -1418,7 +1418,8 @@ window.V3Screen = (() => {
   if (ART.bg) { const i = new Image(); i.onload = () => { T.style.backgroundImage = 'url(' + ART.bg + ')'; T.classList.add('art'); }; i.src = ART.bg; }
   if (ART.logo) { const i = new Image(); i.alt = '마음대로마을2'; i.onload = () => { const h = T.querySelector('.tLogo'); h.innerHTML = ''; h.appendChild(i); }; i.src = ART.logo; }
   if (window.V3Q && V3Q.level === 'low') T.classList.remove('move');   // 느린 기기: 글자 통통 움직임 끄기
-  const fit = () => { const w = T.offsetWidth, h = T.offsetHeight; T.style.fontSize = Math.min(w / 100, h / 56.25) + 'px'; };
+  // 타이틀이 숨어 있을 때(게임 중) 화면 크기가 바뀌면 크기가 0으로 재져서, 🚪로 돌아오면 글자·버튼이 안 보였어요 → 숨어 있으면 건너뛰고, 돌아올 때 다시 재요
+  const fit = () => { const w = T.offsetWidth, h = T.offsetHeight; if (!w || !h) return; T.style.fontSize = Math.min(w / 100, h / 56.25) + 'px'; };
   fit(); addEventListener('resize', fit);
   BGM.bind(document.getElementById('tMusic')); BGM.bind(document.getElementById('wMusic'));
   BGM.preload(); BGM.play('title');
@@ -1458,6 +1459,7 @@ window.V3Screen = (() => {
   // 🚪 (작은 지구 왼쪽 아래): 전체 화면을 풀고 타이틀로 돌아와요
   window.backToTitle = () => {
     if (window.v3Hush) v3Hush(); V3Screen.exit(); going = false; T.hidden = false; T.classList.remove('go', 'bye', 'wait'); startBtn.textContent = startLabel;
+    fit(); requestAnimationFrame(fit); setTimeout(fit, 400);   // 전체 화면이 풀리며 크기가 바뀌어도 다시 맞춰요
     BGM.play('title', true); titleChars();
   };
   document.getElementById('wExit').onclick = e => { e.stopPropagation(); BGM.sfx('tap'); backToTitle(); };
