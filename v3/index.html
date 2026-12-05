@@ -1,4 +1,4 @@
-<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>마음대로월드2</title>
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><link rel="preload" as="image" href="art/title/bg.webp" type="image/webp"><title>마음대로월드2</title>
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#bfe6ff"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="마음대로마을2"><link rel="apple-touch-icon" href="art/icon-192.png">
 <meta name="claude:viewport-fit-sides" content="cover">
 <script>// 카카오톡 안에서 열면 타이틀 없이 바로 기본 브라우저(안드로이드 크롬 · 아이폰 사파리)로 넘겨요 → 타이틀은 한 번만
@@ -121,29 +121,19 @@ body{background:var(--bg);color:var(--ink);font-family:var(--font);background-im
 #title.bye{opacity:0;transform:scale(1.06);pointer-events:none}
 #title.go{pointer-events:none}#title.go #tStart{animation:tGo .35s ease-out forwards}
 @keyframes tGo{40%{transform:translateX(-50%) scale(.9)}100%{transform:translateX(-50%) scale(1.12)}}#title[hidden]{display:none}
-#title.art{background-size:cover;background-position:center}#title.art .tScene{display:none}
-.tScene,.tScene *,.tChar{position:absolute}.tScene{inset:0}.tScene picture{position:static}
-.tCloud{background:#fff;border:.4em solid #3b2a22;border-radius:999px;width:16em;height:5.4em}
-.tCloud::before{content:"";position:absolute;left:3em;top:-3.2em;width:7em;height:7em;border-radius:50%;background:#fff;border:.4em solid #3b2a22;border-bottom-color:transparent;border-right-color:transparent;transform:rotate(45deg)}
-.tCloud.c1{left:6%;top:12%}.tCloud.c2{right:7%;top:20%;transform:scale(.75)}.tCloud.c3{left:58%;top:6%;transform:scale(.55)}
-.tSun{right:16%;top:6%;width:9em;height:9em;border-radius:50%;background:#ffe27a;border:.45em solid #3b2a22;box-shadow:0 0 0 1.6em rgba(255,226,122,.35)}
-.tHill{left:-15%;right:-15%;bottom:-30%;height:62%;border-radius:50%;background:#a9dd8f;border:.5em solid #3b2a22}
-.tHill.back{left:30%;right:-30%;bottom:-24%;height:60%;background:#c8ecb0}
-.tB{bottom:22%;height:30%;width:auto}
-.tB.b1{left:1%;height:24%;bottom:25%}.tB.b2{left:17%}.tB.b3{right:15%}.tB.b4{right:0;height:24%;bottom:25%}
-.tFlower{width:2.2em;height:2.2em;border-radius:50%;background:#ff9fc0;border:.35em solid #3b2a22}
-.tFlower.f1{left:40%;bottom:12%}.tFlower.f2{left:60%;bottom:9%;background:#ffe27a}.tFlower.f3{left:8%;bottom:10%;background:#c9a4f0}.tFlower.f4{right:9%;bottom:13%}
-.tChar{bottom:3%;height:48%;width:auto}.tChar.me{left:23%}.tChar.fr{right:23%;transform:scaleX(-1)}
-.tLogo{position:absolute;left:0;right:0;top:6%;text-align:center;white-space:nowrap;font-family:var(--font);line-height:1}
+/* 시작 버튼은 배경 가운데 아이를 가리지 않게 왼쪽 아래 길 위에 (#tStart left:27%) */
+/* 배경은 그림 한 장 (2026-12-05): 가벼운 webp 약 150KB, 안 되는 기기는 jpg. 그림이 오기 전엔 하늘색 */
+.tBg,.tBg img{position:absolute;inset:0;width:100%;height:100%;display:block}.tBg img{object-fit:cover;object-position:50% 60%}
+.tLogo{position:absolute;left:0;right:0;top:4%;margin:0;text-align:center;white-space:nowrap;font-family:var(--font);line-height:1}
 .tLogo img{height:15em;width:auto;max-width:90%}
-.tLogo span{display:inline-block;font-size:7em;margin:0 -.02em;color:#ffb3cb;
+.tLogo span{display:inline-block;font-size:6.2em;margin:0 -.02em;color:#ffb3cb;
   text-shadow:.05em 0 0 #3b2a22,-.05em 0 0 #3b2a22,0 .05em 0 #3b2a22,0 -.05em 0 #3b2a22,.035em .035em 0 #3b2a22,-.035em .035em 0 #3b2a22,.035em -.035em 0 #3b2a22,-.035em -.035em 0 #3b2a22,0 .11em 0 #3b2a22}
 .tLogo span:nth-child(2){color:#ffd76a}.tLogo span:nth-child(3){color:#9fe0c8}.tLogo span:nth-child(4){color:#a8d4ff}.tLogo span:nth-child(5){color:#d6b8f7}.tLogo span:nth-child(6){color:#ffc29e}
-.tLogo .two{font-size:5.2em;width:1.25em;height:1.25em;line-height:1.3;border-radius:50%;background:#ff7fa8;color:#fff;border:.09em solid #3b2a22;text-shadow:none;margin-left:.15em;vertical-align:.35em;box-shadow:0 .08em 0 #3b2a22;transform:rotate(12deg)}
+.tLogo .two{font-size:4.6em;width:1.25em;height:1.25em;line-height:1.3;border-radius:50%;background:#ff7fa8;color:#fff;border:.09em solid #3b2a22;text-shadow:none;margin-left:.15em;vertical-align:.35em;box-shadow:0 .08em 0 #3b2a22;transform:rotate(12deg)}
 #title.move .tLogo span{animation:tBob 2.4s ease-in-out infinite}
 .tLogo span:nth-child(2){animation-delay:-.3s!important}.tLogo span:nth-child(3){animation-delay:-.6s!important}.tLogo span:nth-child(4){animation-delay:-.9s!important}.tLogo span:nth-child(5){animation-delay:-1.2s!important}.tLogo span:nth-child(6){animation-delay:-1.5s!important}.tLogo span:nth-child(7){animation-delay:-1.8s!important}
 @keyframes tBob{50%{transform:translateY(-.08em)}}
-#tStart{position:absolute;left:50%;bottom:13%;transform:translateX(-50%);font-family:var(--font);font-size:5.2em;color:#fff;background:#ff8a7a;border:.09em solid #3b2a22;border-radius:999px;padding:.12em 1.1em .18em .9em;box-shadow:0 .12em 0 #3b2a22;cursor:pointer;
+#tStart{position:absolute;left:27%;bottom:6%;transform:translateX(-50%);font-family:var(--font);font-size:5.2em;color:#fff;background:#ff8a7a;border:.09em solid #3b2a22;border-radius:999px;padding:.12em 1.1em .18em .9em;box-shadow:0 .12em 0 #3b2a22;cursor:pointer;
   text-shadow:.04em .04em 0 #3b2a22,-.04em .04em 0 #3b2a22,.04em -.04em 0 #3b2a22,-.04em -.04em 0 #3b2a22}
 #tStart::before{content:"";display:inline-block;width:0;height:0;border-style:solid;border-width:.32em 0 .32em .5em;border-color:transparent transparent transparent #fff;margin-right:.3em;vertical-align:.02em;filter:drop-shadow(0 0 .04em #3b2a22) drop-shadow(0 0 .02em #3b2a22)}
 #title.move #tStart{animation:tPulse 1.6s ease-in-out infinite}
@@ -191,15 +181,7 @@ html.kk .kkBox{display:grid}
     <div class="room snow" id="snow"><button type="button" id="snowExit" title="작은 지구로 나가기" aria-label="작은 지구로 나가기"><span aria-hidden="true">🌍</span>나가기</button></div>
   </div>
   <div id="title" class="move">
-    <div class="tScene" aria-hidden="true">
-      <div class="tSun"></div><div class="tCloud c1"></div><div class="tCloud c2"></div><div class="tCloud c3"></div>
-      <div class="tHill back"></div>
-      <picture><source srcset="world/school.webp" type="image/webp"><img class="tB b1" src="world/school.png" alt=""></picture><picture><source srcset="world/cafe.webp" type="image/webp"><img class="tB b4" src="world/cafe.png" alt=""></picture>
-      <div class="tHill"></div>
-      <picture><source srcset="world/home.webp" type="image/webp"><img class="tB b2" src="world/home.png" alt=""></picture><picture><source srcset="world/salon.webp?v=2" type="image/webp"><img class="tB b3" src="world/salon.png?v=2" alt=""></picture>
-      <div class="tFlower f1"></div><div class="tFlower f2"></div><div class="tFlower f3"></div><div class="tFlower f4"></div>
-    </div>
-    <canvas class="tChar me" aria-hidden="true" width="1" height="1"></canvas><canvas class="tChar fr" aria-hidden="true" width="1" height="1"></canvas>
+    <picture class="tBg"><source srcset="art/title/bg.webp" type="image/webp"><img src="art/title/bg.jpg" alt="" aria-hidden="true" decoding="async" fetchpriority="high"></picture>
     <h1 class="tLogo" aria-label="마음대로마을 2"><span>마</span><span>음</span><span>대</span><span>로</span><span>마</span><span>을</span><span class="two">2</span></h1>
     <button type="button" id="tStart">시작!</button>
     <button type="button" class="mbtn" id="tMusic" aria-label="음악 켜기·끄기"><span>🎵</span></button>
@@ -1411,12 +1393,9 @@ window.V3Screen = (() => {
 })();
 
 // ---------- 타이틀 화면 ----------
-// 그림이 오면 ART에 주소를 넣어요 (예: bg:'art/title/bg.jpg', logo:'art/title/logo.png'). 비어 있으면 코드로 그린 화면.
+// 배경 = 그림 한 장(art/title/bg.webp·jpg, HTML의 .tBg), 로고 글자·버튼은 코드로 그려요
 (() => {
-  const ART = { bg: '', logo: '' };
   const T = document.getElementById('title'); if (!T) return;
-  if (ART.bg) { const i = new Image(); i.onload = () => { T.style.backgroundImage = 'url(' + ART.bg + ')'; T.classList.add('art'); }; i.src = ART.bg; }
-  if (ART.logo) { const i = new Image(); i.alt = '마음대로마을2'; i.onload = () => { const h = T.querySelector('.tLogo'); h.innerHTML = ''; h.appendChild(i); }; i.src = ART.logo; }
   if (window.V3Q && V3Q.level === 'low') T.classList.remove('move');   // 느린 기기: 글자 통통 움직임 끄기
   // 타이틀이 숨어 있을 때(게임 중) 화면 크기가 바뀌면 크기가 0으로 재져서, 🚪로 돌아오면 글자·버튼이 안 보였어요 → 숨어 있으면 건너뛰고, 돌아올 때 다시 재요
   const fit = () => { const w = T.offsetWidth, h = T.offsetHeight; if (!w || !h) return; T.style.fontSize = Math.min(w / 100, h / 56.25) + 'px'; };
@@ -1447,15 +1426,8 @@ window.V3Screen = (() => {
     T.classList.add('wait'); prog();
     V3_READY.then(() => { if (going && T.classList.contains('wait')) goOn(); });
   };
-  // 내 캐릭터(+친구 하나)를 타이틀에 세워요: 꾸미기 그림이 다 읽힌 뒤에 그려요
-  window.titleChars = () => { if (T.hidden) return; try {
-    const size = (window.V3Q || {}).snap || 520;
-    draw(T.querySelector('.tChar.me'), S, crop('full', S), size);
-    const id = Object.keys(window.FRIENDS || {})[0];
-    // 친구 그림이 다 오면 그려요 (덜 온 채로 그리면 머리가 없어 보여요)
-    if (id && window.MAKER_READY && typeof cfgOf === 'function') { const c = cfgOf(id); draw(T.querySelector('.tChar.fr'), c, crop('full', c), size); }
-  } catch (e) {} };
-  if (window.MAKER_READY) titleChars();
+  // 예전엔 내 캐릭터와 친구를 타이틀에 그렸어요 (옷·머리 그림을 다 받아야 해서 느렸어요). 이제 배경 그림 한 장이라 할 일이 없어요
+  window.titleChars = () => {};
   // 🚪 (작은 지구 왼쪽 아래): 전체 화면을 풀고 타이틀로 돌아와요
   window.backToTitle = () => {
     if (window.v3Hush) v3Hush(); V3Screen.exit(); going = false; T.hidden = false; T.classList.remove('go', 'bye', 'wait'); startBtn.textContent = startLabel;
