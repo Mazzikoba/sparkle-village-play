@@ -1046,11 +1046,20 @@ window.World = (() => {
   // 화면이 세로 폰에서 90도 돌아가 있으면 손가락 좌표도 돌려서 읽는다
   function local(e) { const b = cv.getBoundingClientRect();
     return matchMedia('(orientation:portrait)').matches ? { x: e.clientY - b.top, y: b.right - e.clientX } : { x: e.clientX - b.left, y: e.clientY - b.top }; }
-  cv.addEventListener('pointerdown', e => { const p = local(e); drag = { x: p.x, x0: p.x, y0: p.y, t: performance.now(), moved: 0 }; target = null; vel = 0; cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener('pointerdown', e => { const p = local(e); drag = { x: p.x, x0: p.x, y0: p.y, t: performance.now(), moved: 0, v0: nearest(), th0: st.theta }; target = null; vel = 0; cv.setPointerCapture(e.pointerId); });
   cv.addEventListener('pointermove', e => { if (!drag) return; const p = local(e), dx = p.x - drag.x; drag.x = p.x; drag.moved += Math.abs(dx);
     const da = -dx / (R - H * .2) / RAD; st.theta += da; vel = da; walk += Math.abs(dx) * .03; kick(); });
   const up = e => { if (!drag) return; const d = drag; drag = null;
-    if (d.moved < 8) { vel = 0; tap(local(e)); } else kick(); };
+    if (d.moved < 8) { vel = 0; tap(local(e)); } else page(d); };
+  // 살짝만 쓸어도 옆 마을로 착 넘어가요 (2026-12): 처음 마을에서 4도(손가락 40px쯤) 넘게 밀었거나 빠르게 튕기면 그 방향 옆 마을로.
+  // 아주 조금만 밀면 원래 마을로 돌아와요. 한 번에 한 마을씩.
+  function page(d) {
+    const moved = wrap(st.theta - d.th0), fling = Math.abs(vel) > .5 ? Math.sign(vel) : 0;
+    const dir = fling || (Math.abs(moved) > 4 ? Math.sign(moved) : 0);
+    let to = d.v0;
+    if (dir) to = W0.villages.filter(v => v !== d.v0).reduce((b, v) => { const g = ((wrap(v.at - d.v0.at) * dir) + 360) % 360, gb = b ? ((wrap(b.at - d.v0.at) * dir) + 360) % 360 : 999; return g < gb ? v : b; }, null) || d.v0;
+    goTo(to.at);
+  }
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   function tap(p) {
     const h = hits.slice().reverse().find(h => Math.hypot(h.x - p.x, h.y - p.y) < h.r);
