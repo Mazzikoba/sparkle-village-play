@@ -238,7 +238,7 @@ body.dv-full #app{max-width:none!important;max-height:none!important;width:100%!
 .dv-room.on{background:#FF8FB1;color:#fff}
 .dv-right{display:flex;gap:6px;align-items:center}
 .dv-btn{width:44px;height:44px;flex:none;border-radius:50%;border:3.5px solid #fff;background:#FF8FB1;color:#fff;font-size:1.25rem;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 10px rgba(0,0,0,.2);cursor:pointer}
-.dv-fab{position:absolute;bottom:10px;z-index:21;border:3px solid #fff;border-radius:22px;padding:7px 13px;font-size:.88rem;color:#fff;box-shadow:0 4px 10px rgba(0,0,0,.2);cursor:pointer;transition:bottom .15s}
+.dv-fab{position:absolute;bottom:10px;z-index:21;width:50px;height:50px;padding:0;border:3.5px solid #fff;border-radius:50%;font-size:1.45rem;line-height:1;display:flex;align-items:center;justify-content:center;color:#fff;box-shadow:0 4px 10px rgba(0,0,0,.2);cursor:pointer;transition:bottom .15s}
 .dv-place.trayopen .dv-fab{bottom:98px}
 .dv-fab.drop{transform:scale(1.2);box-shadow:0 0 0 6px rgba(255,179,71,.5)}
 /* 2026-12: 친구·물건을 집으면 화면 가운데 아래에 동그란 가방이 떠요 → 거기 놓으면 가방에 쏙 */
@@ -5004,12 +5004,17 @@ ${o.off ? '' : `<circle cx="132" cy="20" r="3" fill="#FFF6C2"/><circle cx="18" c
 <path d="M30 34v-12h16v12" fill="#BFE6FF" ${B5T}/>${[[32, 14, '#FF8FB8'], [40, 10, '#FFE27A'], [46, 16, '#C9AEFF']].map(([x, y, c]) => `<circle cx="${x}" cy="${y}" r="6" fill="${c}" ${B5T}/>`).join('')}
 <rect x="60" y="22" width="36" height="12" rx="3" fill="#fff" ${B5T}/><path d="M66 28h24" stroke="#C9B5C9" stroke-width="2.5" stroke-linecap="round"/>`),
       tap: o => { anim(o, 'dv-wiggle'); G_.sfx('ding'); fx(o, '🛎️'); G_.toast(rnd(['💖 어서 오세요! 오늘은 어떤 변신을 할까요?', '✂️ 머리는 왼쪽, 💄 화장은 가운데, 💅 네일은 오른쪽이에요!', '🌟 오늘의 추천: 반짝반짝 글리터 네일!', '🪞 마음에 안 들면 되돌리기 거울로 돌아갈 수 있어요'])); } },
-    sHandModel: { name: '네일 손 모형', w: 70, h: 104, key: () => nailStamp,
-      svg: () => { const w = nailWorks().slice(-1)[0], n = (w && w.nails) || [];
-        return sv(70, 104, `${b5Shadow(70, 104)}<rect x="22" y="86" width="26" height="12" rx="4" fill="#C9AEFF" ${B5T}/><rect x="30" y="68" width="10" height="20" fill="#D9D6E3" ${B5T}/>
-<path d="M18 70Q14 50 16 40L14 22q0-6 5-6t5 6l1 14 1-24q0-6 5-6t5 6l1 22 2-20q0-6 5-6t5 6l-1 22 4-14q2-5 6-4t4 6l-6 22Q56 66 50 70Z" fill="#FFE6D6" ${B5T}/>
-${[[19, 20, -6], [30, 14, -2], [41, 16, 3], [52, 24, 12]].map(([x, y, a], i) => `<rect x="${x - 3.4}" y="${y - 3}" width="7" height="9" rx="3.5" fill="${(n[i + 1] && n[i + 1].base && n[i + 1].base.c) || '#FF8FB8'}" transform="rotate(${a} ${x} ${y})" stroke="${INK}" stroke-width="1.3"/>`).join('')}`); },
-      tap: o => { anim(o, 'dv-wiggle'); G_.sfx('magic'); fx(o, '💅'); G_.toast(nailWorks().length ? '💅 우리 가게 최신 작품이에요!' : '💅 네일 테이블에서 첫 작품을 만들면 여기에 보여요'); } },
+    sHandModel: { name: '최신 네일 작품', w: 76, h: 108, key: () => nailStamp,
+      // 네일 테이블에서 마지막으로 완성한 작품 사진(w.pic)을 작은 받침대 액자에 세워 둬요. 사진이 없으면 손 그림, 작품이 없으면 손 모형.
+      svg: () => { const w = nailWorks().slice(-1)[0];
+        if (w) return sv(76, 108, `${b5Shadow(76, 108)}<path d="M24 92h28l6 12H18Z" fill="#D9AE52" ${B5T}/><rect x="34" y="78" width="8" height="16" fill="#E9CF8E" ${B5T}/>
+<path d="M6 80V30a32 26 0 0 1 64 0v50Z" fill="#FFC6DD" ${B5O}/><path d="M12 75V31a26 21 0 0 1 52 0v44Z" fill="#FFF8EE" stroke="#E98DB0" stroke-width="1.5"/>
+<clipPath id="b5hm"><path d="M14 73V32a24 19 0 0 1 48 0v41Z"/></clipPath>${w.pic ? `<image href="${w.pic}" x="7" y="11" width="62" height="62" preserveAspectRatio="xMidYMid slice" clip-path="url(#b5hm)"/>` : miniHand(38, 58, w)}
+<path d="M20 4l2 5 5 1-5 2-2 5-2-5-5-2 5-1Z" fill="#FFE27A" stroke="${INK}" stroke-width="1"/><rect x="44" y="70" width="26" height="12" rx="6" fill="#FF6FA5" ${B5T}/><text x="57" y="79.5" font-size="8" text-anchor="middle" fill="#fff" font-family="Jua,sans-serif">NEW</text>`);
+        return sv(76, 108, `${b5Shadow(76, 108)}<rect x="25" y="90" width="26" height="12" rx="4" fill="#C9AEFF" ${B5T}/><rect x="33" y="72" width="10" height="20" fill="#D9D6E3" ${B5T}/>
+<path d="M21 74Q17 54 19 44L17 26q0-6 5-6t5 6l1 14 1-24q0-6 5-6t5 6l1 22 2-20q0-6 5-6t5 6l-1 22 4-14q2-5 6-4t4 6l-6 22Q59 70 53 74Z" fill="#FFE6D6" ${B5T}/>
+${[[22, 24, -6], [33, 18, -2], [44, 20, 3], [55, 28, 12]].map(([x, y, a]) => `<rect x="${x - 3.4}" y="${y - 3}" width="7" height="9" rx="3.5" fill="#FF8FB8" transform="rotate(${a} ${x} ${y})" stroke="${INK}" stroke-width="1.3"/>`).join('')}`); },
+      tap: o => { anim(o, 'dv-wiggle'); G_.sfx('magic'); fx(o, '💅'); if (nailWorks().length) { try { parent.postMessage({ v3: 'nail', mode: 'gallery' }, '*'); } catch (e) {} } else G_.toast('💅 네일 테이블에서 첫 작품을 만들면 여기에 보여요'); } },
     sMonstera: { name: '몬스테라 화분', w: 96, h: 150,
       svg: () => sv(96, 150, `${b5Shadow(96, 150)}<path d="M26 104h44l-6 42H32Z" fill="#FF9EC4" ${B5O}/><rect x="22" y="98" width="52" height="12" rx="5" fill="#FFC6DD" ${B5O}/>
 <path d="M48 100V60M48 80Q30 70 22 52M48 76Q66 64 74 44M48 62Q46 40 50 22" stroke="#4E8A3A" stroke-width="3.5" fill="none" stroke-linecap="round"/>
@@ -5347,12 +5352,12 @@ ${[[19, 20, -6], [30, 14, -2], [41, 16, 3], [52, 24, 12]].map(([x, y, a], i) => 
 <div class="dv-place">
   <div class="dv-scene"><div class="dv-world"><div class="dv-night"></div></div></div>
   <div class="dv-hud"><button class="dv-btn" data-a="map" title="마을 지도">🗺️</button><div class="dv-mid"><div class="dv-title"></div><div class="dv-mid dv-rooms"></div></div><div class="dv-right"><button class="dv-btn dv-mkbtn" style="background:#C7A6FF" title="친구 꾸미기">👗</button><button class="dv-btn dv-sun" style="background:#FFB347"></button></div></div>
-  <button class="dv-fab" data-t="things" style="left:10px;background:#7DB8FF">🛋️ 물건</button>
-  <button class="dv-fab dv-bagbtn" data-t="bag" style="left:112px;background:#FFB347">🎒 가방</button>
+  <button class="dv-fab" data-t="things" title="물건" style="left:10px;background:#7DB8FF">🛋️</button>
+  <button class="dv-fab dv-bagbtn" data-t="bag" title="가방" style="left:70px;background:#FFB347">🎒</button>
   <div class="dv-bagzone"><b>🎒</b></div>
   <div class="dv-trash"><b>🗑️</b></div>
   <div class="dv-ghost"></div>
-  <button class="dv-fab" data-t="friends" style="right:10px;background:#FF8FB1">👧 친구들</button>
+  <button class="dv-fab" data-t="friends" title="친구들" style="right:10px;background:#FF8FB1">👧</button>
   <div class="dv-tray"><div class="dv-trayhead"><span class="dv-ttl"></span><button class="dv-bagclear">🧹 다 비우기</button><button class="dv-close">✕</button></div><div class="dv-row"></div></div>
 </div>
 <div class="dv-bus"><div class="road"></div><div class="bus"><svg viewBox="0 0 220 120"><rect x="8" y="14" width="204" height="84" rx="22" fill="#FFD36E" stroke="#3B2A22" stroke-width="5"/><rect x="8" y="70" width="204" height="12" fill="#FF8FB1"/>${[30, 76, 122].map(x => `<rect x="${x}" y="28" width="36" height="30" rx="8" fill="#BFE8FF" stroke="#3B2A22" stroke-width="3"/>`).join('')}<rect x="168" y="28" width="30" height="54" rx="6" fill="#BFE8FF" stroke="#3B2A22" stroke-width="3"/><circle cx="56" cy="100" r="16" fill="#3B2A22"/><circle cx="168" cy="100" r="16" fill="#3B2A22"/><circle cx="56" cy="100" r="6" fill="#fff"/><circle cx="168" cy="100" r="6" fill="#fff"/>${heart(48, 44, 7, '#FF8FB1')}</svg></div><div class="lbl"></div></div>
