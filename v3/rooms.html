@@ -4341,13 +4341,14 @@ ${[0, 1, 2, 3, 4, 5].map(i => `<path d="M${6 + i * 23} 22q11.5 12 23 0" fill="${
       '지금 노래: ' + (now ? now.s.name + (now.src ? ' (나오는 중)' : ' (녹음 기다림)') : '없음') + ' · 썰매: ' + sledding,
       '축음기: ' + (() => { const b = (S.rooms.xmascafe || []).find(o => o.t === 'carolBox'); return b ? (b.off ? '꺼짐' : '켜짐 ' + ((b.song || 0) + 1) + '번') : '없음'; })() + ' · 방: ' + cur + ' · away: ' + !!window.v3Away,
       ...(window.__sndLogs || []).slice(-8), navigator.userAgent.replace(/.*?\(/, '(').slice(0, 90)].join('\n'); };
+  const SONG_VOL = .4;   // 마을·타이틀 음악과 비슷한 크기
   function songPlay(s, onEnd) {
     sndLog('틀기: ' + s.name + (audio() ? '' : ' → 소리판 없음(소리 꺼짐?)'));
     songStop(); const len = songLen(s), a = audio(); if (!a) return len;
     const me = { s }; now = me;
     songBuf(s).then(buf => {
       if (now !== me || !buf) return;
-      const src = a.createBufferSource(), out = a.createGain(); src.buffer = buf; const t0 = a.currentTime; out.gain.setValueAtTime(0, t0); out.gain.linearRampToValueAtTime(.9, t0 + 1.4); src.connect(out);   // 서서히 커지며 시작 (뚝 끊기지 않게) out.connect(a.destination);
+      const src = a.createBufferSource(), out = a.createGain(); src.buffer = buf; const t0 = a.currentTime; out.gain.setValueAtTime(0, t0); out.gain.linearRampToValueAtTime(SONG_VOL, t0 + 1.4); src.connect(out); out.connect(a.destination);   // 서서히 커지며 시작 (뚝 끊기지 않게)
       if (!a._v3w) { a._v3w = 1; try { a.addEventListener('statechange', heard); } catch (e) {} }
       me.src = src; me.out = out; me.t = setTimeout(() => { if (now === me) { now = null; tell(false); if (onEnd) onEnd(); } }, len + 600);
       src.onended = () => { try { out.disconnect(); } catch (e) {} };
