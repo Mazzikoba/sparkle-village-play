@@ -4839,7 +4839,7 @@ ${[18, 26, 34, 42, 50].map(x => `<rect x="${x}" y="62" width="5" height="14" rx=
 <circle cx="17" cy="26" r="7" fill="#FFD9C7" ${B5T}/><path d="M9 26q0-12 8-12t8 12q-2-6-8-6t-8 6Z" fill="#B48CFF" ${B5T}/><circle cx="45" cy="26" r="7" fill="#FFD9C7" ${B5T}/><path d="M37 26q0-12 8-12t8 12l3 14q-4-2-6-8q-2-4-5-4t-5 4q-2 6-6 8Z" fill="#FF8FB8" ${B5T}/>
 <path d="M10 44h14M10 50h10M38 44h14M38 50h10" stroke="#C9B5C9" stroke-width="2.5" stroke-linecap="round"/>`),
       tap: o => { anim(o, 'dv-wiggle'); fx(o, rnd(['💇', '💜', '✨'])); G_.sfx('tick');
-        G_.toast(rnd(['💇 미용 의자: 머리 모양이 랜덤으로 바뀌어요 (가끔 색도!)', '🌀 파마 기계: 뽀글뽀글 곱슬머리 4종 중 하나', '🫧 샴푸대: 머리를 감고 새 색으로 염색', '🪞 되돌리기 거울: 마음에 안 들면 바로 전 모습으로', '💄 화장대: 메이크업 12가지 중 하나', '🧼 세안대: 화장을 뽀득뽀득 지워요', '💅 네일 테이블: 손님 손톱을 직접 꾸며요'])); } },
+        G_.toast(rnd(['💇 미용 의자: 머리 모양이 랜덤으로 바뀌어요 (가끔 색·머리핀도!)', '🌀 파마 기계: 뽀글뽀글 곱슬머리 9종 중 하나', '🫧 샴푸대: 머리를 감고 새 색으로 염색', '🪞 되돌리기 거울: 마음에 안 들면 바로 전 모습으로', '💄 화장대: 메이크업 24가지 중 하나 (가끔 귀걸이도!)', '🧼 세안대: 화장·얼굴 무늬를 뽀득뽀득 지워요', '💅 네일 테이블: 손님 손톱을 직접 꾸며요'])); } },
     sPole: { name: '빙글 간판 기둥', w: 34, h: 120,
       svg: () => sv(34, 120, `<rect x="10" y="108" width="14" height="10" rx="3" fill="#D9D6E3" ${B5T}/><rect x="9" y="16" width="16" height="92" rx="8" fill="#fff" ${B5O}/>
 <clipPath id="b5pc"><rect x="10" y="17" width="14" height="90" rx="7"/></clipPath><g clip-path="url(#b5pc)"><g class="b5pole">${[-2, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => `<path d="M9 ${8 + i * 14}l16 -12v7l-16 12Z" fill="${(i + 2) % 2 ? '#FF8FB8' : '#8FC8FF'}"/>`).join('')}</g></g>
@@ -4861,7 +4861,7 @@ ${[18, 26, 34, 42, 50].map(x => `<rect x="${x}" y="62" width="5" height="14" rx=
 <rect x="16" y="66" width="8" height="16" rx="3" fill="#FF3F70" ${B5T}/><rect x="17" y="60" width="6" height="7" rx="2" fill="#FFD36E" ${B5T}/><ellipse cx="124" cy="78" rx="11" ry="5" fill="#C9AEFF" ${B5T}/><circle cx="124" cy="76" r="3" fill="#fff"/>
 <rect x="52" y="112" width="46" height="14" rx="7" fill="#B48CFF" ${B5O}/><rect x="71" y="126" width="8" height="26" fill="#D9D6E3" ${B5T}/>`),
       onSeat: (c, h) => beautyGo(c, h, 'makeup'),
-      tap: o => { const c = sitHint(o, '💄 화장대에 친구를 앉히면 메이크업이 랜덤으로 바뀌어요 (12가지)'); if (c) beautyGo(c, o, 'makeup'); } },
+      tap: o => { const c = sitHint(o, '💄 화장대에 친구를 앉히면 메이크업이 랜덤으로 바뀌어요 (24가지)'); if (c) beautyGo(c, o, 'makeup'); } },
     sRing: { name: '링 조명', w: 72, h: 150, key: o => o.off ? 0 : 1,
       svg: o => sv(72, 150, `<path d="M36 70L16 146M36 70L56 146M36 70v76" stroke="${INK}" stroke-width="4" stroke-linecap="round"/><path d="M36 70L16 146M36 70L56 146" stroke="#D9D6E3" stroke-width="2" stroke-linecap="round"/>
 ${o.off ? '' : `<circle cx="36" cy="36" r="34" fill="#FFF6C2" opacity=".55"/>`}<circle cx="36" cy="36" r="28" fill="none" stroke="${INK}" stroke-width="12"/><circle cx="36" cy="36" r="28" fill="none" stroke="${o.off ? '#E6E2EE' : '#FFFDF0'}" stroke-width="8"/>
