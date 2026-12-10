@@ -993,11 +993,107 @@ window.World = (() => {
     });
   }
 
+  // ===== 배경 스타일 시안 (?bg=a|b|c) =====
+  const BGS = new URLSearchParams(location.search).get('bg') || '';
+  const hexRGB = x => { const n = parseInt(x.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+  const mixT = (a, b, t) => { const A = hexRGB(a), B = hexRGB(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
+  const nz = a => { const r = a * RAD; return Math.sin(r * 7 + 1.3) * .5 + Math.sin(r * 13 + 4.1) * .3 + Math.sin(r * 23 + .7) * .2; };
+  const PAL = {
+    a: { skyTop: '#6cc3f0', skyBot: '#d9f2fb', far: ['#c9e6f2', .55], near: ['#ffffff', .25], outline: 1 },
+    b: { skyTop: '#4fa9e6', skyMid: '#a9daf5', skyBot: '#fff1d6', far: ['#bcd7ee', .62], near: ['#e8f3f7', .35], sun: '#fff4c2' },
+    c: { skyTop: '#5b6fb8', skyMid: '#f29bb0', skyBot: '#ffd59a', far: ['#9f8fc0', .6], near: ['#e9a6a6', .42], sun: '#fff0b8', warm: 1 },
+  };
+  const tufts = []; { let s = 11; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 260; i++) tufts.push({ a: r() * 360, d: .03 + Math.pow(r(), .8) * .62, s: .6 + r() * .7, k: r() }); }
+  let skyC = null, skyKey = '', clouds = null;
+  function cloudSprites(c) {
+    const out = []; const u = H * .06;
+    [[[0, 0, 1], [1.1, -.35, .8], [2, .05, .9], [-.9, .15, .7]], [[0, 0, .9], [.9, -.4, 1], [1.9, 0, .75]], [[0, 0, .8], [.8, -.25, .9], [1.7, .05, .7], [2.5, .15, .55]]].forEach(bl => {
+      const cv2 = document.createElement('canvas'); cv2.width = Math.ceil(u * 5.5 * dpr); cv2.height = Math.ceil(u * 2.6 * dpr); const x = cv2.getContext('2d'); x.scale(dpr, dpr);
+      x.translate(u * 1.6, u * 1.6);
+      const blob = () => { x.beginPath(); bl.forEach(([bx, by, br]) => { x.moveTo(bx * u + br * u, by * u); x.arc(bx * u, by * u, br * u, 0, 7); }); x.moveTo(u * 2.6, u * .35); x.ellipse(u * .8, u * .35, u * 1.8, u * .5, 0, 0, 7); };
+      if (c.outline) { x.strokeStyle = INK; x.lineWidth = 5; blob(); x.stroke(); }
+      x.fillStyle = '#fff'; blob(); x.fill();
+      const g = x.createLinearGradient(0, -u, 0, u * .8);
+      g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(.55, c.warm ? 'rgba(255,214,200,.0)' : 'rgba(200,225,245,0)'); g.addColorStop(1, c.warm ? 'rgba(240,150,170,.55)' : 'rgba(170,205,235,.55)');
+      x.globalCompositeOperation = 'source-atop'; x.fillStyle = g; x.fillRect(-u * 2, -u * 2, u * 7, u * 4);
+      if (c.warm) { const g2 = x.createLinearGradient(0, -u * 1.2, 0, -u * .2); g2.addColorStop(0, 'rgba(255,230,170,.7)'); g2.addColorStop(1, 'rgba(255,230,170,0)'); x.fillStyle = g2; x.fillRect(-u * 2, -u * 2, u * 7, u * 4); }
+      out.push({ c: cv2, w: cv2.width / dpr, h: cv2.height / dpr });
+    });
+    return out;
+  }
+  function bgSky() {
+    const c = PAL[BGS]; const key = W + 'x' + H + 'x' + dpr + BGS;
+    if (key !== skyKey) { skyKey = key; skyC = document.createElement('canvas'); skyC.width = cv.width; skyC.height = cv.height;
+      const x = skyC.getContext('2d'); x.scale(dpr, dpr);
+      if (BGS === 'a' && skyImg) { const k = Math.max(W / skyImg.width, H * .75 / skyImg.height); x.fillStyle = '#e3f3fc'; x.fillRect(0, 0, W, H); x.drawImage(skyImg, (W - skyImg.width * k) / 2, 0, skyImg.width * k, skyImg.height * k); }
+      else { const g = x.createLinearGradient(0, 0, 0, H * .62); g.addColorStop(0, c.skyTop); if (c.skyMid) g.addColorStop(.55, c.skyMid); g.addColorStop(1, c.skyBot); x.fillStyle = g; x.fillRect(0, 0, W, H);
+        const sx = c.warm ? W * .5 : W * .8, sy = c.warm ? H * .42 : H * .17, sr = H * (c.warm ? .1 : .07);
+        const gl = x.createRadialGradient(sx, sy, sr * .5, sx, sy, sr * (c.warm ? 6 : 4)); gl.addColorStop(0, c.warm ? 'rgba(255,236,170,.85)' : 'rgba(255,250,210,.75)'); gl.addColorStop(1, 'rgba(255,250,210,0)');
+        x.fillStyle = gl; x.fillRect(0, 0, W, H);
+        x.fillStyle = c.sun; x.beginPath(); x.arc(sx, sy, sr, 0, 7); x.fill();
+        if (c.warm) { x.fillStyle = 'rgba(255,255,255,.9)'; for (let i = 0; i < 40; i++) { const px = ((i * 0.618) % 1) * W, py = ((i * 0.377) % 1) * H * .22; x.globalAlpha = .3 + (i % 4) * .15; x.beginPath(); x.arc(px, py, 1 + (i % 3) * .5, 0, 7); x.fill(); } x.globalAlpha = 1; }
+      }
+      clouds = BGS === 'a' ? null : cloudSprites(c);
+    }
+    ctx.drawImage(skyC, 0, 0, W, H);
+    if (clouds) for (let i = 0; i < 6; i++) { const cl = clouds[i % 3], sp = 1 + (i % 2) * .4; const x = ((i * 0.37 - st.theta * sp / 500) % 1 + 1) % 1 * (W + cl.w * 2) - cl.w, y = H * (.03 + (i % 3) * .085);
+      ctx.globalAlpha = i % 3 === 2 ? .8 : 1; ctx.drawImage(cl.c, x, y, cl.w * (i % 3 === 1 ? .8 : 1), cl.h * (i % 3 === 1 ? .8 : 1)); } ctx.globalAlpha = 1;
+  }
+  // 먼 산·언덕 (지구보다 천천히 돎 → 깊이감)
+  function bgHills() {
+    const c = PAL[BGS], vs = W0.villages;
+    [[.55, 'far'], [.8, 'near']].forEach(([k, layer], li) => {
+      const [tint, t] = c[layer]; const th = st.theta * k;
+      let g; try { g = ctx.createConicGradient((-th - 90 - 45) * RAD, cx, cy); } catch (e) {}
+      const col = v => mixT(v.snow ? (li ? '#e7f1f8' : '#c9dcec') : (li ? mixT(v.ground, '#3b7a4a', .18) : v.ground), tint, t);
+      if (g) { const e = mixT(col(vs[vs.length - 1]), col(vs[0]), .5); g.addColorStop(0, e); g.addColorStop(1, e); vs.forEach(v => { g.addColorStop((v.at + 10) / 360, col(v)); g.addColorStop((v.at + 80) / 360, col(v)); }); }
+      ctx.beginPath();
+      for (let ph = -80; ph <= 80; ph += 1) { const a = ph + th, n = li ? nz(a * 1.7 + 40) : Math.abs(nz(a * 2.3)) * 1.4 + nz(a * 9) * .15;
+        const h = H * (li ? .045 + .035 * (n + 1) / 2 : .05 + .11 * n * .8), rr = R + h, s = ph * RAD;
+        const px = cx + Math.sin(s) * rr, py = cy - Math.cos(s) * rr; ph === -80 ? ctx.moveTo(px, py) : ctx.lineTo(px, py); }
+      ctx.lineTo(cx, cy); ctx.closePath(); ctx.fillStyle = g || '#cde'; ctx.fill();
+      if (c.outline) { ctx.strokeStyle = 'rgba(59,44,63,' + (li ? .45 : .28) + ')'; ctx.lineWidth = 2.5; ctx.lineJoin = 'round'; ctx.stroke(); }
+      if (!li && !c.outline) { ctx.save(); ctx.clip(); const hz = ctx.createLinearGradient(0, cy - R - H * .2, 0, cy - R + H * .05); hz.addColorStop(0, 'rgba(255,255,255,0)'); hz.addColorStop(1, c.warm ? 'rgba(255,200,170,.5)' : 'rgba(255,255,255,.5)'); ctx.fillStyle = hz; ctx.fillRect(0, 0, W, H); ctx.restore(); }
+    });
+  }
+  // 땅: 빛·그림자 + 풀·조약돌 무늬
+  function bgGround() {
+    const c = PAL[BGS];
+    ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.clip();
+    const rim = ctx.createRadialGradient(cx, cy, R - H * .5, cx, cy, R);
+    if (c.warm) { rim.addColorStop(0, 'rgba(90,50,110,.22)'); rim.addColorStop(.7, 'rgba(255,170,120,.12)'); rim.addColorStop(1, 'rgba(255,200,140,.4)'); }
+    else { rim.addColorStop(0, 'rgba(40,70,40,.10)'); rim.addColorStop(.75, 'rgba(255,255,255,0)'); rim.addColorStop(1, 'rgba(255,255,255,.35)'); }
+    ctx.fillStyle = rim; ctx.fillRect(0, 0, W, H);
+    tufts.forEach(t => { const v = villageAt(t.a), u = H * .018 * t.s;
+      at(t.a, R - H * t.d, () => {
+        if (v.snow) { ctx.fillStyle = 'rgba(150,185,215,.35)'; ctx.beginPath(); ctx.ellipse(0, 0, u * 1.6, u * .45, 0, 0, 7); ctx.fill();
+          if (t.k < .3) { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(u * .3, -u * .3, u * .25, 0, 7); ctx.fill(); } return; }
+        const dk = mixT(v.ground, c.warm ? '#5a3a6a' : '#2f6b3a', v.id === 'base2' ? .28 : .32);
+        if (BGS === 'b' && t.k < .45) { ctx.fillStyle = mixT(v.ground, '#ffffff', .25) + '88'; ctx.beginPath(); ctx.ellipse(0, 0, u * 3, u * .7, 0, 0, 7); ctx.fill(); return; }
+        if (v.id === 'base2' && t.k < .5) { ctx.fillStyle = dk; ctx.beginPath(); ctx.ellipse(0, -u * .2, u * .35, u * .22, 0, 0, 7); ctx.fill(); ctx.beginPath(); ctx.ellipse(u * .7, -u * .1, u * .22, u * .15, 0, 0, 7); ctx.fill(); return; }
+        ctx.strokeStyle = dk; ctx.lineWidth = Math.max(1.5, u * .22); ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(-u * .5, -u * .9); ctx.quadraticCurveTo(-u * .2, -u * .2, 0, 0); ctx.moveTo(0, -u * 1.2); ctx.lineTo(0, 0); ctx.moveTo(u * .5, -u * .9); ctx.quadraticCurveTo(u * .2, -u * .2, 0, 0); ctx.stroke();
+        if (t.k > .9) { ctx.fillStyle = ['#ff9ec0', '#fff', '#ffd95a'][Math.floor(t.s * 10) % 3]; ctx.beginPath(); ctx.arc(0, -u * 1.25, u * .32, 0, 7); ctx.fill(); }
+      }); });
+    ctx.restore();
+  }
+  function bgRoad(path) {
+    const c = PAL[BGS], w = H * .075;
+    if (c.outline) { ctx.strokeStyle = 'rgba(59,44,63,.55)'; ctx.lineWidth = w + 5; ctx.beginPath(); ctx.arc(cx, cy, path, 0, 7); ctx.stroke(); }
+    else { ctx.strokeStyle = 'rgba(80,60,40,.12)'; ctx.lineWidth = w + 10; ctx.beginPath(); ctx.arc(cx, cy, path, 0, 7); ctx.stroke(); }
+    ctx.strokeStyle = c.warm ? '#f5cfa0' : '#f4e2b8'; ctx.lineWidth = w; ctx.beginPath(); ctx.arc(cx, cy, path, 0, 7); ctx.stroke();
+    ctx.strokeStyle = c.warm ? 'rgba(180,110,90,.25)' : 'rgba(170,130,80,.18)'; ctx.lineWidth = w * .3; ctx.beginPath(); ctx.arc(cx, cy, path - w * .32, 0, 7); ctx.stroke();
+    for (let a = 0; a < 360; a += 2.2) { const k = (a * 7.3) % 1; at(a + k, path + (k - .5) * w * .6, () => { ctx.fillStyle = c.warm ? 'rgba(170,110,90,.35)' : 'rgba(160,125,85,.3)'; ctx.beginPath(); ctx.ellipse(0, 0, H * .006 + k * H * .004, H * .004, 0, 0, 7); ctx.fill(); }); }
+  }
+  function bgShadow(w, h) { ctx.fillStyle = BGS === 'c' ? 'rgba(70,40,80,.22)' : 'rgba(40,50,60,.16)'; ctx.beginPath(); ctx.ellipse(BGS === 'c' ? w * .12 : 0, -h * .03, w * .46, h * .07, 0, 0, 7); ctx.fill(); }
+  function bgWarm() { if (!PAL[BGS].warm) return; ctx.save(); ctx.globalCompositeOperation = 'soft-light'; ctx.fillStyle = 'rgba(255,150,90,.35)'; ctx.fillRect(0, 0, W, H); ctx.restore(); }
+
   // ---------- 그리기 ----------
   let charImg = null, walk = 0, hits = [], meA = 1;   // meA: 내 캐릭터 진하기 (건물에 들어갈 때 스르륵 사라져요)
   function render() {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    if (skyImg) { const k = Math.max(W / skyImg.width, H * .75 / skyImg.height);   // 하늘 그림: 화면 위쪽을 꽉 채움
+    if (BGS) bgSky(); else if (skyImg) { const k = Math.max(W / skyImg.width, H * .75 / skyImg.height);   // 하늘 그림: 화면 위쪽을 꽉 채움
       ctx.fillStyle = '#e3f3fc'; ctx.fillRect(0, 0, W, H); ctx.drawImage(skyImg, (W - skyImg.width * k) / 2, 0, skyImg.width * k, skyImg.height * k); }
     else { const sky = ctx.createLinearGradient(0, 0, 0, H * .6); sky.addColorStop(0, '#8fd3f5'); sky.addColorStop(1, '#dff3fb');
     ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
@@ -1010,25 +1106,28 @@ window.World = (() => {
     let g; try { g = ctx.createConicGradient(start, cx, cy); } catch (e) {}
     if (g) { const e = mix(vs[vs.length - 1].ground, vs[0].ground); g.addColorStop(0, e); g.addColorStop(1, e);
       vs.forEach(v => { g.addColorStop((v.at + 10) / 360, v.ground); g.addColorStop((v.at + 80) / 360, v.ground); }); }
+    if (BGS) bgHills();
     ctx.fillStyle = g || vs[0].ground; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = H * .025;
-    ctx.beginPath(); ctx.arc(cx, cy, R + H * .01, 0, 7); ctx.stroke(); ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.fill();
-    ctx.strokeStyle = 'rgba(59,44,63,.25)'; ctx.lineWidth = 3; ctx.stroke();
+    if (!BGS || BGS === 'a') { ctx.beginPath(); ctx.arc(cx, cy, R + H * .01, 0, 7); ctx.stroke(); } ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.fill();
+    if (!BGS || BGS === 'a') { ctx.strokeStyle = 'rgba(59,44,63,.25)'; ctx.lineWidth = 3; ctx.stroke(); }
+    if (BGS) bgGround();
     const { bld, path } = rows();
     deco.filter(d => d.r < .2).forEach(drawDeco);
     // 건물: 가운데에 가까운 것을 나중에(앞에) 그림
     hits = [];
     W0.places.map(p => [p, Math.abs(wrap(p.at - st.theta))]).sort((a, b) => b[1] - a[1]).forEach(([p]) => {
       const im = img[p.id], k = Math.min(H * .3 * .95 / im.width, H * .3 / im.height) * (p.scale || 1), w = im.width * k, h = im.height * k;  // PNG·SVG 모두 비율 그대로 칸에 맞춤
-      at(p.at, bld, ph => { ctx.drawImage(img[p.id], -w / 2, -h, w, h);
+      at(p.at, bld, ph => { if (BGS) bgShadow(w, h); ctx.drawImage(img[p.id], -w / 2, -h, w, h);
         const m = ctx.getTransform(); hits.push({ p, x: (m.e + m.c * (-h / 2)) / dpr, y: (m.f + m.d * (-h / 2)) / dpr, r: h * .45 }); });
     });
-    ctx.strokeStyle = '#f7e7c4'; ctx.lineWidth = H * .075; ctx.beginPath(); ctx.arc(cx, cy, path, 0, 7); ctx.stroke();      // 길
+    if (BGS) bgRoad(path); else { ctx.strokeStyle = '#f7e7c4'; ctx.lineWidth = H * .075; ctx.beginPath(); ctx.arc(cx, cy, path, 0, 7); ctx.stroke(); }      // 길
     ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 3; ctx.setLineDash([H * .03, H * .03]); ctx.lineDashOffset = -st.theta * RAD * path;
     ctx.beginPath(); ctx.arc(cx, cy, path, 0, 7); ctx.stroke(); ctx.setLineDash([]);
     if (charImg && meA > 0) { ctx.globalAlpha = meA; const ch = H * .36, cw = ch * charImg.width / charImg.height, bob = Math.abs(Math.sin(walk)) * H * .015;
       ctx.fillStyle = 'rgba(59,44,63,.14)'; ctx.beginPath(); ctx.ellipse(cx, cy - path + H * .01, ch * .22, ch * .04, 0, 0, 7); ctx.fill();
       ctx.drawImage(charImg, cx - cw / 2, cy - path - ch + H * .02 - bob, cw, ch); ctx.globalAlpha = 1; }
     deco.filter(d => d.r >= .44).forEach(drawDeco);
+    if (BGS) bgWarm();
     snowfall();
   }
   // 눈 마을 근처에서는 눈송이가 천천히 내려요 (가까울수록 많이)
